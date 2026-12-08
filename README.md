@@ -1,4 +1,6 @@
-# AquaRakshak · ఆక్వా రక్షక్
+# AquaRakshak 2.0 · ఆక్వా రక్షక్
+
+This continues the [Round 2 prototype](https://github.com/bharatvamsi34/aquarakshak) for the finale.
 
 **The first 10 minutes of a pond emergency, by voice, in Telugu.**
 
