@@ -1,0 +1,27 @@
+// Whether a farmer's answer is worth sending to the AI brain. The model is asked only when the answer has more
+// in it than our own code can settle at once: a plain, clear "yes" or "no" at a yes-or-no step goes straight on.
+
+import { BRAIN_STEPS, YES_NO_STEPS, type Step } from "../engine/conversation.ts";
+import { detectIntent, detectParam, detectPond, detectSymptoms, yesNo, type PondRef } from "../nlu/understand.ts";
+import { scanNumbers } from "../nlu/numbers.ts";
+import { normalize } from "../nlu/text.ts";
+
+export type SkipReason = "step_not_used" | "clear_yes_no" | "intent" | "empty";
+
+/** null: ask the model. Otherwise, why not. */
+export function skipModel(step: Step, text: string, ponds: PondRef[]): SkipReason | null {
+  const norm = normalize(text);
+  if (!norm) return "empty";
+  if (!BRAIN_STEPS.includes(step)) return "step_not_used";
+  // repeat, cancel, skip and the medicine refusal are decided by code before any understanding is used
+  if (detectIntent(text)) return "intent";
+  if (YES_NO_STEPS.includes(step)) {
+    const yn = yesNo(text);
+    const scan = scanNumbers(text);
+    const nothingElse =
+      norm.split(" ").length <= 3 && scan.numbers.length === 0 && !scan.clock &&
+      detectPond(text, ponds).kind === "none" && !detectParam(text) && detectSymptoms(text).length === 0;
+    if ((yn === "yes" || yn === "no") && nothingElse) return "clear_yes_no";
+  }
+  return null;
+}

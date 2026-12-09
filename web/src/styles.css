@@ -881,3 +881,7 @@ html { scroll-padding-top: 72px; scroll-padding-bottom: calc(var(--nav-h, 84px) 
 .judge .step-indicator .step-num { flex: none; }
 .judge .step-indicator li { padding: 3px 1px; gap: 3px; }
 .judge .step-indicator li .en { letter-spacing: -.01em; }
+
+/* Judge view: what the AI brain understood in the last answer, and which code rule decided */
+.brain-panel { margin-top: var(--s2); padding: var(--s2) var(--s3); border-radius: var(--radius-sm); background: #f3f0fb; border: 1px solid #d6cdf0; font-size: 0.85rem; line-height: 1.4; display: grid; gap: 2px; }
+.brain-panel b { font-weight: 600; }

@@ -1,6 +1,7 @@
 // Judge view (English) pieces: the header toggle, the "Safety rules active" strip and the step indicator.
 import { MPEDA_RULE } from "../mpedaRule.ts";
 import { useJudge } from "../judge.ts";
+import type { BrainExplained } from "../../../shared/brain/explain.ts";
 
 /** Small switch in the header. */
 export function JudgeToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
@@ -71,6 +72,26 @@ export function StepIndicator({ stages, current }: { stages: Stage[]; current: n
           </li>
         ))}
       </ol>
+    </div>
+  );
+}
+
+/** What the AI understood in the last answer, and which rule decided. Display only. */
+export function BrainPanel({ info }: { info: BrainExplained | null }) {
+  if (!info) return null;
+  return (
+    <div className="brain-panel en" role="note" aria-label="AI brain">
+      <div>
+        <b>Read by:</b> {info.how}
+      </div>
+      {info.understood !== null && (
+        <div>
+          <b>AI understood:</b> {info.understood}
+        </div>
+      )}
+      <div>
+        <b>Decided by code:</b> {info.decided}
+      </div>
     </div>
   );
 }

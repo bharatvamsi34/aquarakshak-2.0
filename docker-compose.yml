@@ -13,6 +13,10 @@ services:
       SARVAM_TTS_MODEL: ${SARVAM_TTS_MODEL:-}
       SARVAM_TTS_SPEAKER: ${SARVAM_TTS_SPEAKER:-}
       SARVAM_DAILY_CAP: ${SARVAM_DAILY_CAP:-}
+      # Optional AI brain. Leave empty and the keyword parser is used. Never commit a real key.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      BRAIN_DAILY_CAP: ${BRAIN_DAILY_CAP:-}
       TRUST_PROXY: ${TRUST_PROXY:-}
     volumes:
       - aquarakshak-data:/data

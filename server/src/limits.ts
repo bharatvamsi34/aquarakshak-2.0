@@ -26,6 +26,11 @@ export const PER_IP: Window[] = [
   { limit: 300, ms: 86_400_000 },
 ];
 export const DEFAULT_DAILY_CAP = 500;
+/** AI brain calls per IST day for the whole server: about ₹22 a day at the cost measured in the spike. */
+export const DEFAULT_BRAIN_DAILY_CAP = 2000;
+
+/** Each paid service keeps its own daily count. */
+export type UsageTable = "sarvam_usage" | "brain_usage";
 
 /** Fixed-window counters in memory. Lost on restart, which is fine: the daily cap below is not. */
 export class RateLimiter {
@@ -76,11 +81,11 @@ export function ipKey(ip: string | undefined): string {
  * Take one request from today's global budget. One SQL statement, so two requests can never both take
  * the last slot. The day is the real IST date (not the demo clock). Returns false when the cap is reached.
  */
-export function takeDaily(db: Db, cap: number, now: number): boolean {
+export function takeDaily(db: Db, cap: number, now: number, table: UsageTable = "sarvam_usage"): boolean {
   if (cap <= 0) return false;
   const row = db
     .prepare(
-      `INSERT INTO sarvam_usage (day, count) VALUES (?, 1)
+      `INSERT INTO ${table} (day, count) VALUES (?, 1)
        ON CONFLICT(day) DO UPDATE SET count = count + 1 WHERE count < ?
        RETURNING count`,
     )
@@ -88,8 +93,8 @@ export function takeDaily(db: Db, cap: number, now: number): boolean {
   return row !== undefined;
 }
 
-export function usedToday(db: Db, now: number): number {
-  const row = db.prepare("SELECT count FROM sarvam_usage WHERE day = ?").get(istDate(now)) as { count: number } | undefined;
+export function usedToday(db: Db, now: number, table: UsageTable = "sarvam_usage"): number {
+  const row = db.prepare(`SELECT count FROM ${table} WHERE day = ?`).get(istDate(now)) as { count: number } | undefined;
   return row ? Number(row.count) : 0;
 }
 

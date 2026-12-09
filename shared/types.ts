@@ -59,6 +59,10 @@ export interface AppConfig {
   dayOffset: number;
   /** The clip recorder is on (npm run record, the developer's own machine). Never on the live site. */
   recorder: boolean;
+  /** The AI brain has a key on the server. The key itself never leaves the server. */
+  brainKeySet?: boolean;
+  /** The model the brain uses, when the key is set. */
+  brainModel?: string | null;
 }
 
 export interface DiaryItem {

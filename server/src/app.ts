@@ -16,6 +16,12 @@ import { technicianSummary } from "./summary.ts";
 import { sarvamStt, sarvamTts, TtsCache } from "./sarvam.ts";
 import { CLIPS } from "../../shared/speech/lines.ts";
 import type { AppConfig } from "../../shared/types.ts";
+import { BrainError, openAiClient, type BrainClient } from "./brain/client.ts";
+import { STEP_QUESTION, understand } from "./brain/understand.ts";
+import type { Step } from "../../shared/engine/conversation.ts";
+
+/** Longest farmer utterance sent to the AI brain. */
+export const MAX_BRAIN_CHARS = 300;
 
 export interface AppDeps {
   db: Db;
@@ -23,6 +29,8 @@ export interface AppDeps {
   realNow?: () => number;
   /** For tests: stands in for the network when calling Sarvam. */
   fetchImpl?: typeof fetch;
+  /** For tests: stands in for the AI brain's model, so no key is needed. */
+  brainClient?: BrainClient;
 }
 
 export { HttpError };
@@ -71,6 +79,12 @@ export function createApp(deps: AppDeps) {
     return pond;
   };
 
+  // ---- AI brain (only when OPENAI_API_KEY is set; tests pass a fake client) ----
+  const brain: BrainClient | null = deps.brainClient ?? (config.openaiApiKey ? openAiClient(config.openaiApiKey, config.openaiModel, deps.fetchImpl) : null);
+  // Its own counters with the same per-visitor and per-IP windows as Sarvam, and its own daily cap.
+  const brainPerVisitor = new RateLimiter(PER_VISITOR);
+  const brainPerIp = new RateLimiter(PER_IP);
+
   app.get("/health", (_req, res) => {
     db.prepare("SELECT 1").get();
     res.json({ status: "ok" });
@@ -84,6 +98,8 @@ export function createApp(deps: AppDeps) {
       today: v.clock.today(),
       dayOffset: v.clock.offsetDays,
       recorder: config.recorder,
+      brainKeySet: Boolean(brain),
+      brainModel: brain ? config.openaiModel : null,
     };
     res.json(body);
   });
@@ -224,6 +240,28 @@ export function createApp(deps: AppDeps) {
       ttsCache.set(text, audio);
     }
     res.type("audio/mpeg").set("cache-control", "private, max-age=86400").send(audio);
+  });
+
+  // Stage one: label the farmer's words. Any failure here is a quiet fallback to the keyword parser in the browser.
+  app.post("/api/brain/understand", async (req, res) => {
+    if (!brain) throw new HttpError(503, "AI brain: key not set");
+    const body = (req.body ?? {}) as { text?: unknown; step?: unknown };
+    const text = typeof body.text === "string" ? body.text.trim() : "";
+    if (!text || text.length > MAX_BRAIN_CHARS) throw new HttpError(400, `text must be 1 to ${MAX_BRAIN_CHARS} characters`);
+    if (typeof body.step !== "string" || !Object.hasOwn(STEP_QUESTION, body.step)) throw new HttpError(400, "step is not one the AI brain is used for");
+    const now = realNow();
+    const v = visitorOf(res);
+    const wait = Math.max(brainPerVisitor.take(v.id, now), brainPerIp.take(ipKey(req.ip), now));
+    if (wait) throw new LimitError(wait, "rate");
+    if (!takeDaily(db, config.brainDailyCap, now, "brain_usage")) throw new LimitError(msUntilIstMidnight(now), "daily");
+    // only this visitor's ponds, from the database: id, number and side
+    const ponds = repo.listPonds(db, v.id, v.clock.today());
+    try {
+      res.json({ understood: await understand(brain, ponds, body.step as Step, text, config.brainTimeoutMs) });
+    } catch (err) {
+      if (err instanceof BrainError) throw new HttpError(err.kind === "timeout" ? 504 : 502, err.message);
+      throw new HttpError(502, "AI brain failed");
+    }
   });
 
   // ---- Pre-recorded Telugu clips ----

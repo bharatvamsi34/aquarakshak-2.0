@@ -123,11 +123,61 @@ All screens: [Docs/screenshots](Docs/screenshots/) · evidence per acceptance te
 | Speaking Telugu | ✅ the device's Telugu voice (Android has one), else the pre-recorded clips (a laptop), else on-screen text | ✅ the same; Sarvam `bulbul:v4-flash` only for lines the clips cannot cover (the farmer's own words) on a device with no Telugu voice |
 | Badge | “Browser speech” + “Sarvam: key not set” | “Sarvam” |
 
-The key is only ever read by the server. The browser never sees it.
+| Feature | No key | `OPENAI_API_KEY` set |
+|---|---|---|
+| Understanding the farmer's words | ✅ our keyword parser | ✅ the AI brain (`gpt-6-luna` by default), checked by code, with the parser as the fallback |
+| Badge | “AI brain: key not set” | “AI brain: gpt-6-luna” |
+
+Keys are only ever read by the server. The browser never sees them, and they are never logged.
 
 If Sarvam fails (credits run out, rate limit, service down), listening switches to Chrome's recognition and speaking
 to the recorded clips, and the badge says "Sarvam unavailable". Sarvam is tried again after 30 seconds, then after
 longer waits (up to 5 minutes) if it keeps failing; the badge clears when it works again.
+
+## The AI brain (optional): what it does and does not do
+
+**The rule: the model understands; the code decides and speaks anything risky.** With no `OPENAI_API_KEY` the app
+behaves exactly as before. The trial that chose the model and set these limits is in
+[spikes/llm-brain/RESULTS.md](spikes/llm-brain/RESULTS.md).
+
+**What it does (stage one, now):** it reads what the farmer said in the current step and returns strict JSON: pond, symptoms,
+parameter, reading, unit, and a separate yes or no. Keeping yes or no separate is what lets “కాదు, 2.6” (no, 2.6) be both a
+no and a corrected reading. It helps most with mixed-language phrases our word lists miss, such as
+“రెండో tank లో నీళ్ల colour మారింది”.
+
+**What it does not do:**
+- It does not speak to the farmer. Every word the app says is still a fixed line or a fixed template.
+- It does not confirm or save anything. Readings are still read back digit by digit, and only a clear spoken yes (or a tap) saves.
+  If the model hears “yes” in a weak “హా అండి”, or in words with no yes in them, it still doesn't count at a step that saves
+  or fixes a number. That decision is in code (`shared/brain/understanding.ts`).
+- It does not decide about oxygen. The MPEDA rule is code, as before.
+- It does not name diseases, medicines or doses, and it is not used After the call, where the technician's words are kept exactly as said.
+- No confidence score is asked for: the trial showed it is the same on right and wrong answers.
+
+**Checks in code on every answer:**
+- The pond must be one of this farmer's ponds.
+- A reading must be a number the farmer actually said, as our own number reader finds it.
+- If our reader finds a number that could be read two ways (“రెండు ఎనిమిది”), or several readings, our reader decides.
+- If the model and the code hear different yes/no answers, the app asks again.
+- An answer of the wrong shape is ignored.
+
+Anything that fails a check falls back to the keyword parser for that field.
+
+**When it is asked:** only for spoken, typed or sample answers, never for taps. A plain, clear “అవును” or “కాదు”
+at a yes-or-no step goes straight on without a model call, and so do repeat, stop, later and medicine words. While the
+model works the screen shows “అర్థం చేసుకుంటున్నాను… / Understanding what you said…”.
+
+**When it fails, nobody hears about it.** No key, a timeout (6 seconds on the server, 6.5 in the browser), a limit or an error
+all mean that answer is read by the keyword parser, exactly as before. With a key, a turn that goes to the model waits about
+2 seconds (4.3 s at worst in the trial).
+
+**What it is sent:** the farmer's words for this one turn, the question the app just asked, and this visitor's pond
+numbers and sides, built on the server from the database. No names, no other visitors' data, nothing from the
+private folder. It has its own per-visitor and per-IP limits (the same windows as Sarvam) and its own daily cap
+(`BRAIN_DAILY_CAP`, 2,000 calls, about ₹22 a day at the trial's measured ₹0.011 a call).
+
+**In Judge view** a small panel shows who read the last answer (the AI brain, the keyword parser and why, or code
+alone), what the AI understood after the checks, and which code rule decided.
 
 ## Protecting the Sarvam credit
 
@@ -177,6 +227,9 @@ All optional. See [.env.example](.env.example).
 | `SPEECH_PROVIDER` | `sarvam` if a key is set, else `browser` | Set `browser` to force browser speech. |
 | `SARVAM_TTS_MODEL` / `SARVAM_TTS_SPEAKER` | `bulbul:v4-flash` / `kavitha_te_conversation` | Sarvam voice. |
 | `SARVAM_DAILY_CAP` | `500` | Most Sarvam requests (listening + speaking) per IST day, for the whole server. `0` turns Sarvam off. |
+| `OPENAI_API_KEY` | empty | Enables the AI brain (server only; never sent to the browser or logged). |
+| `OPENAI_MODEL` | `gpt-6-luna` | The model the AI brain uses. |
+| `BRAIN_DAILY_CAP` | `2000` | Most AI brain calls per IST day, for the whole server. Separate from Sarvam's. `0` turns the brain off. |
 | `TRUST_PROXY` | `0` (`1` on Render) | Proxies in front of the server, so per-IP limits see the visitor's address. |
 | `PORT` | `8080` | HTTP port. |
 | `DATA_DIR` | `/data` in Docker, `./data` locally | Where the SQLite file lives (a Docker volume). |
@@ -191,7 +244,8 @@ All optional. See [.env.example](.env.example).
   The bottom bar has three tabs: Home, చెరువులు / Ponds and After the call. A conversation left for another tab stays
   where it was (paused) and Home's mic goes back to it.
 - **The conversation is a deterministic state machine** (`shared/engine/conversation.ts`). Program logic
-  alone decides step order, number parsing, units, the threshold, confirmation and saving. No LLM is used.
+  alone decides step order, number parsing, units, the threshold, confirmation and saving. The optional AI brain
+  only hands it labels for the farmer's words, which the engine checks before use (see “The AI brain” above).
 - **Speech provider interface** (`web/src/speech/`): `browser` (Web Speech API) or `sarvam` (our server proxies
   `/api/speech/stt` and `/api/speech/tts`).
 - **Every spoken line** (`shared/speech/lines.ts`) is Telugu with an English gloss on screen, and is built from
@@ -200,8 +254,8 @@ All optional. See [.env.example](.env.example).
 - The server re-validates everything it saves (possible ranges, units, pond) and recomputes the guidance itself.
 
 ```
-shared/   engine (state machine, guidance, after-call) · nlu (numbers, words) · speech lines · safety rule
-server/   API, SQLite, sample data, validation, technician summary, Sarvam proxy, clip recorder
+shared/   engine (state machine, guidance, after-call) · nlu (numbers, words) · brain (checks on the AI's answers) · speech lines · safety rule
+server/   API, SQLite, sample data, validation, technician summary, Sarvam proxy, AI brain endpoint, clip recorder
 web/      React screens, browser and Sarvam speech, demo mode
 spikes/   M0 Telugu speech test runner and results (82 scenarios, Android + Windows Chrome)
 ```
@@ -229,10 +283,12 @@ spikes/   M0 Telugu speech test runner and results (82 scenarios, Android + Wind
 - **M0 field check, before any app code:** an 82-scenario Telugu speech runner on Android Chrome and Windows Chrome
   (accents, a second speaker, fan and aerator noise, distance, failure cases, speech output).
   Results and the design rules they set: [spikes/m0-speech/RESULTS.md](spikes/m0-speech/RESULTS.md).
-- **215 automated tests** (`npm test`): the M0 transcripts, 2.8 vs 28, the DO rule, the full Pond 2 flow, weak yes,
+- **253 automated tests** (`npm test`): the M0 transcripts, 2.8 vs 28, the DO rule, the full Pond 2 flow, weak yes,
   corrections, noise fallback, medicine refusal, after-the-call classification, API validation, pond separation,
   persistence across restart, no-key behaviour, the Sarvam proxy against a fake network, the Sarvam fallback and retry, and sample answers tapped quickly while the app
-  speaks or listens (one audio source at a time, no false retry, nothing saved twice).
+  speaks or listens (one audio source at a time, no false retry, nothing saved twice), and the AI brain with a fake model
+  (no key: parser; timeout: parser; a pond or a number the model invented: rejected; a weak yes: never confirms; “కాదు, 2.6”: a correction;
+  a plain yes: no model call; its own daily cap; the key never in a response or a log).
 - **Live test on Android with Sarvam** (29 Nov): the full Pond 2 flow worked by voice. Its six findings are fixed, each with
   a test (`shared/engine/fieldtest.test.ts` and the speech tests): Sarvam retried after a failure, Brave detected,
   "2va cheruvulo" read as Pond 2, durations in English, the confirmed time saved, and short sounds like "aa" never a yes.

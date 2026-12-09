@@ -13,6 +13,7 @@ export function ProviderBadges({ config, sarvamDown = false }: { config: AppConf
       )}
       {config.speechProvider !== "sarvam" && <span className="badge badge-on">Browser speech</span>}
       {!config.sarvamKeySet && <span className="badge badge-off">Sarvam: key not set</span>}
+      {config.brainKeySet ? <span className="badge badge-on">AI brain: {config.brainModel}</span> : <span className="badge badge-off">AI brain: key not set</span>}
     </div>
   );
 }

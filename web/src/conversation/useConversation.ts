@@ -3,6 +3,8 @@ import { start, step, type ChecklistItem, type Ctx, type Effect, type Input, typ
 import { cannotListen, type Line } from "../../../shared/speech/lines.ts";
 import type { Concern } from "../../../shared/types.ts";
 import { api } from "../api.ts";
+import { skipModel } from "../../../shared/brain/gate.ts";
+import type { BrainHow, BrainUse } from "../../../shared/brain/explain.ts";
 import type { ListenFailure, Recognizer, Speaker } from "../speech/types.ts";
 import { glossFarmer } from "../../../shared/nlu/gloss.ts";
 import { ScreenAwake } from "../wakeLock.ts";
@@ -12,7 +14,8 @@ export type Source = "mic" | "demo" | "typed" | "edited" | "button";
 type NewTurn = { who: "app"; lines: Line[] } | { who: "farmer"; text: string; source: Source; before: Session; gloss: string };
 export type Turn = NewTurn & { id: number };
 
-export type Status = "idle" | "listening" | "speaking" | "saving";
+export type Status = "idle" | "listening" | "understanding" | "speaking" | "saving";
+
 
 export interface ConversationOptions {
   ctx: () => Ctx;
@@ -25,6 +28,8 @@ export interface ConversationOptions {
   /** Opened by tapping the mic on Home: listen at once instead of speaking the first question. */
   listenFirst: boolean;
   onSaved: () => void;
+  /** The server has an AI brain key. Without it, every answer is read by the keyword parser, exactly as before. */
+  brain?: boolean;
 }
 
 const HARD_FAILURES: ListenFailure[] = ["not_allowed", "offline", "network", "unavailable", "error"];
@@ -36,6 +41,7 @@ export function useConversation(o: ConversationOptions) {
   const [interim, setInterim] = useState("");
   const [failure, setFailure] = useState<ListenFailure | null>(o.recognizer.available() ? null : "unavailable");
   const [demo, setDemo] = useState(!o.recognizer.available());
+  const [brainUse, setBrainUse] = useState<BrainUse | null>(null);
 
   const session = useRef<Session | null>(null);
   const nextId = useRef(1);
@@ -136,7 +142,25 @@ export function useConversation(o: ConversationOptions) {
         const gloss = farmer.gloss ?? glossFarmer(farmer.text, opts.current.ctx().ponds, s.step);
         push({ who: "farmer", text: farmer.text, source: farmer.source, before: s, gloss });
       }
+      // The AI brain reads spoken, typed and sample answers (never taps) unless code can settle them at once.
+      let use: BrainHow | null = null;
+      if (input.type === "heard" && farmer) {
+        const skip = skipModel(s.step, input.text, opts.current.ctx().ponds);
+        if (!opts.current.brain) use = { by: "parser", why: "no_key" };
+        else if (skip) use = { by: "code", why: skip };
+        else {
+          setStatus("understanding"); // the screen shows "Understanding what you said…" while the model works
+          const res = await api.understand(input.text, s.step);
+          if (!alive.current || turn !== turnSeq.current) return; // a tap or a newer answer took over
+          setStatus((st) => (st === "understanding" ? "idle" : st));
+          if (res.ok) {
+            input = { ...input, understood: res.understood };
+            use = { by: "model" };
+          } else use = { by: "parser", why: res.why };
+        }
+      }
       const r = step(s, input, opts.current.ctx());
+      if (use) setBrainUse({ ...use, trace: r.trace });
       session.current = r.session;
       setReply(r);
       if (r.say.length) push({ who: "app", lines: r.say });
@@ -230,7 +254,7 @@ export function useConversation(o: ConversationOptions) {
     if (now - lastTap.current < 500 || opts.current.recognizer.busy?.()) return;
     lastTap.current = now;
     if (status === "listening") return opts.current.recognizer.stop();
-    if (status === "saving") return;
+    if (status === "saving" || status === "understanding") return;
     setDemo(false);
     setFailure(null);
     turnSeq.current++; // a reply still speaking does not go on to start a second listening session
@@ -264,5 +288,5 @@ export function useConversation(o: ConversationOptions) {
     void apply({ type: "heard", text: text.trim() }, { text: text.trim(), source: "edited" }, lastFarmer.before);
   };
 
-  return { reply, turns, status, interim, failure, demo, setDemo, micTap, tap, demoSay, typed, editLast, used, interrupt };
+  return { reply, turns, status, interim, failure, demo, setDemo, micTap, tap, demoSay, typed, editLast, used, interrupt, brainUse };
 }

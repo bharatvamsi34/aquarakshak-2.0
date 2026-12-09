@@ -2,7 +2,7 @@
 // the client learns only whether a key is set.
 
 import { resolve } from "node:path";
-import { DEFAULT_DAILY_CAP } from "./limits.ts";
+import { DEFAULT_BRAIN_DAILY_CAP, DEFAULT_DAILY_CAP } from "./limits.ts";
 
 export interface ServerConfig {
   port: number;
@@ -19,7 +19,17 @@ export interface ServerConfig {
   sarvamDailyCap: number;
   /** How many proxies sit in front of the server (Render: 1). Needed to see the visitor's real IP. */
   trustProxy: number;
+  /** OpenAI key for the AI brain. Read only here; never sent to the browser or logged. */
+  openaiApiKey: string | null;
+  openaiModel: string;
+  /** Most AI brain calls per IST day, for the whole server. Separate from the Sarvam cap. 0 turns the brain off. */
+  brainDailyCap: number;
+  /** A brain call that takes longer is abandoned and the keyword parser is used. */
+  brainTimeoutMs: number;
 }
+
+export const DEFAULT_OPENAI_MODEL = "gpt-6-luna";
+export const BRAIN_TIMEOUT_MS = 6_000;
 
 const intEnv = (v: string | undefined, def: number) => {
   const n = Number((v ?? "").trim());
@@ -43,5 +53,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] 
     clipsDir: env.CLIPS_DIR || resolve("web", "public", "audio", "te"),
     sarvamDailyCap: intEnv(env.SARVAM_DAILY_CAP, DEFAULT_DAILY_CAP),
     trustProxy: intEnv(env.TRUST_PROXY, 0),
+    openaiApiKey: env.OPENAI_API_KEY?.trim() || null,
+    openaiModel: env.OPENAI_MODEL?.trim() || DEFAULT_OPENAI_MODEL,
+    brainDailyCap: intEnv(env.BRAIN_DAILY_CAP, DEFAULT_BRAIN_DAILY_CAP),
+    brainTimeoutMs: BRAIN_TIMEOUT_MS,
   };
 }

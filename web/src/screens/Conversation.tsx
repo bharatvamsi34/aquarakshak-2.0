@@ -7,7 +7,8 @@ import { isRetry, judgeSamples } from "../conversation/judgeSamples.ts";
 import { cannotListen } from "../../../shared/speech/lines.ts";
 import { useConversation, type Source, type Turn } from "../conversation/useConversation.ts";
 import { GuidancePanel } from "../components/GuidancePanel.tsx";
-import { RETRY_HINT, StepIndicator } from "../components/Judge.tsx";
+import { BrainPanel, RETRY_HINT, StepIndicator } from "../components/Judge.tsx";
+import { explainBrain } from "../../../shared/brain/explain.ts";
 import { useJudge } from "../judge.ts";
 import { TechChecklist } from "../components/TechChecklist.tsx";
 import type { ListenFailure, Recognizer, Speaker, VoiceMode } from "../speech/types.ts";
@@ -92,6 +93,9 @@ export interface ConversationProps {
   onSummary: (pondId: string, diaryId: number | null) => void;
   /** Told when the conversation finishes (or is rewound before the end), so a tab change can let a finished one go. */
   onDone?: (done: boolean) => void;
+  /** The AI brain is on (the server has a key), and its model. */
+  brain?: boolean;
+  brainModel?: string | null;
 }
 
 export function Conversation(p: ConversationProps) {
@@ -105,7 +109,7 @@ export function Conversation(p: ConversationProps) {
   const judge = useJudge();
   // How the mic looks: listening (blue pulse), thinking (the recording is being turned into text, or saving),
   // speaking (sound waves). Display only.
-  const micState = c.status === "listening" ? (c.interim === "…" ? "thinking" : "listening") : c.status === "speaking" ? "speaking" : c.status === "saving" ? "thinking" : "";
+  const micState = c.status === "listening" ? (c.interim === "…" ? "thinking" : "listening") : c.status === "speaking" ? "speaking" : c.status === "saving" || c.status === "understanding" ? "thinking" : "";
   // The device's voices can arrive after this screen opens (Android, right after a page load):
   // show the voice actually in use, not the one guessed before they arrived.
   const [, setVoicesTick] = useState(0);
@@ -189,6 +193,7 @@ export function Conversation(p: ConversationProps) {
         {judge && (p.mode === "emergency" || p.mode === "followup") && (
           <StepIndicator stages={JUDGE_STAGES} current={p.mode === "followup" ? JUDGE_STAGES.length - 1 : stage} />
         )}
+        {judge && <BrainPanel info={c.brainUse ? explainBrain(c.brainUse, p.ponds, p.brainModel ?? null) : null} />}
         <ol className="stages" aria-label="Steps" ref={stagesRef}>
           {(p.mode === "emergency" ? STAGES : [MODE_STAGE[p.mode]]).map((st, i) => (
             <li key={st.en} className={p.mode !== "emergency" ? "now" : i < stage ? "past" : i === stage ? "now" : ""}>
@@ -299,10 +304,10 @@ export function Conversation(p: ConversationProps) {
             </div>
             <div className={`mic-status ${micState}`} role="status">
               <span className="en">
-                {micState === "thinking" && c.status === "listening" ? "Understanding what you said…" : c.status === "listening" ? "Listening… speak now (tap ■ when done)" : c.status === "speaking" ? "Speaking…" : c.status === "saving" ? "Saving…" : "Ready"}
+                {(c.status === "understanding" || (micState === "thinking" && c.status === "listening")) ? "Understanding what you said…" : c.status === "listening" ? "Listening… speak now (tap ■ when done)" : c.status === "speaking" ? "Speaking…" : c.status === "saving" ? "Saving…" : "Ready"}
               </span>
               <span lang="te">
-                {micState === "thinking" && c.status === "listening" ? "అర్థం చేసుకుంటున్నాను…" : c.status === "listening" ? "వింటున్నాను… మాట్లాడండి" : c.status === "speaking" ? "చెబుతున్నాను…" : c.status === "saving" ? "సేవ్ చేస్తున్నాను…" : "సిద్ధం"}
+                {(c.status === "understanding" || (micState === "thinking" && c.status === "listening")) ? "అర్థం చేసుకుంటున్నాను…" : c.status === "listening" ? "వింటున్నాను… మాట్లాడండి" : c.status === "speaking" ? "చెబుతున్నాను…" : c.status === "saving" ? "సేవ్ చేస్తున్నాను…" : "సిద్ధం"}
               </span>
             </div>
           </div>
@@ -313,10 +318,10 @@ export function Conversation(p: ConversationProps) {
             </button>
             <div className={`mic-status ${micState}`} role="status">
               <span lang="te">
-                {micState === "thinking" && c.status === "listening" ? "అర్థం చేసుకుంటున్నాను…" : c.status === "listening" ? "వింటున్నాను… మాట్లాడండి" : c.status === "speaking" ? "చెబుతున్నాను…" : c.status === "saving" ? "సేవ్ చేస్తున్నాను…" : "మైక్ నొక్కి మాట్లాడండి"}
+                {(c.status === "understanding" || (micState === "thinking" && c.status === "listening")) ? "అర్థం చేసుకుంటున్నాను…" : c.status === "listening" ? "వింటున్నాను… మాట్లాడండి" : c.status === "speaking" ? "చెబుతున్నాను…" : c.status === "saving" ? "సేవ్ చేస్తున్నాను…" : "మైక్ నొక్కి మాట్లాడండి"}
               </span>
               <span className="en">
-                {micState === "thinking" && c.status === "listening" ? "Understanding what you said…" : c.status === "listening" ? "Listening… speak now (tap ■ when done)" : c.status === "speaking" ? "Speaking…" : c.status === "saving" ? "Saving…" : "Tap the mic and speak"}
+                {(c.status === "understanding" || (micState === "thinking" && c.status === "listening")) ? "Understanding what you said…" : c.status === "listening" ? "Listening… speak now (tap ■ when done)" : c.status === "speaking" ? "Speaking…" : c.status === "saving" ? "Saving…" : "Tap the mic and speak"}
               </span>
             </div>
             {!c.demo && (

@@ -91,6 +91,11 @@ CREATE TABLE IF NOT EXISTS sarvam_usage (
   day TEXT PRIMARY KEY,
   count INTEGER NOT NULL
 );
+-- AI brain calls per IST day, for its own global daily cap.
+CREATE TABLE IF NOT EXISTS brain_usage (
+  day TEXT PRIMARY KEY,
+  count INTEGER NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_visitors_last_seen ON visitors(last_seen);
 CREATE INDEX IF NOT EXISTS idx_feed_pond ON feed_logs(visitor_id, pond_id, date);
 CREATE INDEX IF NOT EXISTS idx_readings_pond ON readings(visitor_id, pond_id, param, taken_at);

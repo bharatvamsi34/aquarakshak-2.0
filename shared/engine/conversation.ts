@@ -3,8 +3,10 @@
 
 import type { Concern, Param, PondOverview, Unit } from "../types.ts";
 import { isPossible, UNITS_FOR } from "../safety.ts";
-import { detectFeedKg, detectFeeding, detectIntent, detectParam, detectPond, detectReadings, detectSinceDays, detectSymptoms, detectUnit, yesNo, type HeardReading } from "../nlu/understand.ts";
+import { detectFeedKg, detectFeeding, detectIntent, detectParam, detectPond, detectReadings, detectSinceDays, detectSymptoms, detectUnit, yesNo, type HeardReading, type PondMatch, type YesNo } from "../nlu/understand.ts";
+import { SYMPTOMS } from "../nlu/lexicon.ts";
 import { normalize } from "../nlu/text.ts";
+import { checkUnderstood, combineYesNo, parseUnderstood, type RuleCode, type Understood } from "../brain/understanding.ts";
 import { L, PARAM_EN, checklistAsk, techReadback, confirmFeed, confirmPond, confirmReading, followupIntro, heardReading, line, paramTe, plain, recall, whichPond, type Line } from "../speech/lines.ts";
 import { buildGuidance, type ConfirmedReading, type Guidance } from "./guidance.ts";
 import { classifyTechStep, type TechStepKind } from "./aftercall.ts";
@@ -63,7 +65,12 @@ export interface Ctx {
 }
 
 export type Input =
-  | { type: "heard"; text: string }
+  | {
+      type: "heard";
+      text: string;
+      /** What the AI brain understood, if it was asked. Checked here; anything that fails falls back to the parser. */
+      understood?: unknown;
+    }
   | { type: "nothing_heard" }
   | { type: "tap"; value: string }
   | { type: "save_result"; ok: boolean; id?: number };
@@ -104,6 +111,8 @@ export interface Reply {
   /** Start listening after the lines are spoken. */
   listen: boolean;
   effect: Effect | null;
+  /** Judge view: what the AI understood (after the code checks) and which code rules decided. Absent when neither applies. */
+  trace?: { understood: Understood | null; rules: RuleCode[] };
 }
 
 // ---------- helpers ----------
@@ -122,9 +131,18 @@ const PARAM_BTNS: Button[] = [
   { value: "param:salinity", te: "సెలినిటీ", en: "Salinity" },
 ];
 
-const YES_NO_STEPS: Step[] = ["confirm_pond", "confirm_feed", "ask_tested", "confirm_reading", "ask_more", "ask_save", "save_retry", "fu_feeding", "fu_measured", "ac_confirm", "ac_more", "cl_item"];
+export const YES_NO_STEPS: Step[] = ["confirm_pond", "confirm_feed", "ask_tested", "confirm_reading", "ask_more", "ask_save", "save_retry", "fu_feeding", "fu_measured", "ac_confirm", "ac_more", "cl_item"];
 /** Steps where only a clear yes (or a tap) is accepted: anything that saves or fixes a number. */
-const STRONG_YES_STEPS: Step[] = ["confirm_feed", "confirm_reading", "ask_save", "save_retry", "ac_confirm", "cl_item"];
+export const STRONG_YES_STEPS: Step[] = ["confirm_feed", "confirm_reading", "ask_save", "save_retry", "ac_confirm", "cl_item"];
+
+/**
+ * Steps where the AI brain's understanding may be used. Not After the call or the checklist: there the
+ * farmer repeats the technician's words, which are stored exactly as said.
+ */
+export const BRAIN_STEPS: Step[] = [
+  "report", "confirm_pond", "ask_pond", "confirm_feed", "ask_tested", "ask_reading", "ask_param", "ask_unit",
+  "confirm_reading", "ask_more", "ask_save", "save_retry", "fu_feeding", "fu_measured",
+];
 
 export function newSession(mode: Mode = "emergency"): Session {
   return {
@@ -287,7 +305,63 @@ export function step(s: Session, input: Input, ctx: Ctx): Reply {
   }
   if (intent === "repeat") return reply(s, ctx, prompt(s, ctx));
 
-  return onHeard(s, text, intent, ctx);
+  const r = reader(s.step, text, input.understood, ctx);
+  const out = onHeard(s, text, intent, ctx, r);
+  return r.used || r.rules.length ? { ...out, trace: { understood: r.used, rules: [...new Set(r.rules)] } } : out;
+}
+
+// ---------- reading the farmer's words ----------
+
+/** One utterance, read by the AI brain's checked understanding where there is one, else by the keyword parser. */
+interface Reader {
+  used: Understood | null;
+  rules: RuleCode[];
+  pond(bare?: boolean): PondMatch;
+  symptoms(): string[];
+  readings(): HeardReading[];
+  param(): Param | null;
+  unit(): Unit | null;
+  yn(): YesNo;
+}
+
+function reader(st: Step, text: string, raw: unknown, ctx: Ctx): Reader {
+  const rules: RuleCode[] = [];
+  let u: Understood | null = null;
+  if (raw !== undefined && BRAIN_STEPS.includes(st)) {
+    const shaped = parseUnderstood(raw);
+    if (shaped) u = checkUnderstood(shaped, text, ctx.ponds, rules);
+    else rules.push("bad_shape");
+  }
+  const strong = STRONG_YES_STEPS.includes(st);
+  return {
+    used: u,
+    rules,
+    pond: (bare = false) => (u?.pond ? { kind: "one", id: u.pond } : detectPond(text, ctx.ponds, bare)),
+    symptoms: () => {
+      const code = detectSymptoms(text);
+      if (!u) return code;
+      const all = new Set([...code, ...u.symptoms]);
+      return SYMPTOMS.map((x) => x.code).filter((c) => all.has(c));
+    },
+    readings: () => {
+      const parsed = detectReadings(text);
+      if (!u || u.reading === null) return parsed;
+      // our own number reader decides when a number could be read two ways, or when several were spoken
+      if (parsed.some((h) => h.value.kind === "ambiguous")) return rules.push("ambiguous_number"), parsed;
+      if (parsed.filter((h) => h.value.kind === "one").length > 1) return rules.push("many_readings"), parsed;
+      const codeParam = parsed.find((h) => h.param)?.param ?? null;
+      let param = u.param ?? codeParam;
+      if (u.param && codeParam && u.param !== codeParam) {
+        rules.push("param_disagree");
+        param = codeParam;
+      }
+      const unit = u.unit ?? parsed.find((h) => h.unit)?.unit ?? null;
+      return [{ param, value: { kind: "one", value: u.reading, decimal: !Number.isInteger(u.reading) }, unit }];
+    },
+    param: () => detectParam(text) ?? u?.param ?? null,
+    unit: () => detectUnit(text) ?? u?.unit ?? null,
+    yn: () => combineYesNo(yesNo(text), u ? u.yesNo : undefined, strong, rules),
+  };
 }
 
 function onTap(s: Session, value: string, ctx: Ctx): Reply {
@@ -310,18 +384,18 @@ function choosePond(s: Session, pondId: string, ctx: Ctx): Reply {
   return goto(next, ctx, "ask_since", history);
 }
 
-function onHeard(s: Session, text: string, intent: ReturnType<typeof detectIntent>, ctx: Ctx): Reply {
+function onHeard(s: Session, text: string, intent: ReturnType<typeof detectIntent>, ctx: Ctx, r: Reader = reader(s.step, text, undefined, ctx)): Reply {
   switch (s.step) {
     case "report": {
-      const symptoms = detectSymptoms(text);
-      const pm = detectPond(text, ctx.ponds);
+      const symptoms = r.symptoms();
+      const pm = r.pond();
       const next: Session = { ...s, report: { text, symptoms } };
       if (pm.kind === "one") return goto({ ...next, candidatePondId: pm.id }, ctx, "confirm_pond");
       if (pm.kind === "none" && s.candidatePondId) return goto(next, ctx, "confirm_pond");
       return goto({ ...next, candidatePondId: null }, ctx, "ask_pond");
     }
     case "ask_pond": {
-      const pm = detectPond(text, ctx.ponds, true);
+      const pm = r.pond(true);
       if (pm.kind === "one") return choosePond(s, pm.id, ctx);
       return unclear(s, ctx);
     }
@@ -353,34 +427,34 @@ function onHeard(s: Session, text: string, intent: ReturnType<typeof detectInten
     }
     case "ask_reading": {
       if (intent === "skip" || !text) return finishReadings(s, ctx);
-      return takeReadings(s, detectReadings(text), ctx);
+      return takeReadings(s, r.readings(), ctx);
     }
     case "ask_param": {
-      const p = detectParam(text);
+      const p = r.param();
       return p ? setParam(s, p, ctx) : unclear(s, ctx);
     }
     case "ask_unit": {
-      const u = detectUnit(text);
+      const u = r.unit();
       return u ? setUnit(s, u, ctx) : unclear(s, ctx);
     }
     case "ask_tested":
     case "ask_more":
     case "fu_measured": {
       // A reading spoken straight away ("ఆక్సిజన్ 2.8") is taken as a yes plus the reading.
-      const heard = detectReadings(text).filter((r) => r.value.kind !== "none");
-      if (heard.length && yesNo(text) !== "no") return takeReadings({ ...s, tested: s.step === "ask_tested" ? true : s.tested }, heard, ctx);
+      const heard = r.readings().filter((h) => h.value.kind !== "none");
+      if (heard.length && r.yn() !== "no") return takeReadings({ ...s, tested: s.step === "ask_tested" ? true : s.tested }, heard, ctx);
       break;
     }
     case "confirm_reading": {
       // "కాదు, 2.6" → correction for the same parameter
-      if (yesNo(text) === "no") {
-        const heard = detectReadings(text).filter((r) => r.value.kind !== "none");
+      if (r.yn() === "no") {
+        const heard = r.readings().filter((h) => h.value.kind !== "none");
         if (heard.length) {
           const prev = s.pending;
-          const fixed = heard.map((r) => {
-            const param = r.param ?? prev?.param ?? null;
+          const fixed = heard.map((h) => {
+            const param = h.param ?? prev?.param ?? null;
             // same reading corrected: keep the unit the farmer already confirmed
-            return { ...r, param, unit: r.unit ?? (prev && param === prev.param ? prev.unit : null) };
+            return { ...h, param, unit: h.unit ?? (prev && param === prev.param ? prev.unit : null) };
           });
           return takeReadings({ ...s, pending: null }, fixed, ctx);
         }
@@ -393,12 +467,12 @@ function onHeard(s: Session, text: string, intent: ReturnType<typeof detectInten
       break;
     }
     case "confirm_pond": {
-      const pm = detectPond(text, ctx.ponds);
+      const pm = r.pond();
       if (pm.kind === "one" && pm.id !== s.candidatePondId) return goto({ ...s, candidatePondId: pm.id }, ctx, "confirm_pond");
       break;
     }
     case "confirm_feed": {
-      if (yesNo(text) === "no") {
+      if (r.yn() === "no") {
         const v = detectFeedKg(text);
         if (v.kind === "one" && v.value > 0 && v.value < 1000) return goto({ ...s, pendingFeedKg: v.value }, ctx, "confirm_feed");
       }
@@ -406,7 +480,7 @@ function onHeard(s: Session, text: string, intent: ReturnType<typeof detectInten
     }
   }
   if (YES_NO_STEPS.includes(s.step)) {
-    const yn = yesNo(text);
+    const yn = r.yn();
     if (yn === null) return unclear(s, ctx);
     return onYesNo(s, yn, text, ctx);
   }

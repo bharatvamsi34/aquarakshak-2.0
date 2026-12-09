@@ -236,6 +236,8 @@ export function App() {
             concern={navState.convo.concern}
             checklist={navState.convo.checklist}
             listenFirst={navState.convo.listenFirst}
+            brain={config?.brainKeySet ?? false}
+            brainModel={config?.brainModel ?? null}
             onSaved={() => void refresh()}
             onDone={onConvoDone}
             onHome={() => {
