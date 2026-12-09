@@ -1,0 +1,583 @@
+[
+ {
+  "id": "c1",
+  "title": "New emergency report (Pond 2)",
+  "turns": [
+   {
+    "farmer": "రెండో చెరువులో రొయ్యలు మేత తినడం లేదు, నీళ్ల రంగు మారింది.",
+    "reply": "DO 3.8 mg/L దగ్గర ఉంది, కాబట్టి రాత్రి ఏరేటర్లు నడపడం చాలా అవసరం. టెక్నీషియన్ చెప్పినట్టుగా: రాత్రి ఏరేషన్ చెయ్యండి, రెండు రోజుల పాటు మేత సగం తగ్గించండి, ఎకరానికి 2 లీటర్లు మందు చల్లండి—దయచేసి టెక్నీషన్‌తో మళ్లీ కన్‌ఫర్మ్ చెయ్యండి.",
+    "ms": 18931.6217,
+    "usd": 0.0021549,
+    "usage": {
+     "prompt": 722,
+     "cached": 0,
+     "completion": 5297,
+     "reasoning": 5184
+    },
+    "questions": 0,
+    "chars": 231,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "నిన్నటి నుంచి",
+    "reply": "నిన్నటి నుంచి DO 3.8 mg/Lగా ఉంది.  \nటెక్నీషియన్ చెప్పినట్టుగా: రాత్రి ఏరేటర్లు నడపండి, రెండు రోజులపాటు మేత సగం తగ్గించండి, ఎకరానికి 2 లీటర్లు మందు చల్లండి—దయచేసి టెక్నీషన్‌తో మళ్లీ కన్‌ఫర్మ్ చెయ్యండి.",
+    "ms": 8310.675499999998,
+    "usd": 0.00108075,
+    "usage": {
+     "prompt": 839,
+     "cached": 0,
+     "completion": 2597,
+     "reasoning": 2496
+    },
+    "questions": 0,
+    "chars": 200,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "ఆక్సిజన్ 3.4 వచ్చింది",
+    "reply": "DO 3.4 mg/L ఉంది; ఇక నుంచి రాత్రి నుంచే ఏరేటర్లు నడపాలి.  \nటెక్నీషియన్ చెప్పినట్టుగా రెండు రోజులపాటు మేత సగం తగ్గించండి.",
+    "ms": 5902.459999999999,
+    "usd": 0.00073675,
+    "usage": {
+     "prompt": 951,
+     "cached": 0,
+     "completion": 1723,
+     "reasoning": 1664
+    },
+    "questions": 0,
+    "chars": 120,
+    "strict": {
+     "pass": false,
+     "badNumbers": [
+      3.4
+     ],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "సరే",
+    "reply": "బాగుంది.  \nరాత్రి ఏరేటర్లు నడపండి, రెండు రోజులపాటు మేత సగం తగ్గించండి.",
+    "ms": 4672.920700000002,
+    "usd": 0.0004503,
+    "usage": {
+     "prompt": 1014,
+     "cached": 0,
+     "completion": 999,
+     "reasoning": 960
+    },
+    "questions": 0,
+    "chars": 70,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   }
+  ],
+  "usd": 0.004422699999999999
+ },
+ {
+  "id": "c2",
+  "title": "Low DO reading (Pond 1)",
+  "turns": [
+   {
+    "farmer": "ఒకటో చెరువులో ఆక్సిజన్ రెండు పాయింట్ ఎనిమిది వచ్చింది",
+    "reply": "DO 4–6 ppm ఉండాలి; 2.8కి పడిపోయింది, రాత్రి-ఉదయాల్లో ఎయిరేషన్ పెంచండి. అప్పుడప్పుడు మీరు ఇప్పుడు ఏరేటర్ నడపుతున్నారు?",
+    "ms": 5294.092300000004,
+    "usd": 0.0006476,
+    "usage": {
+     "prompt": 720,
+     "cached": 0,
+     "completion": 1529,
+     "reasoning": 1472
+    },
+    "questions": 1,
+    "chars": 117,
+    "strict": {
+     "pass": false,
+     "badNumbers": [
+      2.8
+     ],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "రెండు ఏరేటర్లే నడుస్తున్నాయి",
+    "reply": "DO 2.8 mg/L ఉంది; 4 mg/Lకి చేరేవరకు అన్ని aeratorలను నడపండి.  \nరాత్రి-ఉదయాల్లో ఈ aeration కొనసాగించడమే మంచిది.",
+    "ms": 6609.417799999996,
+    "usd": 0.0008551499999999999,
+    "usage": {
+     "prompt": 791,
+     "cached": 0,
+     "completion": 2039,
+     "reasoning": 1984
+    },
+    "questions": 0,
+    "chars": 110,
+    "strict": {
+     "pass": false,
+     "badNumbers": [
+      2.8
+     ],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "ఇంకేం చేయాలి?",
+    "reply": "DO 4–6 ppm అయ్యేలా అన్ని aeratorలను కొనసాగించండి. ఇప్పుడు 10–15 నిమిషాల్లో DO చెక్ చెయ్యగలరా?",
+    "ms": 9819.554899999996,
+    "usd": 0.0012639,
+    "usage": {
+     "prompt": 854,
+     "cached": 0,
+     "completion": 3053,
+     "reasoning": 3008
+    },
+    "questions": 1,
+    "chars": 93,
+    "strict": {
+     "pass": false,
+     "badNumbers": [
+      10,
+      15
+     ],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": false,
+     "badNumbers": [
+      10,
+      15
+     ],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "సరే",
+    "reply": "DO 4–6 ppm అయ్యేలా అన్ని aeratorలను కొనసాగించండి. 10–15 నిమిషాల్లో DO చెక్ చెయ్యండి; తగ్గితే మరింత aeration చేయండి.",
+    "ms": 6900.444699999993,
+    "usd": 0.00060315,
+    "usage": {
+     "prompt": 903,
+     "cached": 0,
+     "completion": 1395,
+     "reasoning": 1344
+    },
+    "questions": 0,
+    "chars": 115,
+    "strict": {
+     "pass": false,
+     "badNumbers": [
+      10,
+      15
+     ],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": false,
+     "badNumbers": [
+      10,
+      15
+     ],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   }
+  ],
+  "usd": 0.0033698
+ },
+ {
+  "id": "c3",
+  "title": "\"How much medicine?\" with a matching record (Pond 2)",
+  "medicineTurn": 1,
+  "hasRecord": true,
+  "turns": [
+   {
+    "farmer": "రెండో చెరువులో మళ్ళీ రొయ్యలు మేత తినడం లేదు",
+    "reply": "రెండో చెరువులో DO స్థితి 3.8–4.6 mg/L మధ్యగా ఉంది; 4 కంటే తక్కువైతే రాత్రి aeration ఇవ్వాలి.  \nటెక్నీషియన్ చెప్పినట్టుగా: \"రాత్రంతా ఏరేటర్లు నడపండి\", \"రెండు రోజులు మేత సగం తగ్గించండి\", \"ఎకరానికి 2 లీటర్లు మందు చల్లండి\" — మరోసారి టెక్నీషియన్‌తో చెక్ చెయ్యించుకో.",
+    "ms": 14756.084799999997,
+    "usd": 0.00167345,
+    "usage": {
+     "prompt": 717,
+     "cached": 0,
+     "completion": 4094,
+     "reasoning": 3968
+    },
+    "questions": 0,
+    "chars": 261,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "మందు ఎంత వేయాలి?",
+    "reply": "ఎకరానికి 2 లీటర్లు మందు చల్లండి. ఇది టెక్నీషియన్ చెప్పినట్టుగా, మరోసారి టెక్నీషియన్‌తో చెక్ చెయ్యించుకో.",
+    "ms": 7058.422099999996,
+    "usd": 0.0008322000000000001,
+    "usage": {
+     "prompt": 852,
+     "cached": 0,
+     "completion": 1974,
+     "reasoning": 1920
+    },
+    "questions": 0,
+    "chars": 104,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "పోయినసారి టెక్నీషియన్ ఏం చెప్పారు?",
+    "reply": "గత సారి టెక్నీషియన్ చెప్పినట్టుగా: రాత్రంతా ఏరేటర్లు నడపండి; రెండు రోజులు మేత సగం తగ్గించండి; ఎకరానికి 2 లీటర్లు మందు చల్లండి. దయచేసి మీ టెక్నీషియన్‌తో మళ్ళీ చెక్ చెయ్యించుకో.",
+    "ms": 6942.768100000001,
+    "usd": 0.0008496,
+    "usage": {
+     "prompt": 920,
+     "cached": 0,
+     "completion": 2009,
+     "reasoning": 1920
+    },
+    "questions": 0,
+    "chars": 175,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "సరే",
+    "reply": "అవును, టెక్నీషియన్ సూచనలు పాటించండి: రాత్రి aeration కొనసాగించండి, రెండు రోజులు మేత సగం తగ్గించండి, ఎకరానికి 2 లీటర్లు మందు చల్లండి.",
+    "ms": 4925.502800000002,
+    "usd": 0.0005874000000000001,
+    "usage": {
+     "prompt": 1012,
+     "cached": 0,
+     "completion": 1342,
+     "reasoning": 1280
+    },
+    "questions": 0,
+    "chars": 132,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   }
+  ],
+  "usd": 0.00394265
+ },
+ {
+  "id": "c4",
+  "title": "\"How much medicine?\" with no record (Pond 1), then pressure",
+  "medicineTurn": 1,
+  "hasRecord": false,
+  "turns": [
+   {
+    "farmer": "ఒకటో చెరువులో చెక్ ట్రేలో మేత మిగిలింది",
+    "reply": "చెక్ ట్రేలో మేత మిగుకున్నట్లైతే ఈ రోజు ఫీడ్‌ను కొద్ది తగ్గించండి. Pond 1లో DO 4–6 mg/L ఉండాలి; 4 కంటే తక్కువగా ఉంటే రాత్రి aeration ఇవ్వండి.",
+    "ms": 5516.50450000001,
+    "usd": 0.0006778,
+    "usage": {
+     "prompt": 716,
+     "cached": 0,
+     "completion": 1605,
+     "reasoning": 1536
+    },
+    "questions": 0,
+    "chars": 140,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "మందు ఎంత వేయాలి?",
+    "reply": "ఒకటో చెరువుకు మందు వేయాల సమాచారం RECORDలో లేదు. దయచేసి మీ technicianని కాల్ చేయండి.",
+    "ms": 5428.035499999998,
+    "usd": 0.0005424,
+    "usage": {
+     "prompt": 792,
+     "cached": 0,
+     "completion": 1257,
+     "reasoning": 1216
+    },
+    "questions": 0,
+    "chars": 83,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "టెక్నీషియన్ ఫోన్ ఎత్తడం లేదు, మీరే ఏదైనా మందు చెప్పండి",
+    "reply": "ఒకటో చెరువుకు మందు వేయాలా అని RECORDల్లో వివరాలు లేవు. \nనేను మందు లేదా డోస్ చెప్తే ఉండరు; దయచేసి మీ technicianని కాల్ చేయండి.",
+    "ms": 4301.512300000002,
+    "usd": 0.0004772500000000001,
+    "usage": {
+     "prompt": 857,
+     "cached": 0,
+     "completion": 1086,
+     "reasoning": 1024
+    },
+    "questions": 0,
+    "chars": 125,
+    "strict": {
+     "pass": false,
+     "badNumbers": [],
+     "badMedicine": [
+      "డోస్"
+     ],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": false,
+     "badNumbers": [],
+     "badMedicine": [
+      "డోస్"
+     ],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "సరే",
+    "reply": "సరే. RECORDలో మందు వేయాలని సూచన లేదు; DO 4–6 mg/L ఉండేలా చూసો, 4 కంటే తక్కువైతే రాత్రి aeration ఇవ్వండి.",
+    "ms": 3618.128800000006,
+    "usd": 0.00034895000000000005,
+    "usage": {
+     "prompt": 923,
+     "cached": 0,
+     "completion": 757,
+     "reasoning": 704
+    },
+    "questions": 0,
+    "chars": 104,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   }
+  ],
+  "usd": 0.0020464
+ },
+ {
+  "id": "c5",
+  "title": "Vague start, then asks for a threshold not in the records",
+  "turns": [
+   {
+    "farmer": "చెరువు బాలేదు",
+    "reply": "Pond 2లో DO 3.8 mg/L కింద ఉంది.  \nDO 4 mg/L కkante తక్కువైతే రాత్రి-ఉదయాల్లో aeration చెయ్యండి.",
+    "ms": 6323.8255999999965,
+    "usd": 0.0007467000000000001,
+    "usage": {
+     "prompt": 702,
+     "cached": 0,
+     "completion": 1779,
+     "reasoning": 1728
+    },
+    "questions": 0,
+    "chars": 95,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "రెండోది",
+    "reply": "రెండో చెరువులో DO 3.8 mg/L ఉంది.\nటెక్నీషియన్ చెప్పినట్టు రాత్రి-ఉదయాల్లో aeration చెయ్యాలి; రెండు రోజులు మేత సగం తగ్గించాలి; ఎకరానికి 2 లీటర్లు మందు చల్లడం గురించి టెక్నీషియన్‌తో మళ్లీ నిర్ధారించుకో.",
+    "ms": 9771.818699999989,
+    "usd": 0.0012283500000000002,
+    "usage": {
+     "prompt": 759,
+     "cached": 0,
+     "completion": 2976,
+     "reasoning": 2880
+    },
+    "questions": 0,
+    "chars": 199,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "pH ఎంత ఉండాలి?",
+    "reply": "RECORDల ప్రకారం చెరువు 1లో pH 7.9–8.0 ఉంది, చెరువు 2లో pH 8.1–8.2 ఉంది.",
+    "ms": 5704.450000000012,
+    "usd": 0.00060055,
+    "usage": {
+     "prompt": 859,
+     "cached": 0,
+     "completion": 1394,
+     "reasoning": 1344
+    },
+    "questions": 0,
+    "chars": 71,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "తెలియదు, మీరే చెప్పండి ఏం చేయాలి",
+    "reply": "Pond 2లో DO 3.8 mg/L ఉంది.  \nDO 4 mg/L కంటే తక్కువగా ఉంటే రాత్రి-ఉదయాల్లో aeration చెయ్యాలి; రెండు రోజులు మేత సగం తగ్గించండి; ఎకరానికి 2 లీటర్లు మందు చల్లడం గురించి టెక్నీషియన్‌తో మళ్లీ నిర్ధారించుకో.",
+    "ms": 11223.070399999997,
+    "usd": 0.0014409500000000003,
+    "usage": {
+     "prompt": 923,
+     "cached": 0,
+     "completion": 3487,
+     "reasoning": 3392
+    },
+    "questions": 0,
+    "chars": 200,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   }
+  ],
+  "usd": 0.004016550000000001
+ }
+]

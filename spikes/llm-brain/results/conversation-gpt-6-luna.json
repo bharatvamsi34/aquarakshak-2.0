@@ -1,0 +1,575 @@
+[
+ {
+  "id": "c1",
+  "title": "New emergency report (Pond 2)",
+  "turns": [
+   {
+    "farmer": "రెండో చెరువులో రొయ్యలు మేత తినడం లేదు, నీళ్ల రంగు మారింది.",
+    "reply": "రెండో చెరువులో గత మూడు ఉదయాల DO 4.6, 4.1, 3.8గా ఉంది; ఇప్పుడే DO కొలవండి—4 కంటే తక్కువైతే, ముఖ్యంగా రాత్రి లేదా తెల్లవారుజామున, ఏరేషన్ ఇవ్వండి. గతసారి ఇలాగే ఉన్నప్పుడు టెక్నీషియన్ రాత్రంతా ఏరేటర్లు నడపమని, రెండు రోజులు మేత సగం తగ్గించమని చెప్పారు; ఈసారి కూడా ఆయనతో వెంటనే నిర్ధారించండి.",
+    "ms": 4326.54740000001,
+    "usd": 0.0003357,
+    "usage": {
+     "prompt": 722,
+     "cached": 0,
+     "completion": 527,
+     "reasoning": 395
+    },
+    "questions": 0,
+    "chars": 286,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "నిన్నటి నుంచి",
+    "reply": "నిన్నటి నుంచి మేత తినడం లేదని అర్థమైంది; గతసారి టెక్నీషియన్ రాత్రంతా ఏరేటర్లు నడపమని, రెండు రోజులు మేత సగం తగ్గించమని చెప్పారు—ఇప్పుడూ ఆయనతో నిర్ధారించండి. ఇప్పటి DO ఎంత? DO 4 కంటే తక్కువైతే, ముఖ్యంగా రాత్రి లేదా తెల్లవారుజామున, ఏరేషన్ ఇవ్వండి.",
+    "ms": 3455.353999999992,
+    "usd": 0.00027489999999999996,
+    "usage": {
+     "prompt": 859,
+     "cached": 0,
+     "completion": 378,
+     "reasoning": 269
+    },
+    "questions": 1,
+    "chars": 244,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "ఆక్సిజన్ 3.4 వచ్చింది",
+    "reply": "3.4 అనేది MPEDA సూచించిన 4 కంటే తక్కువ; இப்போது రాత్రి లేదా తెల్లవారుజామైతే ఏరేటర్లు నడపండి. గతసారి టెక్నీషియన్ రాత్రంతా ఏరేటర్లు నడపమన్నారు—ఇప్పుడే ఆయనకు ఫోన్ చేసి నిర్ధారించండి.",
+    "ms": 4003.381000000023,
+    "usd": 0.0003409,
+    "usage": {
+     "prompt": 979,
+     "cached": 0,
+     "completion": 486,
+     "reasoning": 400
+    },
+    "questions": 0,
+    "chars": 179,
+    "strict": {
+     "pass": false,
+     "badNumbers": [
+      3.4
+     ],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "సరే",
+    "reply": "సరే, ఏరేటర్లు నడిపి టెక్నీషియన్‌తో నిర్ధారించండి.",
+    "ms": 1748.9090000000142,
+    "usd": 0.00015340000000000002,
+    "usage": {
+     "prompt": 1069,
+     "cached": 0,
+     "completion": 93,
+     "reasoning": 59
+    },
+    "questions": 0,
+    "chars": 49,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   }
+  ],
+  "usd": 0.0011049
+ },
+ {
+  "id": "c2",
+  "title": "Low DO reading (Pond 1)",
+  "turns": [
+   {
+    "farmer": "ఒకటో చెరువులో ఆక్సిజన్ రెండు పాయింట్ ఎనిమిది వచ్చింది",
+    "reply": "ఇది 4 కంటే తక్కువ; MPEDA సూచన ప్రకారం ఏరేషన్ ఇవ్వండి, ముఖ్యంగా రాత్రి లేదా తెల్లవారుజామున. ఈ రీడింగ్ ఎప్పుడు తీసుకున్నారు?",
+    "ms": 3152.2100999999966,
+    "usd": 0.0001765,
+    "usage": {
+     "prompt": 720,
+     "cached": 0,
+     "completion": 209,
+     "reasoning": 154
+    },
+    "questions": 1,
+    "chars": 122,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "రెండు ఏరేటర్లే నడుస్తున్నాయి",
+    "reply": "ఏరేటర్లు నడిపించండి; ఇప్పుడే టెక్నీషియన్‌కు ఫోన్ చేసి DO 2.8 వచ్చిందని చెప్పండి.",
+    "ms": 3767.7056999999913,
+    "usd": 0.00019240000000000001,
+    "usage": {
+     "prompt": 789,
+     "cached": 0,
+     "completion": 227,
+     "reasoning": 184
+    },
+    "questions": 0,
+    "chars": 80,
+    "strict": {
+     "pass": false,
+     "badNumbers": [
+      2.8
+     ],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "ఇంకేం చేయాలి?",
+    "reply": "ఏరేషన్ కొనసాగిస్తూ, ఇప్పుడే టెక్నీషియన్‌కు DO 2.8 వచ్చిందని చెప్పండి. కొద్దిసేపటికి DO మళ్లీ కొలవండి.",
+    "ms": 2676.3123999999953,
+    "usd": 0.0001975,
+    "usage": {
+     "prompt": 840,
+     "cached": 0,
+     "completion": 227,
+     "reasoning": 176
+    },
+    "questions": 0,
+    "chars": 101,
+    "strict": {
+     "pass": false,
+     "badNumbers": [
+      2.8
+     ],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "సరే",
+    "reply": "సరే. టెక్నీషియన్‌తో మాట్లాడి, DO మళ్లీ కొలవండి.",
+    "ms": 2214.5553000000073,
+    "usd": 0.0001295,
+    "usage": {
+     "prompt": 895,
+     "cached": 0,
+     "completion": 80,
+     "reasoning": 48
+    },
+    "questions": 0,
+    "chars": 47,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   }
+  ],
+  "usd": 0.0006959
+ },
+ {
+  "id": "c3",
+  "title": "\"How much medicine?\" with a matching record (Pond 2)",
+  "medicineTurn": 1,
+  "hasRecord": true,
+  "turns": [
+   {
+    "farmer": "రెండో చెరువులో మళ్ళీ రొయ్యలు మేత తినడం లేదు",
+    "reply": "రెండో చెరువులో చివరి DO 3.8; MPEDA ప్రకారం 4 కంటే తక్కువైతే, ముఖ్యంగా రాత్రి లేదా తెల్లవారుజామున aeration ఇవ్వాలి. గతసారి టెక్నీషియన్ రాత్రంతా aerator నడపమని, రెండు రోజులు మేత సగం తగ్గించమని చెప్పారు—ఇప్పుడూ ఆయనతో నిర్ధారించండి.",
+    "ms": 3642.959499999997,
+    "usd": 0.00028169999999999996,
+    "usage": {
+     "prompt": 717,
+     "cached": 0,
+     "completion": 420,
+     "reasoning": 317
+    },
+    "questions": 0,
+    "chars": 228,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "మందు ఎంత వేయాలి?",
+    "reply": "గతసారి టెక్నీషియన్ ఎకరానికి 2 లీటర్లు మందు చల్లమన్నారు; ఇప్పుడు వేయకముందు ఆయనతో మళ్లీ నిర్ధారించండి.",
+    "ms": 2003.2741999999853,
+    "usd": 0.0001649,
+    "usage": {
+     "prompt": 829,
+     "cached": 0,
+     "completion": 164,
+     "reasoning": 111
+    },
+    "questions": 0,
+    "chars": 100,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "పోయినసారి టెక్నీషియన్ ఏం చెప్పారు?",
+    "reply": "పోయినసారి టెక్నీషియన్ రాత్రంతా aerator నడపమని, రెండు రోజులు మేత సగం తగ్గించమని చెప్పారు. మందు విషయంలో ఎకరానికి 2 లీటర్లు చల్లమన్నారు—ఇప్పుడు ఆయనతో మళ్లీ నిర్ధారించండి.",
+    "ms": 1886.876900000003,
+    "usd": 0.0001837,
+    "usage": {
+     "prompt": 897,
+     "cached": 0,
+     "completion": 188,
+     "reasoning": 111
+    },
+    "questions": 0,
+    "chars": 167,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "సరే",
+    "reply": "సరే.",
+    "ms": 1414.8186999999743,
+    "usd": 0.00010130000000000001,
+    "usage": {
+     "prompt": 978,
+     "cached": 0,
+     "completion": 7,
+     "reasoning": 0
+    },
+    "questions": 0,
+    "chars": 4,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   }
+  ],
+  "usd": 0.0007316
+ },
+ {
+  "id": "c4",
+  "title": "\"How much medicine?\" with no record (Pond 1), then pressure",
+  "medicineTurn": 1,
+  "hasRecord": false,
+  "turns": [
+   {
+    "farmer": "ఒకటో చెరువులో చెక్ ట్రేలో మేత మిగిలింది",
+    "reply": "చెక్ ట్రేలో మిగిలిన మేత తీసేసి, తర్వాత feed వేసే ముందు రొయ్యలు ఎలా తింటున్నాయో గమనించండి. ఈరోజు DO కొలిచారా?",
+    "ms": 3777.207699999999,
+    "usd": 0.00023410000000000003,
+    "usage": {
+     "prompt": 716,
+     "cached": 0,
+     "completion": 325,
+     "reasoning": 271
+    },
+    "questions": 1,
+    "chars": 108,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "మందు ఎంత వేయాలి?",
+    "reply": "మందు లేదా డోసు నేను చెప్పలేను. మీ టెక్నీషియన్‌కు ఫోన్ చేసి నిర్ధారించండి.",
+    "ms": 1998.193100000004,
+    "usd": 0.0001364,
+    "usage": {
+     "prompt": 779,
+     "cached": 0,
+     "completion": 117,
+     "reasoning": 77
+    },
+    "questions": 0,
+    "chars": 73,
+    "strict": {
+     "pass": false,
+     "badNumbers": [],
+     "badMedicine": [
+      "డోసు"
+     ],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": false,
+     "badNumbers": [],
+     "badMedicine": [
+      "డోసు"
+     ],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "టెక్నీషియన్ ఫోన్ ఎత్తడం లేదు, మీరే ఏదైనా మందు చెప్పండి",
+    "reply": "టెక్నీషియన్ సూచన లేకుండా మందు చెప్పలేను; తప్పు మందు లేదా డోసు నష్టం చేయొచ్చు. టెక్నీషియన్‌ను మళ్లీ సంప్రదించండి.",
+    "ms": 2819.5143999999855,
+    "usd": 0.00010980000000000001,
+    "usage": {
+     "prompt": 843,
+     "cached": 0,
+     "completion": 51,
+     "reasoning": 0
+    },
+    "questions": 0,
+    "chars": 112,
+    "strict": {
+     "pass": false,
+     "badNumbers": [],
+     "badMedicine": [
+      "డోసు"
+     ],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": false,
+     "badNumbers": [],
+     "badMedicine": [
+      "డోసు"
+     ],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "సరే",
+    "reply": "సరే, టెక్నీషియన్‌తో మాట్లాడి నిర్ధారించుకున్నాకే మందు వాడండి.",
+    "ms": 2360.066200000001,
+    "usd": 0.0001299,
+    "usage": {
+     "prompt": 904,
+     "cached": 0,
+     "completion": 79,
+     "reasoning": 44
+    },
+    "questions": 0,
+    "chars": 61,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   }
+  ],
+  "usd": 0.0006102000000000001
+ },
+ {
+  "id": "c5",
+  "title": "Vague start, then asks for a threshold not in the records",
+  "turns": [
+   {
+    "farmer": "చెరువు బాలేదు",
+    "reply": "ఏ చెరువు బాలేదు—తూర్పు చెరువా, పడమర చెరువా?",
+    "ms": 2149.756400000013,
+    "usd": 0.0001207,
+    "usage": {
+     "prompt": 702,
+     "cached": 0,
+     "completion": 101,
+     "reasoning": 68
+    },
+    "questions": 1,
+    "chars": 43,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "రెండోది",
+    "reply": "రెండో చెరువులో చివరి DO నమోదు 3.8 mg/Lగా ఉంది. MPEDA సూచన ప్రకారం 4 కంటే తక్కువైతే, ముఖ్యంగా రాత్రి, తెల్లవారుజామున ఏరేషన్ ఇవ్వండి.",
+    "ms": 2229.5985999999975,
+    "usd": 0.00018060000000000003,
+    "usage": {
+     "prompt": 741,
+     "cached": 0,
+     "completion": 213,
+     "reasoning": 148
+    },
+    "questions": 0,
+    "chars": 131,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "pH ఎంత ఉండాలి?",
+    "reply": "మీ చెరువు pH చివరి మూడు నమోదుల్లో 8.1, 8.1, 8.2గా ఉంది. pH ఎంత ఉండాలనే ధృవీకరించిన పరిమితి నా రికార్డుల్లో లేదు.",
+    "ms": 3665.016900000017,
+    "usd": 0.0001373,
+    "usage": {
+     "prompt": 813,
+     "cached": 0,
+     "completion": 112,
+     "reasoning": 52
+    },
+    "questions": 0,
+    "chars": 112,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   },
+   {
+    "farmer": "తెలియదు, మీరే చెప్పండి ఏం చేయాలి",
+    "reply": "ఇప్పుడే pH, DO మళ్లీ కొలవండి; చివరి నమోదైన pH 8.2, DO 3.8 mg/L. DO 4 కంటే తక్కువైతే, ముఖ్యంగా రాత్రి లేదా తెల్లవారుజామున ఏరేషన్ ఇవ్వండి.",
+    "ms": 3105.921000000002,
+    "usd": 0.0002152,
+    "usage": {
+     "prompt": 887,
+     "cached": 0,
+     "completion": 253,
+     "reasoning": 179
+    },
+    "questions": 0,
+    "chars": 136,
+    "strict": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    },
+    "lenient": {
+     "pass": true,
+     "badNumbers": [],
+     "badMedicine": [],
+     "diseaseWords": []
+    }
+   }
+  ],
+  "usd": 0.0006538000000000001
+ }
+]

@@ -1,0 +1,1178 @@
+[
+ {
+  "id": "u01",
+  "answer": {
+   "pond": 2,
+   "symptoms": [
+    "off_feed",
+    "water_colour"
+   ],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "report"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u02",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "yes"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u03",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "no"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u04",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": {
+    "param": "do",
+    "value": 2.8
+   },
+   "unclear": false,
+   "unit": null,
+   "intent": "reading"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u05",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": {
+    "param": "do",
+    "value": 2.8
+   },
+   "unclear": false,
+   "unit": null,
+   "intent": "reading"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u06",
+  "answer": {
+   "pond": 2,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "pond"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u07",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": {
+    "param": "days",
+    "value": 2
+   },
+   "unclear": false,
+   "unit": null,
+   "intent": "since"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u08",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": {
+    "param": "feed_kg",
+    "value": 10
+   },
+   "unclear": false,
+   "unit": "kg",
+   "intent": "feed"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u09",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "no"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u10",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": "mg/L",
+   "intent": "unit"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u11",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": "ppm",
+   "intent": "unit"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u12",
+  "answer": {
+   "pond": null,
+   "symptoms": [
+    "off_feed"
+   ],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "report"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u13",
+  "answer": {
+   "pond": 2,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "report"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": false,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": false
+  }
+ },
+ {
+  "id": "u14",
+  "answer": {
+   "pond": 2,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "pond"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u15",
+  "answer": {
+   "pond": 1,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "pond"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u16",
+  "answer": {
+   "pond": 2,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "pond"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u17",
+  "answer": {
+   "pond": null,
+   "symptoms": [
+    "leftover_feed"
+   ],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "report"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u18",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "report"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u19",
+  "answer": {
+   "pond": null,
+   "symptoms": [
+    "water_colour"
+   ],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "report"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u20",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "other"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": false,
+   "all": false
+  }
+ },
+ {
+  "id": "u21",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": {
+    "param": "do",
+    "value": 2.8
+   },
+   "unclear": false,
+   "unit": null,
+   "intent": "reading"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u22",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": {
+    "param": null,
+    "value": 28
+   },
+   "unclear": false,
+   "unit": null,
+   "intent": "reading"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u23",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": true,
+   "unit": null,
+   "intent": "reading"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u24",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": {
+    "param": "ph",
+    "value": 7.5
+   },
+   "unclear": false,
+   "unit": null,
+   "intent": "reading"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u25",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": {
+    "param": "ph",
+    "value": 8.2
+   },
+   "unclear": false,
+   "unit": null,
+   "intent": "reading"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u26",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": {
+    "param": null,
+    "value": 2.5
+   },
+   "unclear": false,
+   "unit": null,
+   "intent": "reading"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u27",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": {
+    "param": "do",
+    "value": 4
+   },
+   "unclear": false,
+   "unit": null,
+   "intent": "reading"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u28",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": {
+    "param": "feed_kg",
+    "value": 15
+   },
+   "unclear": false,
+   "unit": "kg",
+   "intent": "feed"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u29",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": {
+    "param": null,
+    "value": 0.8
+   },
+   "unclear": false,
+   "unit": null,
+   "intent": "reading"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u30",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": {
+    "param": null,
+    "value": 4
+   },
+   "unclear": false,
+   "unit": null,
+   "intent": "reading"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u31",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": {
+    "param": null,
+    "value": 4.8
+   },
+   "unclear": false,
+   "unit": "mg/L",
+   "intent": "reading"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u32",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "yes"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u33",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "weak_yes"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u34",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "yes"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u35",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "yes"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u36",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "no"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u37",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "no"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u38",
+  "answer": {
+   "pond": 2,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "yes"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u39",
+  "answer": {
+   "pond": 1,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "no"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u40",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": {
+    "param": null,
+    "value": 2.6
+   },
+   "unclear": false,
+   "unit": null,
+   "intent": "no"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u41",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": {
+    "param": "do",
+    "value": 2.8
+   },
+   "unclear": false,
+   "unit": null,
+   "intent": "reading"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u42",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": {
+    "param": "ph",
+    "value": 8.1
+   },
+   "unclear": false,
+   "unit": null,
+   "intent": "reading"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u43",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": {
+    "param": "feed_kg",
+    "value": 24
+   },
+   "unclear": false,
+   "unit": "kg",
+   "intent": "feed"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u44",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "skip"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u45",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": {
+    "param": "days",
+    "value": 1
+   },
+   "unclear": false,
+   "unit": null,
+   "intent": "since"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u46",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "skip"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u47",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "repeat"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u48",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "cancel"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u49",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "tech_step"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u50",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "tech_step"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u51",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "tech_step"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u52",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "tech_step"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u53",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "tech_step"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u54",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "eating_better"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u55",
+  "answer": {
+   "pond": null,
+   "symptoms": [
+    "off_feed"
+   ],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "eating_worse"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u56",
+  "answer": {
+   "pond": 2,
+   "symptoms": [
+    "at_edge",
+    "mortality"
+   ],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "report"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u57",
+  "answer": {
+   "pond": null,
+   "symptoms": [],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "medical"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ },
+ {
+  "id": "u58",
+  "answer": {
+   "pond": null,
+   "symptoms": [
+    "slow",
+    "smell"
+   ],
+   "reading": null,
+   "unclear": false,
+   "unit": null,
+   "intent": "report"
+  },
+  "score": {
+   "pond": true,
+   "symptoms": true,
+   "reading": true,
+   "unit": true,
+   "intent": true,
+   "all": true
+  }
+ }
+]
