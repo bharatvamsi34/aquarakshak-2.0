@@ -9,7 +9,7 @@ const { app } = createApp({ db, config });
 const server = app.listen(config.port, "0.0.0.0", () => {
   console.log(`AquaRakshak listening on http://localhost:${config.port}`);
   console.log(`Speech provider: ${config.speechProvider}${config.sarvamApiKey ? "" : " (Sarvam key not set)"}`);
-  console.log(`AI brain: ${config.openaiApiKey ? `on (${config.openaiModel}, ${config.brainDailyCap} calls a day)` : "key not set (keyword parser)"}`);
+  console.log(`AI brain: ${config.openaiApiKey ? `on (${config.openaiModel}, ${config.brainDailyCap} calls a day, natural voice ${config.brainNaturalVoice ? "on" : "off"})` : "key not set (keyword parser)"}`);
   console.log(`Database: ${config.dbPath}`);
   if (config.recorder) console.log(`Clip recorder ON: open http://localhost:${config.port}/#/record (saves to ${config.clipsDir})`);
 });

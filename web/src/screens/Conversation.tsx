@@ -4,10 +4,10 @@ import type { Concern, PondOverview } from "../../../shared/types.ts";
 import type { Ctx } from "../../../shared/engine/conversation.ts";
 import { DEMO_PHRASES } from "../conversation/demoPhrases.ts";
 import { isRetry, judgeSamples } from "../conversation/judgeSamples.ts";
-import { cannotListen } from "../../../shared/speech/lines.ts";
+import { cannotListen, type Line } from "../../../shared/speech/lines.ts";
 import { useConversation, type Source, type Turn } from "../conversation/useConversation.ts";
 import { GuidancePanel } from "../components/GuidancePanel.tsx";
-import { BrainPanel, RETRY_HINT, StepIndicator } from "../components/Judge.tsx";
+import { BrainPanel, NaturalVoicePanel, REWORD_OUTCOME_EN, RETRY_HINT, StepIndicator } from "../components/Judge.tsx";
 import { explainBrain } from "../../../shared/brain/explain.ts";
 import { useJudge } from "../judge.ts";
 import { TechChecklist } from "../components/TechChecklist.tsx";
@@ -97,6 +97,14 @@ export interface ConversationProps {
   /** The AI brain is on (the server has a key), and its model. */
   brain?: boolean;
   brainModel?: string | null;
+  /** Natural voice (stage three) is on on the server. */
+  naturalVoice?: boolean;
+}
+
+/** Judge view: a small mark on a line the AI brain reworded, with the fixed line it replaced. */
+function RewordMark({ l, judge }: { l: Line; judge: boolean }) {
+  if (!judge || !l.reworded) return null;
+  return <span className="en reworded-mark">✎ AI reworded. Fixed line: “{l.reworded.fromEn}”</span>;
 }
 
 export function Conversation(p: ConversationProps) {
@@ -195,6 +203,15 @@ export function Conversation(p: ConversationProps) {
           <StepIndicator stages={JUDGE_STAGES} current={p.mode === "followup" ? JUDGE_STAGES.length - 1 : stage} />
         )}
         {judge && <BrainPanel info={c.brainUse ? explainBrain(c.brainUse, p.ponds, p.brainModel ?? null) : null} />}
+        {judge && p.brain && (
+          <NaturalVoicePanel
+            on={!!p.naturalVoice}
+            voice={p.speaker.speaksFreeText?.() ?? false}
+            used={c.rewords.filter((e) => e.outcome === "used").length}
+            fixed={c.rewords.filter((e) => e.outcome !== "used").length}
+            last={c.rewords.length ? REWORD_OUTCOME_EN[c.rewords[c.rewords.length - 1].outcome] : null}
+          />
+        )}
         <ol className="stages" aria-label="Steps" ref={stagesRef}>
           {(p.mode === "emergency" ? STAGES : [MODE_STAGE[p.mode]]).map((st, i) => (
             <li key={st.en} className={p.mode !== "emergency" ? "now" : i < stage ? "past" : i === stage ? "now" : ""}>
@@ -281,6 +298,7 @@ export function Conversation(p: ConversationProps) {
           <div className={`current-q ${currentQ.tone ?? ""}`} aria-live="polite">
             <span lang="te">{currentQ.te}</span>
             <span className="en">{currentQ.en}</span>
+            <RewordMark l={currentQ} judge={judge} />
           </div>
         )}
         {c.reply && c.reply.buttons.length > 0 && !done && (
@@ -393,6 +411,7 @@ export function TurnView(props: {
           <p key={i} className={`line ${l.tone ?? ""}`}>
             <span lang="te">{l.te}</span>
             <span className="en">{l.en}</span>
+            <RewordMark l={l} judge={!!props.judge} />
           </p>
         ))}
       </div>

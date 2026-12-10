@@ -19,6 +19,8 @@ import type { AppConfig } from "../../shared/types.ts";
 import { BrainError, openAiClient, type BrainClient } from "./brain/client.ts";
 import { STEP_QUESTION, understand } from "./brain/understand.ts";
 import { answerQuestion, findIncident, incidentCandidates } from "./brain/memory.ts";
+import { reword } from "./brain/reword.ts";
+import { canReword } from "../../shared/brain/reword.ts";
 import type { Step } from "../../shared/engine/conversation.ts";
 
 /** Longest farmer utterance sent to the AI brain. */
@@ -101,6 +103,7 @@ export function createApp(deps: AppDeps) {
       recorder: config.recorder,
       brainKeySet: Boolean(brain),
       brainModel: brain ? config.openaiModel : null,
+      brainNaturalVoice: Boolean(brain) && config.brainNaturalVoice,
     };
     res.json(body);
   });
@@ -281,6 +284,18 @@ export function createApp(deps: AppDeps) {
     // only this visitor's ponds, from the database: id, number and side
     const ponds = repo.listPonds(db, v.id, v.clock.today());
     res.json({ understood: await brainCall(() => understand(client, ponds, body.step as Step, text, config.brainTimeoutMs)) });
+  });
+
+  // Stage three: natural voice. One allowed fixed question, reworded and checked in code; else the fixed line.
+  app.post("/api/brain/reword", async (req, res) => {
+    const client = brainOn();
+    if (!config.brainNaturalVoice) throw new HttpError(503, "AI brain: natural voice is off");
+    const body = (req.body ?? {}) as { id?: unknown; farmer?: unknown };
+    if (typeof body.id !== "string" || !canReword(body.id)) throw new HttpError(400, "this line is never reworded");
+    const farmer = typeof body.farmer === "string" ? body.farmer.trim().slice(0, MAX_BRAIN_CHARS) : "";
+    const v = visitorOf(res);
+    brainSpend(req, v);
+    res.json(await brainCall(() => reword(client, body.id as string, farmer)));
   });
 
   // Stage two: a similar past incident on any of this farmer's ponds, or none. The recall is spoken by code.

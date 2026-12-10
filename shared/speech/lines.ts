@@ -17,6 +17,8 @@ export interface Line {
   en: string;
   parts: Part[];
   tone?: "urgent" | "ok" | "info";
+  /** Set only on a line the AI brain reworded (stage three): the fixed line it replaced. */
+  reworded?: { fromId: string; fromTe: string; fromEn: string };
 }
 
 /** Every recordable clip: id → Telugu text. Filled as the module loads. */

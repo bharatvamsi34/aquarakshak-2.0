@@ -319,6 +319,10 @@ export class LocalSpeaker implements Speaker {
   }
 
   /** This line can be spoken in full without a server: device voice, or every piece recorded. */
+  speaksFreeText(): boolean {
+    return this.voice() !== null;
+  }
+
   speaksFully(l: Line): boolean {
     const how = this.howFor(l);
     return how === "device" || how === "clips";

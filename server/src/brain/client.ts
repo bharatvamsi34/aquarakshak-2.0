@@ -8,6 +8,8 @@ export interface BrainRequest {
   /** Strict JSON schema the reply must follow. */
   schema: { name: string; schema: object };
   signal: AbortSignal;
+  /** Answer as fast as the model can (no reasoning): used for rewording, which has 1.5 seconds. */
+  fast?: boolean;
 }
 
 /** Anything that can answer one brain request with the model's JSON text. Tests pass a fake. */
@@ -25,20 +27,30 @@ export class BrainError extends Error {
 
 /** OpenAI Chat Completions with Structured Outputs. One attempt, no retries: the caller falls back to the parser. */
 export function openAiClient(apiKey: string, model: string, fetchImpl: typeof fetch = fetch): BrainClient {
+  // a model that refuses `reasoning_effort: "none"` is asked without it from then on
+  let fastRefused = false;
   return {
-    async complete({ system, user, schema, signal }) {
+    async complete({ system, user, schema, signal, fast }) {
       let res: Response;
-      try {
-        res = await fetchImpl("https://api.openai.com/v1/chat/completions", {
+      const send = (withFast: boolean) =>
+        fetchImpl("https://api.openai.com/v1/chat/completions", {
           method: "POST",
           headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
           body: JSON.stringify({
             model,
             messages: [{ role: "system", content: system }, { role: "user", content: user }],
             response_format: { type: "json_schema", json_schema: { name: schema.name, strict: true, schema: schema.schema } },
+            ...(withFast ? { reasoning_effort: "none" } : {}),
           }),
           signal,
         });
+      try {
+        const withFast = !!fast && !fastRefused;
+        res = await send(withFast);
+        if (withFast && res.status === 400) {
+          fastRefused = true;
+          res = await send(false);
+        }
       } catch {
         if (signal.aborted) throw new BrainError("timeout", "AI brain timed out");
         throw new BrainError("unreachable", "AI brain unreachable");

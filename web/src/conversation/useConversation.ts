@@ -4,6 +4,7 @@ import { cannotListen, type Line } from "../../../shared/speech/lines.ts";
 import type { Concern } from "../../../shared/types.ts";
 import { api } from "../api.ts";
 import { skipModel } from "../../../shared/brain/gate.ts";
+import { canReword, checkRewording, REWORD_WAIT_MS, rewordedLine } from "../../../shared/brain/reword.ts";
 import type { BrainHow, BrainUse } from "../../../shared/brain/explain.ts";
 import type { ListenFailure, Recognizer, Speaker } from "../speech/types.ts";
 import { glossFarmer } from "../../../shared/nlu/gloss.ts";
@@ -30,7 +31,24 @@ export interface ConversationOptions {
   onSaved: () => void;
   /** The server has an AI brain key. Without it, every answer is read by the keyword parser, exactly as before. */
   brain?: boolean;
+  /** Natural voice (stage three): a few fixed questions may be reworded by the AI brain. */
+  naturalVoice?: boolean;
 }
+
+/** One question that could have been reworded, and what happened (for the display). */
+export interface RewordEvent {
+  fromId: string;
+  fromTe: string;
+  fromEn: string;
+  /** used: the reworded line was spoken; else why the fixed line was. */
+  outcome: "used" | "failed_checks" | "late" | "unavailable" | "no_voice";
+  te?: string;
+  en?: string;
+  fails: string[];
+  ms: number;
+}
+
+const delay = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 const HARD_FAILURES: ListenFailure[] = ["not_allowed", "offline", "network", "unavailable", "error"];
 
@@ -42,6 +60,9 @@ export function useConversation(o: ConversationOptions) {
   const [failure, setFailure] = useState<ListenFailure | null>(o.recognizer.available() ? null : "unavailable");
   const [demo, setDemo] = useState(!o.recognizer.available());
   const [brainUse, setBrainUse] = useState<BrainUse | null>(null);
+  const [rewords, setRewords] = useState<RewordEvent[]>([]);
+  /** The farmer's last words that said something (not a plain yes or no), which a reworded question may acknowledge. */
+  const lastFarmer = useRef("");
 
   const session = useRef<Session | null>(null);
   const nextId = useRef(1);
@@ -51,7 +72,11 @@ export function useConversation(o: ConversationOptions) {
   const opts = useRef(o);
   opts.current = o;
 
-  const push = (t: NewTurn) => setTurns((ts) => [...ts, { ...t, id: nextId.current++ }]);
+  const push = (t: NewTurn): number => {
+    const id = nextId.current++;
+    setTurns((ts) => [...ts, { ...t, id }]);
+    return id;
+  };
 
   // Each listening session and each turn (one input and the reply it gets) has an id. A tap, a typed answer
   // or a new mic tap starts a new one; anything still running from an older one (a cancelled listening session
@@ -165,6 +190,8 @@ export function useConversation(o: ConversationOptions) {
       const s = base ?? session.current;
       if (!s) return;
       if (farmer) {
+        // a tapped button or a plain yes/no says nothing to acknowledge
+        if (input.type === "heard" && skipModel(s.step, farmer.text, opts.current.ctx().ponds) !== "clear_yes_no") lastFarmer.current = farmer.text;
         const gloss = farmer.gloss ?? glossFarmer(farmer.text, opts.current.ctx().ponds, s.step);
         push({ who: "farmer", text: farmer.text, source: farmer.source, before: s, gloss });
       }
@@ -190,14 +217,27 @@ export function useConversation(o: ConversationOptions) {
       if (use) setBrainUse({ ...use, trace: r.trace });
       session.current = r.session;
       setReply(r);
-      if (r.say.length) push({ who: "app", lines: r.say });
+      const turnId = r.say.length ? push({ who: "app", lines: r.say }) : -1;
+      if (r.effect?.type === "find_incident") {
+        // the past-incident lookup starts now, while the pond history is being spoken
+        const lookup = api.recall(r.effect.payload);
+        let pending = true;
+        void lookup.finally(() => (pending = false));
+        await speak(r.say);
+        saving.current = true;
+        if (pending) setStatus("understanding");
+        const incident = await lookup;
+        saving.current = false;
+        setStatus((st) => (st === "understanding" ? "idle" : st));
+        return apply({ type: "incident_result", incident }, null, undefined, turn === turnSeq.current ? turn : ++turnSeq.current);
+      }
       if (r.effect) {
         if (r.say.length) await speak(r.say);
         // the save goes ahead even if the farmer tapped meanwhile: it was confirmed (taps wait while saving)
         const result = await perform(r.effect);
         return apply(result, null, undefined, turn === turnSeq.current ? turn : ++turnSeq.current);
       }
-      await speak(r.say);
+      await say(r.say, turnId, turn);
       if (turn !== turnSeq.current) return; // a newer input took over: this reply does not go on to listen
       const auto = r.listen && !demoRef.current && r.session.failures < 2 && r.buttons.length === 0;
       if (auto && alive.current) void listen();
@@ -214,6 +254,52 @@ export function useConversation(o: ConversationOptions) {
     const l = cannotListen();
     push({ who: "app", lines: [l] });
     await speak([l]);
+  };
+
+  /**
+   * Speak a reply. If its last line is one of the few questions the AI brain may reword (natural voice), the
+   * rewording is requested at once, while the lines before it are spoken. It is used only if it passed the checks
+   * (on the server, and again here), the voice can speak a line with no recorded clip, and it arrives in time:
+   * the conversation never waits more than REWORD_WAIT_MS for it. Otherwise the fixed line is spoken.
+   */
+  const say = async (lines: Line[], turnId: number, turn: number) => {
+    const q = lines[lines.length - 1];
+    if (!q || !opts.current.brain || !opts.current.naturalVoice || !canReword(q.id)) return speak(lines);
+    const log = (e: Omit<RewordEvent, "fromId" | "fromTe" | "fromEn">) => setRewords((rs) => [...rs, { fromId: q.id, fromTe: q.te, fromEn: q.en, ...e }]);
+    if (!(opts.current.speaker.speaksFreeText?.() ?? false)) {
+      log({ outcome: "no_voice", fails: [], ms: 0 });
+      return speak(lines);
+    }
+    const started = performance.now();
+    const ctl = new AbortController();
+    let got: Awaited<ReturnType<typeof api.reword>> | undefined;
+    const req = api.reword({ id: q.id, farmer: lastFarmer.current }, ctl.signal).then((r) => (got = r));
+    await speak(lines.slice(0, -1));
+    if (got === undefined && alive.current && turn === turnSeq.current) {
+      // the question is about to be spoken: the screen says so, and never looks ready for an answer meanwhile
+      setStatus("speaking");
+      await Promise.race([req, delay(Math.max(0, started + REWORD_WAIT_MS - performance.now()))]);
+    }
+    const ms = Math.round(performance.now() - started);
+    if (got === undefined) ctl.abort();
+    if (!alive.current) return;
+    let out = q;
+    const res = got as Awaited<ReturnType<typeof api.reword>> | undefined;
+    if (res === undefined) log({ outcome: "late", fails: [], ms });
+    else if (res === null) log({ outcome: "unavailable", fails: [], ms });
+    else if (!("te" in res)) log({ outcome: "failed_checks", fails: res.fails, ms });
+    else {
+      // checked on the server; checked again here, so a line that fails is never spoken
+      const fail = checkRewording(q.id, res.te);
+      if (fail) log({ outcome: "failed_checks", fails: [...res.fails, fail], ms });
+      else {
+        out = rewordedLine(q.id, res.te, res.en);
+        log({ outcome: turn === turnSeq.current ? "used" : "late", te: out.te, en: out.en, fails: res.fails, ms });
+      }
+    }
+    if (turn !== turnSeq.current) return; // the farmer answered (a tap) before the question was spoken
+    if (out !== q) setTurns((ts) => ts.map((t) => (t.id === turnId && t.who === "app" ? { ...t, lines: t.lines.map((l, i) => (i === t.lines.length - 1 ? out : l)) } : t)));
+    await speak([out]);
   };
 
   const speak = async (lines: Line[]) => {
@@ -239,11 +325,11 @@ export function useConversation(o: ConversationOptions) {
     const first = start(opts.current.ctx(), { mode: o.mode, pondId: o.pondId, concern: o.concern, checklist: o.checklist });
     session.current = first.session;
     setReply(first);
-    push({ who: "app", lines: first.say });
+    const firstId = push({ who: "app", lines: first.say });
     const turn = turnSeq.current;
     void (async () => {
       if (o.listenFirst && !demoRef.current) return void listen();
-      await speak(first.say);
+      await say(first.say, firstId, turn);
       if (turn !== turnSeq.current) return; // the farmer already answered (a tap) while it was speaking
       if (!opts.current.recognizer.available()) await tellCannotListen();
       if (first.listen && !demoRef.current && turn === turnSeq.current) void listen();
@@ -315,5 +401,5 @@ export function useConversation(o: ConversationOptions) {
     void apply({ type: "heard", text: text.trim() }, { text: text.trim(), source: "edited" }, lastFarmer.before);
   };
 
-  return { reply, turns, status, interim, failure, demo, setDemo, micTap, tap, demoSay, typed, editLast, used, interrupt, brainUse };
+  return { reply, turns, status, interim, failure, demo, setDemo, micTap, tap, demoSay, typed, editLast, used, interrupt, brainUse, rewords };
 }

@@ -36,3 +36,9 @@ test("paused: listening returns 'aborted' at once and nothing is spoken; pausing
   assert.equal(p.speaker.mode(), "device");
   assert.equal(p.recognizer.kind, "browser");
 });
+
+test("the paused wrapper passes on whether the voice can speak a line with no recorded clip (natural voice)", () => {
+  const { rec, spk } = fakes();
+  assert.equal(pausable(() => rec, () => spk).speaker.speaksFreeText?.(), false);
+  assert.equal(pausable(() => rec, () => ({ ...spk, speaksFreeText: () => true })).speaker.speaksFreeText?.(), true);
+});

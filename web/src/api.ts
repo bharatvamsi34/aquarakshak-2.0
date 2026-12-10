@@ -71,6 +71,24 @@ async function recall(payload: { pondId: string; text: string; symptoms: string[
   return r.ok ? (r.body.incident ?? null) : null;
 }
 
+/** A reworded question (stage three), already checked on the server; null means speak the fixed line. */
+async function reword(payload: { id: string; farmer: string }, signal?: AbortSignal): Promise<{ te: string; en: string; tries: number; fails: string[] } | { fails: string[]; tries: number } | null> {
+  try {
+    const res = await fetch("/api/brain/reword", {
+      method: "POST",
+      headers: withVisitor({ "content-type": "application/json" }),
+      body: JSON.stringify(payload),
+      signal,
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { ok?: boolean; te?: string; en?: string; tries?: number; fails?: string[] };
+    if (body.ok && typeof body.te === "string") return { te: body.te, en: body.en ?? "", tries: body.tries ?? 1, fails: body.fails ?? [] };
+    return { fails: body.fails ?? [], tries: body.tries ?? 0 };
+  } catch {
+    return null;
+  }
+}
+
 /** The records that answer a question about the ponds. On a miss: null, and the app says it could not answer. */
 async function ask(payload: { text: string; pondId: string | null }): Promise<AskResult | null> {
   const r = await brainPost<{ result?: AskResult }>("/api/brain/ask", payload);
@@ -96,4 +114,5 @@ export const api = {
   understand,
   recall,
   ask,
+  reword,
 };

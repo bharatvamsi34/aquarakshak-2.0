@@ -26,6 +26,8 @@ export interface ServerConfig {
   brainDailyCap: number;
   /** A brain call that takes longer is abandoned and the keyword parser is used. */
   brainTimeoutMs: number;
+  /** Stage three, natural voice: the model may reword a few fixed questions. On by default when the key is set. */
+  brainNaturalVoice: boolean;
 }
 
 export const DEFAULT_OPENAI_MODEL = "gpt-6-luna";
@@ -57,5 +59,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] 
     openaiModel: env.OPENAI_MODEL?.trim() || DEFAULT_OPENAI_MODEL,
     brainDailyCap: intEnv(env.BRAIN_DAILY_CAP, DEFAULT_BRAIN_DAILY_CAP),
     brainTimeoutMs: BRAIN_TIMEOUT_MS,
+    brainNaturalVoice: !/^(0|false|off|no)$/i.test(env.BRAIN_NATURAL_VOICE?.trim() ?? ""),
   };
 }

@@ -67,6 +67,8 @@ export interface AppConfig {
   brainKeySet?: boolean;
   /** The model the brain uses, when the key is set. */
   brainModel?: string | null;
+  /** Natural voice (stage three) is on: the key is set and BRAIN_NATURAL_VOICE is not turned off. */
+  brainNaturalVoice?: boolean;
 }
 
 export interface DiaryItem {

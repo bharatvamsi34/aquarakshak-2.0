@@ -37,6 +37,7 @@ export function pausable(rec: () => Recognizer, spk: () => Speaker): Pausable {
     stop: () => spk().stop(),
     mode: () => spk().mode(),
     speaksFully: (l) => spk().speaksFully?.(l) ?? false,
+    speaksFreeText: () => spk().speaksFreeText?.() ?? false,
     note: () => spk().note?.() ?? null,
   };
   return {

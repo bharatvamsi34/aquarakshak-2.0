@@ -885,3 +885,4 @@ html { scroll-padding-top: 72px; scroll-padding-bottom: calc(var(--nav-h, 84px) 
 /* Judge view: what the AI brain understood in the last answer, and which code rule decided */
 .brain-panel { margin-top: var(--s2); padding: var(--s2) var(--s3); border-radius: var(--radius-sm); background: #f3f0fb; border: 1px solid #d6cdf0; font-size: 0.85rem; line-height: 1.4; display: grid; gap: 2px; }
 .brain-panel b { font-weight: 600; }
+.reworded-mark { display: block; font-size: 0.75rem; color: #6b5aa8; }

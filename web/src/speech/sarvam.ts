@@ -157,6 +157,11 @@ export class SarvamSpeaker implements Speaker {
     return this.fallback.note?.() ?? null;
   }
 
+  /** The device voice can, or Sarvam is not resting after a failure. */
+  speaksFreeText(): boolean {
+    return (this.fallback.speaksFreeText?.() ?? false) || this.gate.canTry();
+  }
+
   async speak(lines: Line[]): Promise<void> {
     this.halt();
     const call = ++this.callSeq;

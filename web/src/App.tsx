@@ -240,6 +240,7 @@ export function App() {
             listenFirst={navState.convo.listenFirst}
             brain={config?.brainKeySet ?? false}
             brainModel={config?.brainModel ?? null}
+            naturalVoice={config?.brainNaturalVoice ?? false}
             onSaved={() => void refresh()}
             onDone={onConvoDone}
             onHome={() => {

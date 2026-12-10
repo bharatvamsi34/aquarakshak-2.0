@@ -17,6 +17,7 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-}
       BRAIN_DAILY_CAP: ${BRAIN_DAILY_CAP:-}
+      BRAIN_NATURAL_VOICE: ${BRAIN_NATURAL_VOICE:-}
       TRUST_PROXY: ${TRUST_PROXY:-}
     volumes:
       - aquarakshak-data:/data

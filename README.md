@@ -147,7 +147,8 @@ no and a corrected reading. It helps most with mixed-language phrases our word l
 “రెండో tank లో నీళ్ల colour మారింది”.
 
 **What it does not do:**
-- It does not speak to the farmer. Every word the app says is still a fixed line or a fixed template.
+- It does not compose what the app says. Every word is a fixed line or a fixed template, except five plain questions it
+  may reword (stage three, below), each checked by code before it is spoken.
 - It does not confirm or save anything. Readings are still read back digit by digit, and only a clear spoken yes (or a tap) saves.
   If the model hears “yes” in a weak “హా అండి”, or in words with no yes in them, it still doesn't count at a step that saves
   or fixes a number. That decision is in code (`shared/brain/understanding.ts`).
@@ -204,8 +205,37 @@ screen and step is as before.
   technician steps (two done actions and one medicine step) and “helped: yes”. It is history: it is not in Needs
   attention and adds nothing to the checklist.
 
-**Not yet (stage three):** the model writes no sentences of its own. The new lines are not among the recorded clips,
-so a laptop with no Telugu voice shows them on screen (or speaks them with Sarvam when a key is set).
+The new lines are not among the recorded clips, so a laptop with no Telugu voice shows them on screen (or speaks them
+with Sarvam when a key is set).
+
+### Stage three: natural voice (a few questions reworded, checked by code)
+
+**Only these five questions may be reworded**, because they hold no number, no pond name and no medicine:
+“ఎప్పటి నుంచి?” (since when), “ఆక్సిజన్ లేదా పీహెచ్ పరీక్ష చేశారా?” (did you test), “ఇంకా ఏమైనా కొలత ఉందా?” (any other
+reading), and at the follow-up “ఇప్పుడు రొయ్యలు మేత బాగా తింటున్నాయా?” and “కొత్తగా ఆక్సిజన్ లేదా పీహెచ్ కొలిచారా?”. The model
+may acknowledge what the farmer just said in a few words, for example “అయ్యో, ఎప్పటి నుంచి?” after a report of dead prawns.
+
+**Never reworded:** the digit read-back, every confirmation, the unit and time questions, the feed quantity question,
+the warnings and safe lines, the MPEDA line, the save question, refusals, After the call, and every recall and medicine
+sentence. A test holds this list (`shared/brain/reword.ts`).
+
+**Checks in code on every rewording** (on the server, and again in the browser): at most two short sentences and 20
+words; Telugu script plus a few English farm words; no digits and no number words; no pond side; no medicine or dose
+words; it ends with a question mark and keeps the question's key word. A rewording that fails is retried once, then
+the fixed line is used.
+
+**It never slows the conversation.** The rewording is asked for as soon as the reply is known, while the lines before
+the question are spoken. The app waits at most 1.5 seconds from that request; if it is late, the fixed line is spoken.
+It is asked for with the model's fastest setting (about 1.3 to 2.2 s in our live check). A reworded line has no recorded
+clip, so it is used only when the device's Telugu voice or Sarvam can speak it; otherwise the fixed line and its clip.
+
+**The switch:** `BRAIN_NATURAL_VOICE=off` turns this off and leaves the rest of the brain on. In Judge view a panel
+shows whether natural voice is on, how many questions were reworded or fixed, and why the last one was; each
+reworded line is marked ✎ with the fixed line it replaced.
+
+**Live check (10 Dec):** three runs of the main flow, 9 rewordings asked for: 4 passed every check and were spoken,
+5 arrived after 1.5 seconds and the fixed line was spoken, none failed a check. The model's rewordings so far are short
+(“అలానా, ఎప్పటి నుంచి?”, “సరే, ఆక్సిజన్ లేదా పీహెచ్ పరీక్ష చేశారా?”); a native speaker should judge them.
 
 ## Protecting the Sarvam credit
 
@@ -258,6 +288,7 @@ All optional. See [.env.example](.env.example).
 | `OPENAI_API_KEY` | empty | Enables the AI brain (server only; never sent to the browser or logged). |
 | `OPENAI_MODEL` | `gpt-6-luna` | The model the AI brain uses. |
 | `BRAIN_DAILY_CAP` | `2000` | Most AI brain calls per IST day, for the whole server. Separate from Sarvam's. `0` turns the brain off. |
+| `BRAIN_NATURAL_VOICE` | on | `off` stops the AI brain rewording questions (stage three); the rest of the brain stays on. |
 | `TRUST_PROXY` | `0` (`1` on Render) | Proxies in front of the server, so per-IP limits see the visitor's address. |
 | `PORT` | `8080` | HTTP port. |
 | `DATA_DIR` | `/data` in Docker, `./data` locally | Where the SQLite file lives (a Docker volume). |
@@ -311,13 +342,14 @@ spikes/   M0 Telugu speech test runner and results (82 scenarios, Android + Wind
 - **M0 field check, before any app code:** an 82-scenario Telugu speech runner on Android Chrome and Windows Chrome
   (accents, a second speaker, fan and aerator noise, distance, failure cases, speech output).
   Results and the design rules they set: [spikes/m0-speech/RESULTS.md](spikes/m0-speech/RESULTS.md).
-- **286 automated tests** (`npm test`): the M0 transcripts, 2.8 vs 28, the DO rule, the full Pond 2 flow, weak yes,
+- **310 automated tests** (`npm test`): the M0 transcripts, 2.8 vs 28, the DO rule, the full Pond 2 flow, weak yes,
   corrections, noise fallback, medicine refusal, after-the-call classification, API validation, pond separation,
   persistence across restart, no-key behaviour, the Sarvam proxy against a fake network, the Sarvam fallback and retry, and sample answers tapped quickly while the app
   speaks or listens (one audio source at a time, no false retry, nothing saved twice), and the AI brain with a fake model
   (no key: parser; timeout: parser; a pond or a number the model invented: rejected; a weak yes: never confirms; “కాదు, 2.6”: a correction;
   a plain yes: no model call; its own daily cap; the key never in a response or a log; record ids on another pond, of
-  another visitor or made up: dropped; medicine wording never for another pond; “did that help?” only on a clear yes).
+  another visitor or made up: dropped; medicine wording never for another pond; “did that help?” only on a clear yes; each check on a rewording, one retry then
+  the fixed line, the 1.5-second limit, the never-reworded list, and the switch turned off).
 - **Live test on Android with Sarvam** (29 Nov): the full Pond 2 flow worked by voice. Its six findings are fixed, each with
   a test (`shared/engine/fieldtest.test.ts` and the speech tests): Sarvam retried after a failure, Brave detected,
   "2va cheruvulo" read as Pond 2, durations in English, the confirmed time saved, and short sounds like "aa" never a yes.
