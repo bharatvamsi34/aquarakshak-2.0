@@ -45,7 +45,7 @@ export function line(id: string): Line {
 
 const join = (parts: Part[]) => parts.map((p) => p.te).join(" ").replace(/\s+([?.,!])/g, "$1");
 
-function composed(id: string, en: string, parts: Part[], te?: string, tone?: Line["tone"]): Line {
+export function composed(id: string, en: string, parts: Part[], te?: string, tone?: Line["tone"]): Line {
   return { id, te: te ?? join(parts), en, parts, tone };
 }
 
@@ -94,6 +94,8 @@ export function unitParts(u: Unit): Part[] {
 }
 export const unitShow = (u: Unit) => (u === "pH" ? "" : u);
 const KG = clip("unit_kg", "కేజీలు");
+/** The recorded "కేజీలు", for sentences built elsewhere. */
+export const kgPart = (): Part => KG;
 
 const POND_TE: Record<number, string> = { 1: "ఒకటో చెరువు", 2: "రెండో చెరువు", 3: "మూడో చెరువు", 4: "నాలుగో చెరువు" };
 export interface PondName { number: number; nameTe: string; nameEn: string }
@@ -126,11 +128,11 @@ export function relDayParts(iso: string, today: string): Part[] {
   if (d === 2) return [DAY_BEFORE];
   return [...intParts(d), DAYS_AGO];
 }
-const relDayEn = (iso: string, today: string) => {
+export const relDayEn = (iso: string, today: string) => {
   const d = dayDiff(ymd(iso), today);
   return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`;
 };
-const relDayTeShow = (iso: string, today: string) => `${join(relDayParts(iso, today))} (${dateTe(iso)})`;
+export const relDayTeShow = (iso: string, today: string) => `${join(relDayParts(iso, today))} (${dateTe(iso)})`;
 
 // ---------- Fixed lines ----------
 
@@ -312,6 +314,11 @@ export function recall(d: RecallData, today: string): Line[] {
       )
     : composed("recall_concern", "Last concern: no record.", [LAST_CONCERN, line("record_none").parts[0]], "చివరి సమస్య: రికార్డు లేదు.");
   return [head, feed, dox, concern];
+}
+
+/** "Pond 2 record:" from the recorded clip, for sentences built elsewhere. */
+export function recordHead(p: PondName): Line {
+  return composed("recall_head", `${p.nameEn} record:`, hasPondClip(p) ? [recallHeadClip(p.number)] : [pondPart(p), RECORD], `${join([pondPart(p)])} రికార్డు:`);
 }
 
 export function confirmFeed(kg: number): Line {

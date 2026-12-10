@@ -7,6 +7,7 @@ import { detectFeedKg, detectFeeding, detectIntent, detectParam, detectPond, det
 import { SYMPTOMS } from "../nlu/lexicon.ts";
 import { normalize } from "../nlu/text.ts";
 import { checkUnderstood, combineYesNo, parseUnderstood, type RuleCode, type Understood } from "../brain/understanding.ts";
+import { askAnswer, M, recallIncident, type AskResult, type Incident } from "../brain/memory.ts";
 import { L, PARAM_EN, checklistAsk, techReadback, confirmFeed, confirmPond, confirmReading, followupIntro, heardReading, line, paramTe, plain, recall, whichPond, type Line } from "../speech/lines.ts";
 import { buildGuidance, type ConfirmedReading, type Guidance } from "./guidance.ts";
 import { classifyTechStep, type TechStepKind } from "./aftercall.ts";
@@ -14,7 +15,10 @@ import { classifyTechStep, type TechStepKind } from "./aftercall.ts";
 export type Step =
   | "report" | "confirm_pond" | "ask_pond" | "ask_since" | "ask_feed" | "confirm_feed" | "ask_tested"
   | "ask_reading" | "ask_param" | "ask_unit" | "confirm_reading" | "ask_more" | "ask_save" | "saving" | "save_retry"
-  | "fu_feeding" | "fu_measured" | "ac_step" | "ac_confirm" | "ac_more" | "cl_item" | "done";
+  | "fu_feeding" | "fu_measured" | "ac_step" | "ac_confirm" | "ac_more" | "cl_item" | "done"
+  // AI brain only (never reached without a key): waiting for a past-incident recall, "did that help?",
+  // and "Ask about my ponds" (the question, then waiting for the answer).
+  | "recalling" | "fu_helped" | "ask_q" | "asking";
 
 export interface PendingReading {
   param: Param | null;
@@ -49,9 +53,16 @@ export interface Session {
   /** Checklist mode: open tasks and the one being asked about. */
   checklist: ChecklistItem[];
   clIndex: number;
+  /** The past incident recalled in this emergency, if any. */
+  recalled: number | null;
+  /** Follow-up: ask "did the technician's steps help?" (AI brain on, and that concern has technician steps). */
+  askHelped: boolean;
+  helped: boolean | null;
+  /** Ask about my ponds: the question being answered, and the pond it names (or the screen's pond). */
+  question: { text: string; pondId: string | null } | null;
 }
 
-export type Mode = "emergency" | "followup" | "aftercall" | "checklist";
+export type Mode = "emergency" | "followup" | "aftercall" | "checklist" | "ask";
 
 export interface ChecklistItem {
   id: number;
@@ -62,6 +73,8 @@ export interface Ctx {
   ponds: PondOverview[];
   now: string; // ISO timestamp of the demo clock
   today: string; // YYYY-MM-DD of the demo clock
+  /** The AI brain is on (the server has a key). Off or absent: every step is exactly as without the brain. */
+  brain?: boolean;
 }
 
 export type Input =
@@ -73,7 +86,11 @@ export type Input =
     }
   | { type: "nothing_heard" }
   | { type: "tap"; value: string }
-  | { type: "save_result"; ok: boolean; id?: number };
+  | { type: "save_result"; ok: boolean; id?: number }
+  /** The past incident the AI brain found for this emergency (null: none, or the brain was not available). */
+  | { type: "incident_result"; incident: Incident | null }
+  /** The records the AI brain pointed at for a question (null: the brain was not available). */
+  | { type: "ask_result"; result: AskResult | null };
 
 export interface Button {
   value: string;
@@ -96,13 +113,17 @@ export interface FollowupPayload {
   concernId: number;
   feedingImproved: boolean | null;
   readings: ConfirmedReading[];
+  /** Only when "did that help?" was asked: the answer, saved with the incident. */
+  helped?: boolean | null;
 }
 
 export type Effect =
   | { type: "save_session"; payload: SessionPayload }
   | { type: "save_followup"; payload: FollowupPayload }
   | { type: "save_tech_step"; payload: { pondId: string; text: string } }
-  | { type: "tick_step"; payload: { id: number; done: boolean } };
+  | { type: "tick_step"; payload: { id: number; done: boolean } }
+  | { type: "find_incident"; payload: { pondId: string; text: string; symptoms: string[] } }
+  | { type: "ask_records"; payload: { text: string; pondId: string | null } };
 
 export interface Reply {
   session: Session;
@@ -131,9 +152,9 @@ const PARAM_BTNS: Button[] = [
   { value: "param:salinity", te: "సెలినిటీ", en: "Salinity" },
 ];
 
-export const YES_NO_STEPS: Step[] = ["confirm_pond", "confirm_feed", "ask_tested", "confirm_reading", "ask_more", "ask_save", "save_retry", "fu_feeding", "fu_measured", "ac_confirm", "ac_more", "cl_item"];
+export const YES_NO_STEPS: Step[] = ["confirm_pond", "confirm_feed", "ask_tested", "confirm_reading", "ask_more", "ask_save", "save_retry", "fu_feeding", "fu_measured", "ac_confirm", "ac_more", "cl_item", "fu_helped"];
 /** Steps where only a clear yes (or a tap) is accepted: anything that saves or fixes a number. */
-export const STRONG_YES_STEPS: Step[] = ["confirm_feed", "confirm_reading", "ask_save", "save_retry", "ac_confirm", "cl_item"];
+export const STRONG_YES_STEPS: Step[] = ["confirm_feed", "confirm_reading", "ask_save", "save_retry", "ac_confirm", "cl_item", "fu_helped"];
 
 /**
  * Steps where the AI brain's understanding may be used. Not After the call or the checklist: there the
@@ -141,7 +162,7 @@ export const STRONG_YES_STEPS: Step[] = ["confirm_feed", "confirm_reading", "ask
  */
 export const BRAIN_STEPS: Step[] = [
   "report", "confirm_pond", "ask_pond", "confirm_feed", "ask_tested", "ask_reading", "ask_param", "ask_unit",
-  "confirm_reading", "ask_more", "ask_save", "save_retry", "fu_feeding", "fu_measured",
+  "confirm_reading", "ask_more", "ask_save", "save_retry", "fu_feeding", "fu_measured", "fu_helped",
 ];
 
 export function newSession(mode: Mode = "emergency"): Session {
@@ -149,6 +170,7 @@ export function newSession(mode: Mode = "emergency"): Session {
     mode, step: "report", pondId: null, candidatePondId: null, report: null, since: null, feed: null, pendingFeedKg: null,
     tested: null, pending: null, queue: [], readings: [], failures: 0, concernId: null, feedingImproved: null, guidance: null,
     savedId: null, outcome: null, tech: null, techSaved: 0, checklist: [], clIndex: 0,
+    recalled: null, askHelped: false, helped: null, question: null,
   };
 }
 
@@ -195,12 +217,14 @@ function prompt(s: Session, ctx: Ctx): Line[] {
     case "ac_confirm": return s.tech ? [techReadback(s.tech.text)] : [line(L.acFirst)];
     case "ac_more": return [line(L.acMore)];
     case "cl_item": return s.checklist[s.clIndex] ? [checklistAsk(s.checklist[s.clIndex].text)] : [];
+    case "fu_helped": return [M.qHelped()];
+    case "ask_q": return [M.askIntro()];
     default: return [];
   }
 }
 
 function reply(s: Session, ctx: Ctx, say: Line[], effect: Effect | null = null): Reply {
-  const listen = s.step !== "done" && s.step !== "saving";
+  const listen = s.step !== "done" && s.step !== "saving" && s.step !== "recalling" && s.step !== "asking";
   return { session: s, say, buttons: buttonsFor(s, ctx), listen, effect };
 }
 
@@ -244,6 +268,10 @@ function retry(s: Session, ctx: Ctx, why: Line): Reply {
 
 export function start(ctx: Ctx, opts: { mode?: Mode; pondId?: string | null; concern?: Concern; checklist?: ChecklistItem[] } = {}): Reply {
   const s = newSession(opts.mode ?? "emergency");
+  if (s.mode === "ask") {
+    const qs: Session = { ...s, pondId: opts.pondId && pondOf(ctx, opts.pondId) ? opts.pondId : null, step: "ask_q" };
+    return reply(qs, ctx, prompt(qs, ctx));
+  }
   if (s.mode === "aftercall") {
     const as: Session = opts.pondId && pondOf(ctx, opts.pondId) ? { ...s, pondId: opts.pondId, step: "ac_step" } : { ...s, step: "ask_pond" };
     return reply(as, ctx, prompt(as, ctx));
@@ -257,7 +285,8 @@ export function start(ctx: Ctx, opts: { mode?: Mode; pondId?: string | null; con
   if (s.mode === "followup" && opts.concern) {
     const pond = pondOf(ctx, opts.concern.pondId);
     if (!pond) throw new Error("follow-up pond not found");
-    const fs: Session = { ...s, pondId: pond.id, concernId: opts.concern.id, step: "fu_feeding" };
+    const askHelped = !!ctx.brain && (opts.concern.techSteps ?? 0) > 0;
+    const fs: Session = { ...s, pondId: pond.id, concernId: opts.concern.id, step: "fu_feeding", askHelped };
     return reply(fs, ctx, [followupIntro(pond, opts.concern.openedAt, opts.concern.summaryTe, opts.concern.summaryEn, ctx.today), ...prompt(fs, ctx)]);
   }
   return reply({ ...s, candidatePondId: opts.pondId ?? null }, ctx, prompt(s, ctx));
@@ -286,7 +315,10 @@ export function step(s: Session, input: Input, ctx: Ctx): Reply {
     }
     return reply(done, ctx, [line(L.saved), line(L.summaryReady)]);
   }
-  if (s.step === "saving") return reply(s, ctx, []); // ignore speech while saving
+  if (input.type === "incident_result") return onIncident(s, input.incident, ctx);
+  if (input.type === "ask_result") return onAskResult(s, input.result, ctx);
+  // ignore speech while saving, or while the AI brain looks something up
+  if (s.step === "saving" || s.step === "recalling" || s.step === "asking") return reply(s, ctx, []);
 
   if (input.type === "nothing_heard") return retry(s, ctx, line(L.notHeard));
 
@@ -298,7 +330,8 @@ export function step(s: Session, input: Input, ctx: Ctx): Reply {
 
   const intent = detectIntent(text);
   // After the call the farmer is repeating the technician's words, which may name medicines: record, never answer.
-  if (intent === "medical" && s.mode !== "aftercall") return reply(s, ctx, [line(L.medical), ...prompt(s, ctx)]);
+  // In "Ask about my ponds" a medicine question is answered only from that pond's saved records (memory.ts).
+  if (intent === "medical" && s.mode !== "aftercall" && s.mode !== "ask") return reply(s, ctx, [line(L.medical), ...prompt(s, ctx)]);
   if (intent === "cancel") {
     if (s.mode === "aftercall" && s.techSaved) return finishAftercall(s, ctx);
     return reply({ ...s, step: "done", outcome: "cancelled" }, ctx, [line(L.cancelled)]);
@@ -381,6 +414,11 @@ function choosePond(s: Session, pondId: string, ctx: Ctx): Reply {
   const next: Session = { ...s, pondId: pond.id, candidatePondId: pond.id };
   if (s.mode === "aftercall") return goto(next, ctx, "ac_step");
   const history = recall({ pond, lastFeed: pond.lastFeed, lastDo: pond.lastDo, lastConcern: pond.lastConcern }, ctx.today);
+  if (s.mode === "emergency" && ctx.brain) {
+    // the AI brain looks for a similar past incident; the recall itself is built by code (memory.ts)
+    const payload = { pondId: pond.id, text: s.report?.text ?? "", symptoms: s.report?.symptoms ?? [] };
+    return reply({ ...next, step: "recalling", failures: 0 }, ctx, history, { type: "find_incident", payload });
+  }
   return goto(next, ctx, "ask_since", history);
 }
 
@@ -461,6 +499,17 @@ function onHeard(s: Session, text: string, intent: ReturnType<typeof detectInten
       }
       break;
     }
+    case "ask_q": {
+      if (isThatsAll(text)) return reply({ ...s, step: "done", question: null }, ctx, [M.askDone()]);
+      // a pond named in the question wins; otherwise the pond whose screen it was asked from
+      const pm = detectPond(text, ctx.ponds);
+      const question = { text, pondId: pm.kind === "one" ? pm.id : s.pondId };
+      return reply({ ...s, step: "asking", question, failures: 0 }, ctx, [], { type: "ask_records", payload: question });
+    }
+    case "fu_helped": {
+      if (intent === "skip") return goto({ ...s, helped: null }, ctx, "fu_measured", [line(L.heardOk)]);
+      break;
+    }
     case "fu_feeding": {
       const f = detectFeeding(text);
       if (f) return onYesNo(s, f === "better" ? "yes" : "no", text, ctx);
@@ -521,12 +570,14 @@ function onYesNo(s: Session, yn: "yes" | "weak_yes" | "no", _text: string, ctx: 
       const pondId = s.pondId!;
       const effect: Effect =
         s.mode === "followup"
-          ? { type: "save_followup", payload: { pondId, concernId: s.concernId!, feedingImproved: s.feedingImproved, readings: s.readings } }
+          ? { type: "save_followup", payload: { pondId, concernId: s.concernId!, feedingImproved: s.feedingImproved, readings: s.readings, ...(s.askHelped ? { helped: s.helped } : {}) } }
           : { type: "save_session", payload: { pondId, report: s.report, since: s.since, feed: s.feed, tested: s.tested, readings: s.readings } };
       return reply({ ...s, step: "saving", failures: 0 }, ctx, [line(L.saving)], effect);
     }
     case "fu_feeding":
-      return goto({ ...s, feedingImproved: yes }, ctx, "fu_measured", [line(yes ? L.fuImproved : L.fuNotImproved)]);
+      return goto({ ...s, feedingImproved: yes }, ctx, s.askHelped ? "fu_helped" : "fu_measured", [line(yes ? L.fuImproved : L.fuNotImproved)]);
+    case "fu_helped":
+      return goto({ ...s, helped: yes }, ctx, "fu_measured", [line(L.noted)]);
     case "fu_measured":
       return yes ? goto(s, ctx, "ask_reading") : finishReadings(s, ctx);
     case "ac_confirm": {
@@ -613,6 +664,38 @@ export function guidanceLines(g: Guidance, mode: Session["mode"]): Line[] {
 }
 
 export { buildGuidance };
+
+// ---------- AI brain: past-incident recall and "Ask about my ponds" ----------
+
+function onIncident(s: Session, inc: Incident | null, ctx: Ctx): Reply {
+  if (s.step !== "recalling") return reply(s, ctx, []);
+  const incPond = inc ? pondOf(ctx, inc.pondId) : null;
+  // an incident on a pond this farmer does not have is never read out
+  const lines = inc && incPond && s.pondId ? recallIncident(inc, incPond, s.pondId, ctx.today) : [];
+  const r = goto({ ...s, recalled: lines.length ? inc!.id : null }, ctx, "ask_since", lines);
+  return inc && !incPond ? { ...r, trace: { understood: null, rules: ["incident_unknown"] } } : r;
+}
+
+function onAskResult(s: Session, result: AskResult | null, ctx: Ctx): Reply {
+  if (s.step !== "asking" || !s.question) return reply(s, ctx, []);
+  const back: Session = { ...s, step: "ask_q", failures: 0 };
+  if (!result) return reply(back, ctx, [M.askFailed(), M.askMore()]);
+  if (result.about === "not_ponds") return reply(back, ctx, [M.askNotPonds(), M.askMore()]);
+  const rules: RuleCode[] = [];
+  // the pond asked about: named in the question, else the screen's, else the model's if it is one of this farmer's
+  let pondId = s.question.pondId;
+  if (!pondId && result.pondId) {
+    if (pondOf(ctx, result.pondId)) pondId = result.pondId;
+    else rules.push("pond_unknown");
+  }
+  const pond = pondOf(ctx, pondId);
+  if (!pond) return withRules(reply(back, ctx, [M.askWhichPond()]), rules);
+  const a = askAnswer(result, s.question.text, pond, ctx.today);
+  if (a.dropped) rules.push("record_set_aside");
+  return withRules(reply(back, ctx, [...a.lines, M.askMore()]), rules);
+}
+
+const withRules = (r: Reply, rules: RuleCode[]): Reply => (rules.length ? { ...r, trace: { understood: null, rules } } : r);
 
 // ---------- After the call and checklist ----------
 

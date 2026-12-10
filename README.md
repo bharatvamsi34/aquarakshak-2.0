@@ -126,6 +126,7 @@ All screens: [Docs/screenshots](Docs/screenshots/) · evidence per acceptance te
 | Feature | No key | `OPENAI_API_KEY` set |
 |---|---|---|
 | Understanding the farmer's words | ✅ our keyword parser | ✅ the AI brain (`gpt-6-luna` by default), checked by code, with the parser as the fallback |
+| Ask about my ponds, past-incident recall, “did that help?” | — (not shown) | ✅ the AI brain points at saved records; code reads them out |
 | Badge | “AI brain: key not set” | “AI brain: gpt-6-luna” |
 
 Keys are only ever read by the server. The browser never sees them, and they are never logged.
@@ -178,6 +179,33 @@ private folder. It has its own per-visitor and per-IP limits (the same windows a
 
 **In Judge view** a small panel shows who read the last answer (the AI brain, the keyword parser and why, or code
 alone), what the AI understood after the checks, and which code rule decided.
+
+### Stage two: memory (the model points at records, code reads them)
+
+**The rule: the model returns record ids, never words.** The server offers it this visitor's own records, each with
+an id; it answers with ids only. Code drops any id that is not one of those, or not on the pond being asked about,
+and then speaks the values from the saved records in fixed sentences. With no key none of this appears, and every
+screen and step is as before.
+
+- **Ask about my ponds** (Home, and each pond's diary). “రెండో చెరువులో చివరి ఆక్సిజన్ ఎంత?” is answered as
+  “రెండో చెరువు రికార్డు: నిన్న (9 డిసెంబర్): ఆక్సిజన్ 4.8 mg/L”, read digit by digit like every other number.
+  A pond named in the question wins; otherwise the pond whose screen it was asked from. A question that is not
+  about the ponds gets one fixed line (“నేను మీ చెరువుల రికార్డుల గురించి మాత్రమే చెప్పగలను.”) and no answer.
+- **Past-incident recall in an emergency**, after the pond is confirmed. The model picks a similar past incident
+  (it sees only ids, ponds, dates and the English summaries). Code then says, in a fixed format: the pond and date,
+  the technician's steps in the farmer's own stored words, whether they helped, and to confirm with the technician now.
+- **“Did that help?”** at the follow-up, only when that concern has technician steps. Only a clear yes counts as yes;
+  the answer is saved with the incident, so the next recall can say it.
+- **Medicine wording** is only ever read from a saved technician step, only for the same pond, only in answer to a
+  medicine question or in a recall, and always with “టెక్నీషియన్‌తో మళ్ళీ నిర్ధారించుకోండి”. For another pond the recall
+  says there was a medicine step and to ask the technician, without the words. A medicine question on a pond with
+  no such record gets the usual refusal. In an emergency the medicine refusal is unchanged.
+- **Sample data:** Pond 2's sample concern is a closed past incident about six weeks before the demo date, with three
+  technician steps (two done actions and one medicine step) and “helped: yes”. It is history: it is not in Needs
+  attention and adds nothing to the checklist.
+
+**Not yet (stage three):** the model writes no sentences of its own. The new lines are not among the recorded clips,
+so a laptop with no Telugu voice shows them on screen (or speaks them with Sarvam when a key is set).
 
 ## Protecting the Sarvam credit
 
@@ -255,7 +283,7 @@ All optional. See [.env.example](.env.example).
 
 ```
 shared/   engine (state machine, guidance, after-call) · nlu (numbers, words) · brain (checks on the AI's answers) · speech lines · safety rule
-server/   API, SQLite, sample data, validation, technician summary, Sarvam proxy, AI brain endpoint, clip recorder
+server/   API, SQLite, sample data, validation, technician summary, Sarvam proxy, AI brain endpoints, clip recorder
 web/      React screens, browser and Sarvam speech, demo mode
 spikes/   M0 Telugu speech test runner and results (82 scenarios, Android + Windows Chrome)
 ```
@@ -283,12 +311,13 @@ spikes/   M0 Telugu speech test runner and results (82 scenarios, Android + Wind
 - **M0 field check, before any app code:** an 82-scenario Telugu speech runner on Android Chrome and Windows Chrome
   (accents, a second speaker, fan and aerator noise, distance, failure cases, speech output).
   Results and the design rules they set: [spikes/m0-speech/RESULTS.md](spikes/m0-speech/RESULTS.md).
-- **253 automated tests** (`npm test`): the M0 transcripts, 2.8 vs 28, the DO rule, the full Pond 2 flow, weak yes,
+- **286 automated tests** (`npm test`): the M0 transcripts, 2.8 vs 28, the DO rule, the full Pond 2 flow, weak yes,
   corrections, noise fallback, medicine refusal, after-the-call classification, API validation, pond separation,
   persistence across restart, no-key behaviour, the Sarvam proxy against a fake network, the Sarvam fallback and retry, and sample answers tapped quickly while the app
   speaks or listens (one audio source at a time, no false retry, nothing saved twice), and the AI brain with a fake model
   (no key: parser; timeout: parser; a pond or a number the model invented: rejected; a weak yes: never confirms; “కాదు, 2.6”: a correction;
-  a plain yes: no model call; its own daily cap; the key never in a response or a log).
+  a plain yes: no model call; its own daily cap; the key never in a response or a log; record ids on another pond, of
+  another visitor or made up: dropped; medicine wording never for another pond; “did that help?” only on a clear yes).
 - **Live test on Android with Sarvam** (29 Nov): the full Pond 2 flow worked by voice. Its six findings are fixed, each with
   a test (`shared/engine/fieldtest.test.ts` and the speech tests): Sarvam retried after a failure, Brave detected,
   "2va cheruvulo" read as Pond 2, durations in English, the confirmed time saved, and short sounds like "aa" never a yes.

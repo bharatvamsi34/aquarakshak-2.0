@@ -114,6 +114,7 @@ export function App() {
       ponds: live.current.pondsAsOf,
       now: now.toISOString(),
       today: live.current.config?.today ?? now.toISOString().slice(0, 10),
+      brain: live.current.config?.brainKeySet ?? false,
     };
   }, []);
 
@@ -213,6 +214,7 @@ export function App() {
           onMic={() => setNav((n) => nav.mic(n, Date.now(), selectedPondId))}
           onAfterCall={() => setScreen({ name: "afterIntro", pondId: selectedPondId })}
           onChecklist={() => openConversation("checklist", { pondId: selectedPondId, checklist: openTasks, listenFirst: false })}
+          onAsk={config?.brainKeySet ? () => openConversation("ask", { pondId: selectedPondId, listenFirst: false }) : undefined}
           openTasks={openTasks.length}
           onFollowUp={(c) => setNav((n) => nav.followUp(n, Date.now(), c))}
           onResetDemo={resetDemo}
@@ -256,6 +258,7 @@ export function App() {
           today={config?.today ?? null}
           onBack={() => setScreen({ name: "ponds" })}
           onSummary={(diaryId) => setScreen({ name: "summary", pondId: screen.pondId, diaryId, back: "diary" })}
+          onAsk={config?.brainKeySet ? () => openConversation("ask", { pondId: screen.pondId, listenFirst: false }) : undefined}
         />
       )}
 

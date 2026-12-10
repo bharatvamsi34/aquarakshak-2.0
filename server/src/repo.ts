@@ -47,6 +47,7 @@ export const toConcern = (r: Row): Concern => ({
   summaryTe: String(r.summary_te),
   closedAt: r.closed_at == null ? null : String(r.closed_at),
   isSample: r.is_sample === 1,
+  ...(r.helped == null ? {} : { helped: r.helped === 1 }),
 });
 
 export function getPond(db: Db, v: string, id: string, today: string): Pond | null {
@@ -96,7 +97,8 @@ export function listPonds(db: Db, v: string, today: string, upTo: string | null 
 
 export function openConcerns(db: Db, v: string): Concern[] {
   const rows = db.prepare("SELECT * FROM concerns WHERE visitor_id = ? AND status = 'open' ORDER BY opened_at").all(v) as Row[];
-  return rows.map(toConcern);
+  const steps = db.prepare("SELECT COUNT(*) AS n FROM tech_steps WHERE visitor_id = ? AND concern_id = ?");
+  return rows.map((r) => ({ ...toConcern(r), techSteps: Number((steps.get(v, Number(r.id)) as { n: number }).n) }));
 }
 
 export function getConcern(db: Db, v: string, id: number): Concern | null {
@@ -134,7 +136,7 @@ export function diaryFor(db: Db, v: string, pondId: string): DiaryItem[] {
       at: String(t.at),
       kind: "technician",
       pondId,
-      isSample: false,
+      isSample: t.is_sample === 1,
       data: { id: Number(t.id), text: String(t.text), kind: String(t.kind), done: t.done === 1, doneAt: t.done_at == null ? null : String(t.done_at) },
     });
   }

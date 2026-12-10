@@ -121,12 +121,28 @@ function dropOldSharedTables(db: DatabaseSync): void {
 
 export type Db = DatabaseSync;
 
+/** Columns added after the first release, added in place to an existing database file. */
+const ADDED_COLUMNS: Array<[table: string, column: string, definition: string]> = [
+  // "did the technician's steps help?", answered at a follow-up: 1 yes, 0 no, NULL not asked or not known
+  ["concerns", "helped", "INTEGER"],
+  // sample technician steps (seed data), labelled like every other sample record
+  ["tech_steps", "is_sample", "INTEGER NOT NULL DEFAULT 0"],
+];
+
+function addColumns(db: DatabaseSync): void {
+  for (const [table, column, definition] of ADDED_COLUMNS) {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+    if (!cols.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition};`);
+  }
+}
+
 export function openDb(path: string): Db {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
   dropOldSharedTables(db);
   db.exec(SCHEMA);
+  addColumns(db);
   return db;
 }
 

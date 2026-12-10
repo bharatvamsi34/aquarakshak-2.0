@@ -99,7 +99,19 @@ export function useConversation(o: ConversationOptions) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const perform = useCallback(async (effect: Effect) => {
+  const perform = useCallback(async (effect: Effect): Promise<Input> => {
+    // the AI brain looks something up: the screen shows "understanding", taps wait, and any miss means "nothing found"
+    if (effect.type === "find_incident" || effect.type === "ask_records") {
+      saving.current = true;
+      setStatus("understanding");
+      try {
+        if (effect.type === "find_incident") return { type: "incident_result", incident: await api.recall(effect.payload) };
+        return { type: "ask_result", result: await api.ask(effect.payload) };
+      } finally {
+        saving.current = false;
+        setStatus("idle");
+      }
+    }
     // the same technician step is never saved twice in one conversation
     const stepKey = effect.type === "save_tech_step" ? effect.payload.text.trim().replace(/\s+/g, " ") : null;
     const already = stepKey !== null ? savedSteps.current.get(stepKey) : undefined;
@@ -133,6 +145,20 @@ export function useConversation(o: ConversationOptions) {
     }
   }, []);
 
+  /** For the display: what the AI brain's lookup came back with (record ids and ponds only). */
+  const lookupFound = (input: Input, ponds: { id: string; nameEn: string }[]): string => {
+    const name = (id: string | null) => ponds.find((p) => p.id === id)?.nameEn ?? "a pond that is not this farmer's";
+    if (input.type === "incident_result") {
+      const i = input.incident;
+      return i ? `Past incident #${i.id}: ${name(i.pondId)}, ${i.openedAt.slice(0, 10)}, ${i.steps.length} technician steps` : "No similar past incident (or the AI brain was not available)";
+    }
+    if (input.type !== "ask_result") return "";
+    const res = input.result;
+    if (!res) return "No answer (the AI brain was not available)";
+    if (res.about === "not_ponds") return "Not a question about the ponds";
+    return res.records.length ? `Records ${res.records.map((x) => `${x.id} (${name(x.pondId)})`).join(", ")}` : "No record answers it";
+  };
+
   /** Feed one input to the state machine, show and speak the reply, then act on it. */
   const apply = useCallback(
     async (input: Input, farmer: { text: string; source: Source; gloss?: string } | null, base?: Session, turn = ++turnSeq.current): Promise<void> => {
@@ -160,6 +186,7 @@ export function useConversation(o: ConversationOptions) {
         }
       }
       const r = step(s, input, opts.current.ctx());
+      if (input.type === "incident_result" || input.type === "ask_result") use = { by: "lookup", found: lookupFound(input, opts.current.ctx().ponds) };
       if (use) setBrainUse({ ...use, trace: r.trace });
       session.current = r.session;
       setReply(r);

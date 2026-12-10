@@ -3,6 +3,7 @@
 
 import { type Db, inTransaction } from "./db.ts";
 import { addDays, istTimestamp } from "./clock.ts";
+import { classifyTechStep } from "../../shared/engine/aftercall.ts";
 
 interface SamplePond {
   id: string;
@@ -15,7 +16,13 @@ interface SamplePond {
   feedKg: number[]; // oldest → newest, 7 days ending yesterday
   doMgL: number[]; // morning DO, 7 days ending yesterday
   ph: number[];
-  concern: { daysAgo: number; symptoms: string[]; en: string; te: string; closedAfterDays: number };
+  concern: {
+    daysAgo: number; symptoms: string[]; en: string; te: string; closedAfterDays: number;
+    /** "Did the technician's steps help?", as answered at its follow-up. */
+    helped?: boolean;
+    /** What the technician said, in the farmer's words: that incident's history, for the AI brain's recall. */
+    techSteps?: string[];
+  };
 }
 
 export const SAMPLE_PONDS: SamplePond[] = [
@@ -49,12 +56,15 @@ export const SAMPLE_PONDS: SamplePond[] = [
     feedKg: [26, 26, 27, 27, 25, 24, 24],
     doMgL: [5.2, 5.0, 5.1, 4.9, 4.9, 4.8, 4.8],
     ph: [7.9, 8.0, 8.0, 8.1, 8.0, 8.1, 8.1],
+    // a closed past incident, about six weeks before the demo date, with the technician's steps
     concern: {
-      daysAgo: 4,
-      symptoms: ["prawns_at_edge"],
-      en: "A few prawns seen near the pond edge early in the morning.",
-      te: "తెల్లవారుజామున కొన్ని రొయ్యలు చెరువు గట్టు దగ్గర కనిపించాయి.",
-      closedAfterDays: 1,
+      daysAgo: 42,
+      symptoms: ["off_feed", "prawns_at_edge"],
+      en: "Prawns off feed and gathering at the pond edge at dawn.",
+      te: "రొయ్యలు మేత తినలేదు, తెల్లవారుజామున గట్టు దగ్గరకు వచ్చాయి.",
+      closedAfterDays: 3,
+      helped: true,
+      techSteps: ["రాత్రంతా ఏరేటర్లు నడపండి", "రెండు రోజులు మేత సగం తగ్గించండి", "ఎకరానికి 2 లీటర్లు మందు చల్లండి"],
     },
   },
 ];
@@ -69,7 +79,10 @@ export function seedRows(db: Db, visitorId: string, today: string): void {
     "INSERT INTO readings (visitor_id, pond_id, taken_at, param, value, unit, source, is_sample) VALUES (?, ?, ?, ?, ?, ?, 'sample', 1)",
   );
   const concern = db.prepare(
-    "INSERT INTO concerns (visitor_id, pond_id, opened_at, status, symptoms, summary_en, summary_te, closed_at, is_sample) VALUES (?, ?, ?, 'closed', ?, ?, ?, ?, 1)",
+    "INSERT INTO concerns (visitor_id, pond_id, opened_at, status, symptoms, summary_en, summary_te, closed_at, is_sample, helped) VALUES (?, ?, ?, 'closed', ?, ?, ?, ?, 1, ?)",
+  );
+  const techStep = db.prepare(
+    "INSERT INTO tech_steps (visitor_id, pond_id, concern_id, at, text, kind, done, done_at, is_sample) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)",
   );
   for (const p of SAMPLE_PONDS) {
     pond.run(visitorId, p.id, p.number, p.nameEn, p.nameTe, p.sideEn, p.sideTe, addDays(today, -p.cropDay));
@@ -81,15 +94,15 @@ export function seedRows(db: Db, visitorId: string, today: string): void {
     }
     const c = p.concern;
     const opened = addDays(today, -c.daysAgo);
-    concern.run(
-      visitorId,
-      p.id,
-      istTimestamp(opened, "18:30"),
-      JSON.stringify(c.symptoms),
-      c.en,
-      c.te,
-      istTimestamp(addDays(opened, c.closedAfterDays), "09:00"),
+    const closedAt = istTimestamp(addDays(opened, c.closedAfterDays), "09:00");
+    const cid = Number(
+      concern.run(visitorId, p.id, istTimestamp(opened, "18:30"), JSON.stringify(c.symptoms), c.en, c.te, closedAt, c.helped == null ? null : c.helped ? 1 : 0).lastInsertRowid,
     );
+    // that incident's history: its action steps were done then, so none is an open checklist task
+    (c.techSteps ?? []).forEach((text, i) => {
+      const kind = classifyTechStep(text);
+      techStep.run(visitorId, p.id, cid, istTimestamp(opened, `19:0${i}`), text, kind, kind === "action" ? 1 : 0, kind === "action" ? closedAt : null);
+    });
   }
 }
 

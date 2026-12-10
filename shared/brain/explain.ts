@@ -10,7 +10,12 @@ import { PARAM_EN } from "../speech/lines.ts";
 /** Why the AI brain's understanding was not used for a turn. */
 export type BrainMiss = "no_key" | "timeout" | "limit" | "error";
 
-export type BrainHow = { by: "model" } | { by: "parser"; why: BrainMiss } | { by: "code"; why: SkipReason };
+export type BrainHow =
+  | { by: "model" }
+  | { by: "parser"; why: BrainMiss }
+  | { by: "code"; why: SkipReason }
+  /** Stage two: the AI brain pointed at saved records (a past incident, or the records for a question). */
+  | { by: "lookup"; found: string };
 export type BrainUse = BrainHow & { trace: Reply["trace"] };
 
 export interface BrainExplained {
@@ -37,6 +42,7 @@ export function explainBrain(use: BrainUse, ponds: { id: string; nameEn: string 
   const how =
     use.by === "model" ? `AI brain${model ? ` (${model})` : ""}, then checked by code`
     : use.by === "parser" ? `keyword parser (${MISS_EN[use.why]})`
+    : use.by === "lookup" ? `AI brain${model ? ` (${model})` : ""} pointed at saved records by id; code checked them and spoke every sentence`
     : `code alone (${SKIP_EN[use.why]})`;
   const u = use.trace?.understood ?? null;
   let understood: string | null = null;
@@ -48,7 +54,12 @@ export function explainBrain(use: BrainUse, ponds: { id: string; nameEn: string 
     if (u?.yesNo) bits.push(`Yes / no: ${u.yesNo}`);
     understood = bits.length ? bits.join(" · ") : "nothing it could use";
   }
+  if (use.by === "lookup") understood = use.found;
   const rules = use.trace?.rules ?? [];
-  const decided = rules.length ? rules.map((r) => RULE_EN[r]).join("; ") : "the fixed conversation flow; numbers are read back and only a clear yes saves";
+  const flow =
+    use.by === "lookup"
+      ? "fixed sentences from this farmer's own records; medicine wording only for the same pond, with its confirm flag"
+      : "the fixed conversation flow; numbers are read back and only a clear yes saves";
+  const decided = rules.length ? rules.map((r) => RULE_EN[r]).join("; ") : flow;
   return { how, understood, decided };
 }

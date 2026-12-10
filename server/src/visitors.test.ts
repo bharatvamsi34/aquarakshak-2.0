@@ -41,6 +41,9 @@ const reading = (value: number, at = new Date(T0).toISOString()) => ({
   pondId: "pond-2", report: { text: "రెండో చెరువులో రొయ్యలు మేత తినడం లేదు", symptoms: ["off_feed"] }, since: null, feed: null, tested: true,
   readings: [{ param: "do", value, unit: "mg/L", takenAt: at }],
 });
+type Step = { id: number; kind: string; done: boolean };
+/** Open checklist items: action steps not yet done (medicine steps are never checklist items). */
+const openTasks = (steps: Step[]) => steps.filter((t) => t.kind === "action" && !t.done);
 const lastDo = (ponds: PondOverview[]) => ponds.find((p) => p.id === "pond-2")?.lastDo?.value;
 const rowsOf = (db: Db, v: string) =>
   ["ponds", "feed_logs", "readings", "concerns", "diary", "tech_steps"].reduce(
@@ -85,10 +88,10 @@ test("Reset demo: one visitor's reset leaves the other's saved data untouched", 
   assert.equal(lastDo(pb), 3.1);
   assert.equal(lastDo(await s.get<PondOverview[]>(A, "/api/ponds")), 4.8, "A is back to the sample");
   assert.equal((await s.get<Concern[]>(A, "/api/followups")).length, 0);
-  assert.equal((await s.get<unknown[]>(A, "/api/ponds/pond-2/tech-steps")).length, 0);
+  assert.equal(openTasks(await s.get<Step[]>(A, "/api/ponds/pond-2/tech-steps")).length, 0, "a fresh farm has no open checklist items");
   assert.equal(lastDo(await s.get<PondOverview[]>(B, "/api/ponds")), 3.1, "B untouched");
   assert.equal((await s.get<Concern[]>(B, "/api/followups")).length, 1);
-  assert.equal((await s.get<unknown[]>(B, "/api/ponds/pond-2/tech-steps")).length, 1);
+  assert.equal(openTasks(await s.get<Step[]>(B, "/api/ponds/pond-2/tech-steps")).length, 1);
   s.stop();
 });
 
@@ -124,7 +127,7 @@ test("one visitor cannot read or change another's records by guessing their numb
   assert.equal((await s.call(A, `/api/ponds/pond-2/technician-summary?session=${saved.id}`)).status, 404);
   // B's records are unchanged
   assert.equal((await s.get<Concern[]>(B, "/api/followups")).length, 1);
-  assert.equal((await s.get<Array<{ done: boolean }>>(B, "/api/ponds/pond-2/tech-steps"))[0].done, false);
+  assert.equal((await s.get<Step[]>(B, "/api/ponds/pond-2/tech-steps")).find((t) => t.id === step.id)?.done, false);
   s.stop();
 });
 

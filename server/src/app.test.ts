@@ -148,7 +148,7 @@ test("technician steps: server classifies, medicine is never a checklist item", 
   assert.equal(ticked.done, true);
   assert.equal((await postRaw("/api/ponds/pond-2/tech-steps", { text: "" })).status, 400);
   const d2 = await get<{ items: DiaryItem[] }>("/api/ponds/pond-2/diary");
-  assert.equal(d2.items.filter((i) => i.kind === "technician").length, 2);
+  assert.equal(d2.items.filter((i) => i.kind === "technician" && !i.isSample).length, 2);
   const d1 = await get<{ items: DiaryItem[] }>("/api/ponds/pond-1/diary");
   assert.equal(d1.items.filter((i) => i.kind === "technician").length, 0);
   const s = await get<{ text: string }>("/api/ponds/pond-2/technician-summary");

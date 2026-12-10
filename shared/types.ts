@@ -43,6 +43,10 @@ export interface Concern {
   summaryTe: string;
   closedAt: string | null;
   isSample: boolean;
+  /** "Did the technician's steps help?", as the farmer answered at a follow-up. Null: not asked or not known. */
+  helped?: boolean | null;
+  /** How many technician steps were saved for this concern (sent with open follow-ups). */
+  techSteps?: number;
 }
 
 export interface PondOverview extends Pond {

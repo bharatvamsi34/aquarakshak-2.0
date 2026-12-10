@@ -12,6 +12,8 @@ export interface HomeProps {
   onMic: () => void;
   onAfterCall: () => void;
   onChecklist: () => void;
+  /** "Ask about my ponds": only when the AI brain is on. */
+  onAsk?: () => void;
   openTasks: number;
   onFollowUp: (c: Concern) => void;
   onResetDemo: () => void;
@@ -114,6 +116,12 @@ export function Home(p: HomeProps) {
       </section>
 
       <section className="row secondary-row">
+        {p.onAsk && (
+          <button type="button" onClick={p.onAsk}>
+            <span lang="te">❓ చెరువుల గురించి అడగండి</span>
+            <span className="en">Ask about my ponds</span>
+          </button>
+        )}
         <button type="button" onClick={p.onAfterCall}>
           <span lang="te">📞 టెక్నీషియన్ ఏం చెప్పారు?</span>
           <span className="en">After the technician call</span>

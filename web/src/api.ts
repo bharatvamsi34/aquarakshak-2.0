@@ -1,6 +1,7 @@
 import type { AppConfig, Concern, DiaryItem, Pond, PondOverview } from "../../shared/types.ts";
 import { withVisitor } from "./visitor.ts";
 import type { BrainMiss } from "../../shared/brain/explain.ts";
+import type { AskResult, Incident } from "../../shared/brain/memory.ts";
 
 export interface TechStep {
   id: number;
@@ -38,25 +39,42 @@ const post = <T>(path: string, body?: unknown) => call<T>(path, { method: "POST"
 export const BRAIN_WAIT_MS = 6_500;
 
 
-/** Ask the AI brain what the farmer's words say. Never throws: a miss says why, and the parser is used. */
-async function understand(text: string, step: string): Promise<{ ok: true; understood: unknown } | { ok: false; why: BrainMiss }> {
+/** One call to an AI brain endpoint. Never throws: a miss says why, and the app goes on without the brain. */
+async function brainPost<T>(path: string, body: unknown): Promise<{ ok: true; body: T } | { ok: false; why: BrainMiss }> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), BRAIN_WAIT_MS);
   try {
-    const res = await fetch("/api/brain/understand", {
+    const res = await fetch(path, {
       method: "POST",
       headers: withVisitor({ "content-type": "application/json" }),
-      body: JSON.stringify({ text, step }),
+      body: JSON.stringify(body),
       signal: ctl.signal,
     });
     if (!res.ok) return { ok: false, why: res.status === 503 ? "no_key" : res.status === 429 ? "limit" : res.status === 504 ? "timeout" : "error" };
-    const body = (await res.json()) as { understood?: unknown };
-    return { ok: true, understood: body.understood };
+    return { ok: true, body: (await res.json()) as T };
   } catch {
     return { ok: false, why: ctl.signal.aborted ? "timeout" : "error" };
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Ask the AI brain what the farmer's words say. On a miss, the keyword parser is used. */
+async function understand(text: string, step: string): Promise<{ ok: true; understood: unknown } | { ok: false; why: BrainMiss }> {
+  const r = await brainPost<{ understood?: unknown }>("/api/brain/understand", { text, step });
+  return r.ok ? { ok: true, understood: r.body.understood } : r;
+}
+
+/** A similar past incident for this emergency. On a miss there is simply no recall. */
+async function recall(payload: { pondId: string; text: string; symptoms: string[] }): Promise<Incident | null> {
+  const r = await brainPost<{ incident?: Incident | null }>("/api/brain/recall", payload);
+  return r.ok ? (r.body.incident ?? null) : null;
+}
+
+/** The records that answer a question about the ponds. On a miss: null, and the app says it could not answer. */
+async function ask(payload: { text: string; pondId: string | null }): Promise<AskResult | null> {
+  const r = await brainPost<{ result?: AskResult }>("/api/brain/ask", payload);
+  return r.ok ? (r.body.result ?? null) : null;
 }
 
 export const api = {
@@ -76,4 +94,6 @@ export const api = {
   prevDay: () => post<{ ok: boolean; today: string }>("/api/demo/prev-day"),
   post,
   understand,
+  recall,
+  ask,
 };

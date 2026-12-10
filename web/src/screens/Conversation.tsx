@@ -43,6 +43,7 @@ const MODE_STAGE: Record<Exclude<Mode, "emergency">, { te: string; en: string }>
   followup: STAGES[6],
   aftercall: { te: "టెక్నీషియన్ చెప్పింది", en: "After the technician call" },
   checklist: { te: "చెక్‌లిస్ట్", en: "Checklist" },
+  ask: { te: "చెరువుల గురించి అడగండి", en: "Ask about my ponds" },
 };
 
 const FAILURE_TEXT: Record<ListenFailure, { te: string; en: string }> = {

@@ -50,7 +50,8 @@ export function parseUnderstood(raw: unknown): Understood | null {
 /** Why code set something aside or decided something itself. Shown in Judge view. */
 export type RuleCode =
   | "bad_shape" | "pond_unknown" | "number_not_said" | "ambiguous_number" | "many_readings" | "param_disagree"
-  | "weak_yes" | "model_yes_needs_clear_yes" | "yes_no_disagree";
+  | "weak_yes" | "model_yes_needs_clear_yes" | "yes_no_disagree"
+  | "record_set_aside" | "incident_unknown";
 
 export const RULE_EN: Record<RuleCode, string> = {
   bad_shape: "The AI answer was not in the expected form, so the keyword parser was used",
@@ -62,6 +63,8 @@ export const RULE_EN: Record<RuleCode, string> = {
   weak_yes: "A weak yes (హా, హా అండి) never confirms a reading or a save",
   model_yes_needs_clear_yes: "Only a clear yes confirms a reading or a save",
   yes_no_disagree: "The AI and the code heard different yes/no answers, so the code asks again",
+  record_set_aside: "Records the AI pointed at on another pond, or medicine wording outside a medicine question, were set aside",
+  incident_unknown: "The AI pointed at an incident that is not one of this farmer's, so nothing was recalled",
 };
 
 /**

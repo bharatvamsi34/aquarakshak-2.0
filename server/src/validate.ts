@@ -69,5 +69,9 @@ export function followupFrom(body: unknown, concernId: number, nowMs: number): O
   if (body.concernId !== concernId) fail("concernId does not match the URL");
   const fi = body.feedingImproved;
   if (fi !== null && typeof fi !== "boolean") fail("feedingImproved is invalid");
-  return { pondId: str(body.pondId, 40, "pondId"), concernId, feedingImproved: fi as boolean | null, readings: readingsFrom(body.readings, nowMs) };
+  const out = { pondId: str(body.pondId, 40, "pondId"), concernId, feedingImproved: fi as boolean | null, readings: readingsFrom(body.readings, nowMs) };
+  // "did the technician's steps help?": only present when it was asked
+  if (!("helped" in body)) return out;
+  if (body.helped !== null && typeof body.helped !== "boolean") fail("helped is invalid");
+  return { ...out, helped: body.helped as boolean | null };
 }

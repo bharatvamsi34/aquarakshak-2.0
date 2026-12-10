@@ -113,11 +113,13 @@ export function saveFollowup(db: Db, v: string, clock: Clock, p: FollowupPayload
 
   return inTransaction(db, () => {
     insertReadings(db, v, p.pondId, p.readings);
-    const payload = { feedingImproved: p.feedingImproved, readings: p.readings, guidance: storedGuidance(guidance), closed: close };
+    const payload = { feedingImproved: p.feedingImproved, readings: p.readings, guidance: storedGuidance(guidance), closed: close, ...(p.helped !== undefined ? { helped: p.helped } : {}) };
     const d = db
       .prepare("INSERT INTO diary (visitor_id, pond_id, at, kind, concern_id, payload, is_sample) VALUES (?, ?, ?, 'followup', ?, ?, 0)")
       .run(v, p.pondId, at, p.concernId, JSON.stringify(payload));
     if (close) db.prepare("UPDATE concerns SET status = 'closed', closed_at = ? WHERE visitor_id = ? AND id = ?").run(at, v, p.concernId);
+    // saved with the incident, so a later recall can say whether the technician's steps helped
+    if (typeof p.helped === "boolean") db.prepare("UPDATE concerns SET helped = ? WHERE visitor_id = ? AND id = ?").run(p.helped ? 1 : 0, v, p.concernId);
     return { id: Number(d.lastInsertRowid), closed: close, doLow: guidance.doLow };
   });
 }

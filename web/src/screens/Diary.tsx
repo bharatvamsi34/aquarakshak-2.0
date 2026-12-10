@@ -17,7 +17,7 @@ type Pair = { te: string; en: string; tone?: string | null };
 const feedTe = (v: boolean | null) => (v === true ? "మేత మెరుగైంది" : v === false ? "మేత మెరుగుపడలేదు" : "—");
 const feedEn = (v: boolean | null) => (v === true ? "improved" : v === false ? "not improved" : "not said");
 
-export function Diary({ pondId, today = null, onBack, onSummary }: { pondId: string; today?: string | null; onBack: () => void; onSummary: (diaryId: number | null) => void }) {
+export function Diary({ pondId, today = null, onBack, onSummary, onAsk }: { pondId: string; today?: string | null; onBack: () => void; onSummary: (diaryId: number | null) => void; onAsk?: () => void }) {
   const [data, setData] = useState<{ pond: Pond; items: DiaryItem[] } | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -47,6 +47,12 @@ export function Diary({ pondId, today = null, onBack, onSummary }: { pondId: str
             <span lang="te">టెక్నీషియన్ సారాంశం</span>
             <span className="en">Technician summary</span>
           </button>
+          {/* only when the AI brain is on */}
+          {onAsk && (
+            <button type="button" className="link-btn" onClick={onAsk}>
+              <span lang="te">❓ ఈ చెరువు గురించి అడగండి</span> <span className="en">Ask about this pond</span>
+            </button>
+          )}
           <TechChecklist pondId={pondId} />
           {[...byDay.entries()].map(([d, items]) => (
             <section key={d} className={`diary-day ${isLaterDated(d, today) ? "later" : ""}`}>

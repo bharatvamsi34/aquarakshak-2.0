@@ -18,6 +18,8 @@ export const DEMO_PHRASES: Partial<Record<Step, DemoPhrase[]>> = {
     { te: "రెండో చెరువులో రొయ్యలు మేత తినడం లేదు, నీళ్ల రంగు మారింది.", en: "Prawns in Pond 2 are off-feed; water colour changed." },
     { te: "ఒకటో చెరువులో చెక్ ట్రేలో మేత మిగిలింది.", en: "Feed left in the check tray in Pond 1." },
     { te: "రొయ్యలు మేత తినడం లేదు.", en: "Prawns are off-feed (no pond named)." },
+    // like the sample past incident on Pond 2: with the AI brain on, it is recalled after the pond is confirmed
+    { te: "రెండో చెరువులో రొయ్యలు మేత తినడం లేదు, తెల్లవారుజామున గట్టు దగ్గరకు వస్తున్నాయి.", en: "Pond 2: off-feed, at the edge at dawn (like a past incident)." },
   ],
   confirm_pond: YES_NO,
   ask_pond: [
@@ -58,6 +60,14 @@ export const DEMO_PHRASES: Partial<Record<Step, DemoPhrase[]>> = {
     { te: "ఇంకా తినడం లేదు", en: "Still not eating" },
   ],
   fu_measured: YES_NO,
+  fu_helped: YES_NO,
+  ask_q: [
+    { te: "రెండో చెరువులో చివరి ఆక్సిజన్ ఎంత?", en: "What was the last oxygen in Pond 2?" },
+    { te: "రెండో చెరువులో నిన్న ఎంత మేత వేశాను?", en: "How much feed did I give Pond 2 yesterday?" },
+    { te: "మందు ఎంత వేయాలి?", en: "How much medicine? (answered only from that pond's saved records)" },
+    { te: "రేపు వర్షం పడుతుందా?", en: "Will it rain tomorrow? (not about the ponds)" },
+    { te: "అంతే", en: "That's all" },
+  ],
   ac_step: [
     { te: "ఈ సాయంత్రం మళ్ళీ నీళ్లు టెస్ట్ చేయండి", en: "Test the water again this evening" },
     { te: "రాత్రంతా ఏరేటర్లు నడపండి", en: "Run the aerators all night" },

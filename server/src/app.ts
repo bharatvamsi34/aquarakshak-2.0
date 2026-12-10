@@ -18,6 +18,7 @@ import { CLIPS } from "../../shared/speech/lines.ts";
 import type { AppConfig } from "../../shared/types.ts";
 import { BrainError, openAiClient, type BrainClient } from "./brain/client.ts";
 import { STEP_QUESTION, understand } from "./brain/understand.ts";
+import { answerQuestion, findIncident, incidentCandidates } from "./brain/memory.ts";
 import type { Step } from "../../shared/engine/conversation.ts";
 
 /** Longest farmer utterance sent to the AI brain. */
@@ -243,25 +244,73 @@ export function createApp(deps: AppDeps) {
   });
 
   // Stage one: label the farmer's words. Any failure here is a quiet fallback to the keyword parser in the browser.
-  app.post("/api/brain/understand", async (req, res) => {
+  const brainOn = (): BrainClient => {
     if (!brain) throw new HttpError(503, "AI brain: key not set");
-    const body = (req.body ?? {}) as { text?: unknown; step?: unknown };
-    const text = typeof body.text === "string" ? body.text.trim() : "";
+    return brain;
+  };
+  const brainText = (raw: unknown): string => {
+    const text = typeof raw === "string" ? raw.trim() : "";
     if (!text || text.length > MAX_BRAIN_CHARS) throw new HttpError(400, `text must be 1 to ${MAX_BRAIN_CHARS} characters`);
-    if (typeof body.step !== "string" || !Object.hasOwn(STEP_QUESTION, body.step)) throw new HttpError(400, "step is not one the AI brain is used for");
+    return text;
+  };
+  /** One model call's worth of this visitor's and this IP's limits, then the brain's own daily cap. */
+  const brainSpend = (req: Request, v: Visitor) => {
     const now = realNow();
-    const v = visitorOf(res);
     const wait = Math.max(brainPerVisitor.take(v.id, now), brainPerIp.take(ipKey(req.ip), now));
     if (wait) throw new LimitError(wait, "rate");
     if (!takeDaily(db, config.brainDailyCap, now, "brain_usage")) throw new LimitError(msUntilIstMidnight(now), "daily");
-    // only this visitor's ponds, from the database: id, number and side
-    const ponds = repo.listPonds(db, v.id, v.clock.today());
+  };
+  /** Any failure of the model is a clean 504 or 502: the browser then falls back quietly. Nothing is logged. */
+  const brainCall = async <T>(fn: () => Promise<T>): Promise<T> => {
     try {
-      res.json({ understood: await understand(brain, ponds, body.step as Step, text, config.brainTimeoutMs) });
+      return await fn();
     } catch (err) {
       if (err instanceof BrainError) throw new HttpError(err.kind === "timeout" ? 504 : 502, err.message);
       throw new HttpError(502, "AI brain failed");
     }
+  };
+
+  // Stage one: label the farmer's words. Any failure here is a quiet fallback to the keyword parser in the browser.
+  app.post("/api/brain/understand", async (req, res) => {
+    const client = brainOn();
+    const body = (req.body ?? {}) as { text?: unknown; step?: unknown };
+    const text = brainText(body.text);
+    if (typeof body.step !== "string" || !Object.hasOwn(STEP_QUESTION, body.step)) throw new HttpError(400, "step is not one the AI brain is used for");
+    const v = visitorOf(res);
+    brainSpend(req, v);
+    // only this visitor's ponds, from the database: id, number and side
+    const ponds = repo.listPonds(db, v.id, v.clock.today());
+    res.json({ understood: await brainCall(() => understand(client, ponds, body.step as Step, text, config.brainTimeoutMs)) });
+  });
+
+  // Stage two: a similar past incident on any of this farmer's ponds, or none. The recall is spoken by code.
+  app.post("/api/brain/recall", async (req, res) => {
+    const client = brainOn();
+    const body = (req.body ?? {}) as { pondId?: unknown; text?: unknown; symptoms?: unknown };
+    const v = visitorOf(res);
+    const pond = pondOr404(v, typeof body.pondId === "string" ? body.pondId : "");
+    const text = typeof body.text === "string" ? body.text.trim().slice(0, MAX_BRAIN_CHARS) : "";
+    const symptoms = Array.isArray(body.symptoms) ? body.symptoms.filter((x): x is string => typeof x === "string").slice(0, 10) : [];
+    const ponds = repo.listPonds(db, v.id, v.clock.today());
+    // no past incident with technician steps: nothing to ask the model, and nothing is spent
+    if (!incidentCandidates(db, v.id).length) return void res.json({ incident: null });
+    brainSpend(req, v);
+    const out = await brainCall(() => findIncident(client, db, v.id, ponds, { pondId: pond.id, text, symptoms }, config.brainTimeoutMs));
+    res.json({ incident: out.incident, rejected: out.rejected });
+  });
+
+  // Stage two: "Ask about my ponds". The model points at record ids; only this visitor's records on the pond asked
+  // about come back, and the answer is spoken by code from them.
+  app.post("/api/brain/ask", async (req, res) => {
+    const client = brainOn();
+    const body = (req.body ?? {}) as { text?: unknown; pondId?: unknown };
+    const text = brainText(body.text);
+    const v = visitorOf(res);
+    const askedPondId = typeof body.pondId === "string" ? pondOr404(v, body.pondId).id : null;
+    brainSpend(req, v);
+    const ponds = repo.listPonds(db, v.id, v.clock.today());
+    const out = await brainCall(() => answerQuestion(client, db, v.id, ponds, v.clock.today(), text, askedPondId, config.brainTimeoutMs));
+    res.json({ result: out.result, dropped: out.dropped });
   });
 
   // ---- Pre-recorded Telugu clips ----
