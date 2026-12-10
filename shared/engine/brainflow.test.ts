@@ -298,3 +298,30 @@ test("without an AI answer, the new steps' sample answers are still understood (
     }
   }
 });
+
+test("the linking sentence is not spoken before asking again, nor after a bare yes or no", () => {
+  const r1 = step(start(ctx, { mode: "emergency" }).session, heard("రెండో చెరువులో ఆక్సిజన్ 2.8", T({ kind: "problem", pond: "pond-2", readings: [{ param: "do", value: 2.8, unit: null, time: null, yesterday: false }] })), ctx);
+  assert.equal(r1.session.step, "confirm_reading");
+  const weak = step(r1.session, heard("హా", T({ linkTe: "సరే, అర్థమైంది.", linkEn: "Okay, I understand." })), ctx);
+  assert.equal(weak.say[0].id, "need_clear_yes", "no 'okay, I understand' before 'please say yes clearly'");
+  const fed = run(start(ctx, { mode: "emergency" }), [heard("రెండో చెరువులో మేత తినడం లేదు", T({ kind: "problem", pond: "pond-2", symptoms: ["off_feed"] })), heard("నిన్నటి నుంచి", T({ sinceDays: 1 })), heard("ఇరవై కేజీలు", T({ feedKg: 20 }))]);
+  const yes = step(last(fed).session, heard("అవును, సరిగ్గా", T({ yesNo: "yes", linkTe: "సరే.", linkEn: "Okay." })), ctx);
+  assert.notEqual(yes.say[0].id, "v2_link");
+});
+
+test("live finding: an optional question answered with something else is taken in, never as a yes; tray words are not kept as the feed", () => {
+  const c = ctxOf({ brain: true });
+  const inc: Incident = { id: 7, pondId: "pond-2", openedAt: "2026-10-30T05:00:00.000Z", summaryTe: "x", summaryEn: "x", helped: null, steps: [{ text: "ఏరేటర్లు నడపండి", kind: "action" }] };
+  const r1 = step(start(c, { mode: "emergency" }).session, heard("రెండో చెరువులో నిన్నటి నుంచి మేత తినడం లేదు", T({ kind: "problem", pond: "pond-2", symptoms: ["off_feed"], sinceDays: 1 })), c);
+  const h = step(r1.session, { type: "incident_result", incident: inc }, c);
+  assert.equal(h.session.step, "v2_history");
+  const r2 = step(h.session, heard("నిన్న సాయంత్రం ఇరవై కేజీలు వేశాను", T({ feedKg: 20 })), c);
+  assert.equal(r2.session.step, "confirm_feed", "the amount is read back, not 'not understood'");
+  assert.doesNotMatch(te(r2), /ఏరేటర్లు/, "the recall was not read: that needs a clear yes");
+  const atFeed = run(start(ctx, { mode: "emergency" }), [heard("రెండో చెరువులో మేత తినడం లేదు", T({ kind: "problem", pond: "pond-2", symptoms: ["off_feed"] })), heard("నిన్నటి నుంచి", T({ sinceDays: 1 }))]);
+  assert.equal(last(atFeed).session.step, "ask_feed");
+  const tray = step(last(atFeed).session, heard("ట్రేలో మేత మిగిలింది", T({ feedLeft: true })), ctx);
+  assert.equal(tray.session.feed, null, "the tray words are not the feed amount");
+  assert.equal(tray.session.v2?.feedLeft, true);
+  assert.equal(tray.session.step, "ask_tested", "and the tray is not asked again");
+});

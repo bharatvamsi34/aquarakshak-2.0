@@ -122,3 +122,13 @@ Stages 3 and 4 are one commit: the daily entry, the Home mic and the answers liv
 - **The Home mic opens the "home" conversation only with brain v2 on.** Its title tag follows what the conversation
   became (Report, Today's entry, Ask, What the technician said).
 - **Judge view shows "What the AI found"** after code's checks, and each rule code applied.
+
+### Fixes from the live runs (real model)
+- The linking sentence is not spoken before asking again ("please say yes clearly", "not understood"), nor after
+  a bare yes or no. Live, "okay, I understand" was said right before "please say yes clearly".
+- A bare "హా" and a bare "అంతే" (that's all) are settled by code with no AI call.
+- An optional question ("shall I read what the technician said?", "was feed left in the tray?") answered with
+  something else is not "not understood". What was said is taken in, and the question counts as declined, never
+  as a yes. Live, a farmer answered the history question with the feed amount.
+- At "how much feed?", words about something else (the tray, a reading) are not saved as the feed.
+- The linking sentence of a first answer is kept when that reply only starts the history lookup.

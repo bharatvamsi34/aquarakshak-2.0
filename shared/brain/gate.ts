@@ -5,8 +5,9 @@ import { BRAIN_STEPS, YES_NO_STEPS, type Step } from "../engine/conversation.ts"
 import { detectIntent, detectParam, detectPond, detectSymptoms, yesNo, type PondRef } from "../nlu/understand.ts";
 import { scanNumbers } from "../nlu/numbers.ts";
 import { normalize } from "../nlu/text.ts";
+import { isThatsAll } from "../engine/brainflow.ts";
 
-export type SkipReason = "step_not_used" | "clear_yes_no" | "intent" | "empty";
+export type SkipReason = "step_not_used" | "clear_yes_no" | "intent" | "empty" | "weak_yes";
 
 /** null: ask the model. Otherwise, why not. */
 export function skipModel(step: Step, text: string, ponds: PondRef[]): SkipReason | null {
@@ -39,6 +40,8 @@ export function skipTurn(step: Step, text: string, ponds: PondRef[]): SkipReason
   if (!norm) return "empty";
   const intent = detectIntent(text);
   if (intent && intent !== "medical") return "intent";
+  // "that's all" ends the questions: code decides
+  if (step === "ask_q" && isThatsAll(text) && normalize(text).split(" ").length <= 3) return "intent";
   if (V2_YES_NO.includes(step)) {
     const yn = yesNo(text);
     const scan = scanNumbers(text);
@@ -46,6 +49,8 @@ export function skipTurn(step: Step, text: string, ponds: PondRef[]): SkipReason
       norm.split(" ").length <= 3 && scan.numbers.length === 0 && !scan.clock &&
       detectPond(text, ponds).kind === "none" && !detectParam(text) && detectSymptoms(text).length === 0;
     if ((yn === "yes" || yn === "no") && nothingElse) return "clear_yes_no";
+    // "హా" alone: code asks for a clear yes; the AI could not make it one
+    if (yn === "weak_yes" && nothingElse) return "weak_yes";
   }
   return null;
 }

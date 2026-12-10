@@ -179,11 +179,24 @@ export function step(s: Session, input: Input, ctx: Ctx): Reply {
   const allowed = s.mode === "ask" || (s.step === "home" && (facts?.kind === "question" || facts?.kind === "technician"));
   if (intent === "medical" && !allowed) return { ...out(s, ctx, [line(L.medical), ...prompt(s, ctx)]), turnTrace: { facts, rules, by: facts ? "model" : "parser" } };
   const r = onHeard(s, text, intent, facts, records, ctx);
-  const link = facts?.link && r.say.length ? [plain("v2_link", facts.link.te, facts.link.en)] : [];
+  // the linking sentence answers what the farmer told us: not before asking again, nor after a bare yes or no
+  const RETRY = ["need_clear_yes", "not_understood", "not_heard", "ambiguous", "impossible", "medical_refusal", "ex_yes_no"];
+  const toldNew = !YES_NO.includes(s.step) || h0(facts);
+  const link = facts?.link && (r.say.length || r.effect?.type === "find_incident") && toldNew && !r.say.some((l) => RETRY.includes(l.id)) ? [plain("v2_link", facts.link.te, facts.link.en)] : [];
   // the AI's linking sentence goes first, then code's own lines; never before an urgent warning
   const urgentNow = r.say.some((l) => l.tone === "urgent");
   return { ...r, say: urgentNow ? r.say : [...link, ...r.say], turnTrace: { facts, rules, by: facts ? "model" : "parser" } };
 }
+
+/** The words carry a fact the app collects (read by the AI, or by our own readers). */
+function told(f: CheckedTurn | null, text: string): boolean {
+  if (h0(f)) return true;
+  const fk = detectFeedKg(text);
+  return detectSymptoms(text).length > 0 || (fk.kind === "one" && /కేజీ|కిలో|kg/i.test(text));
+}
+
+/** The answer told something new (a sign, a number, a pond), not only yes or no. */
+const h0 = (f: CheckedTurn | null) => !!f && (f.symptoms.length > 0 || f.readings.length > 0 || f.feedKg !== null || f.sinceDays !== null || f.feedLeft !== null);
 
 function onTap(s: Session, value: string, ctx: Ctx): Reply {
   if (value === "yes" || value === "no") return onYesNo(s, value, "", null, ctx);
@@ -333,6 +346,12 @@ function onHeard(s: Session, text: string, intent: ReturnType<typeof detectInten
         return toDaily(absorb(s, text, facts, ctx, h), ctx);
       }
       const a = skip && s.step === "ask_feed_left" ? "no" : yn();
+      // an optional question answered with something else ("I gave 20 kg" to "shall I read it?"): what was said
+      // is taken in, and the question counts as declined, never as a yes
+      if (a === null && (s.step === "v2_history" || s.step === "ask_feed_left") && (h.readings.length || told(facts, text))) {
+        const n = absorb(s, text, facts, ctx, h);
+        return next(s.step === "v2_history" ? n : withV2(n, { feedLeft: v2of(n).feedLeft }), ctx);
+      }
       if (a === null) return unclear(s, ctx);
       return onYesNo(s, a, text, facts, ctx, h);
     }
@@ -348,8 +367,10 @@ function onHeard(s: Session, text: string, intent: ReturnType<typeof detectInten
       if (skip) return next(s.mode === "daily" ? s : { ...s, feed: { text: text || "—", kg: null } }, ctx);
       const a = absorb(s, text, facts, ctx, h);
       const gotKg = s.mode === "daily" ? v2of(a).daily.feedKg !== null : v2of(a).confirms.some((c) => c.kind === "feed");
-      // no number: the farmer's own words are kept, never a guessed amount
-      return next(gotKg || s.mode === "daily" ? a : { ...a, feed: { text, kg: null } }, ctx);
+      // no number: the farmer's own words are kept, never a guessed amount; but words about something else
+      // (the tray, a reading) are not kept as the feed
+      const aboutElse = !!facts && (facts.feedLeft !== null || facts.readings.length > 0 || facts.symptoms.some((c) => !s.report?.symptoms.includes(c)));
+      return next(gotKg || s.mode === "daily" || aboutElse ? a : { ...a, feed: { text, kg: null } }, ctx);
     }
     case "ask_reading": {
       if (skip) return next(withV2(s, { asked: [...v2of(s).asked, "reading"] }), ctx);
@@ -651,9 +672,12 @@ export function stepAftercallFromHome(s: Session, input: Input, ctx: Ctx): Reply
 
 // ---------- questions ----------
 
+const THATS_ALL = ["అంతే", "అంతేనండి", "అయిపోయింది", "ఇంకేం లేదు", "thats all", "that is all", "nothing else"];
+/** "That's all": the end of the questions, decided by code. */
+export const isThatsAll = (text: string) => THATS_ALL.some((w) => normalize(text).includes(normalize(w)));
+
 function onQuestion(s: Session, text: string, facts: CheckedTurn | null, records: AskRecord[], ctx: Ctx): Reply {
-  const THATS_ALL = ["అంతే", "అంతేనండి", "అయిపోయింది", "ఇంకేం లేదు", "thats all", "that is all", "nothing else"];
-  if (THATS_ALL.some((w) => normalize(text).includes(normalize(w)))) return out({ ...s, step: "done" }, ctx, [M.askDone()]);
+  if (isThatsAll(text)) return out({ ...s, step: "done" }, ctx, [M.askDone()]);
   if (!facts) {
     // no AI answer: the old lookup (which needs the AI too; on failure it says so)
     const pm = detectPond(text, ctx.ponds);
