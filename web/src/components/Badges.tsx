@@ -26,5 +26,10 @@ export function ProviderBadges({ config, sarvamDown = false }: { config: AppConf
 }
 
 export function SampleBadge() {
-  return <span className="badge badge-sample">Sample data</span>;
+  return (
+    <span className="badge badge-sample">
+      <span lang="te">నమూనా</span>
+      <span className="en">Sample data</span>
+    </span>
+  );
 }

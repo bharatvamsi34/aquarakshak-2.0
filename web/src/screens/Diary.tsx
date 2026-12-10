@@ -3,11 +3,14 @@ import type { DiaryItem, Pond, Unit } from "../../../shared/types.ts";
 import { assess, type ConfirmedReading } from "../../../shared/engine/guidance.ts";
 import { SYMPTOMS } from "../../../shared/nlu/lexicon.ts";
 import { api } from "../api.ts";
-import { dateEn, dateTe, timeEn } from "../format.ts";
+import { dateEn, dateTe, timeEn, timeTe } from "../format.ts";
 import { isLaterDated, LaterDated } from "../components/LaterDated.tsx";
 import { SampleBadge } from "../components/Badges.tsx";
 import { TechChecklist } from "../components/TechChecklist.tsx";
-import { READING_SOURCE, TECH_LABEL } from "../../../shared/engine/aftercall.ts";
+import { MEDICINE_FLAG, READING_SOURCE, TECH_LABEL } from "../../../shared/engine/aftercall.ts";
+import { paramTe } from "../../../shared/speech/lines.ts";
+import type { Param } from "../../../shared/types.ts";
+import { BackButton } from "../components/BackButton.tsx";
 
 const PARAM_SHORT: Record<string, string> = { do: "DO", ph: "pH", temp: "Temp", salinity: "Salinity", ammonia: "Ammonia" };
 const unitShow = (u: string) => (u === "pH" ? "" : ` ${u}`);
@@ -33,34 +36,43 @@ export function Diary({ pondId, today = null, onBack, onSummary, onAsk }: { pond
 
   return (
     <main className="screen diary">
-      <button type="button" className="link-btn" onClick={onBack}>
-        ← <span lang="te">చెరువులు</span> <span className="en">Ponds</span>
-      </button>
+      <BackButton te="చెరువులు" en="Ponds" onClick={onBack} />
       {err && <div className="error-banner">{err}</div>}
       {data && (
         <>
-          <h2 className="te-pair section-title">
-            <span className="te" lang="te">{data.pond.nameTe}: చెరువు డైరీ</span>
-            <span className="en">{data.pond.nameEn} · pond diary · crop day {data.pond.cropDay}</span>
-          </h2>
-          <button type="button" className="primary-btn" onClick={() => onSummary(null)}>
-            <span lang="te">టెక్నీషియన్ సారాంశం</span>
-            <span className="en">Technician summary</span>
-          </button>
-          {/* only when the AI brain is on */}
-          {onAsk && (
-            <button type="button" className="link-btn" onClick={onAsk}>
-              <span lang="te">❓ ఈ చెరువు గురించి అడగండి</span> <span className="en">Ask about this pond</span>
+          <header className="diary-head">
+            <span className="pond-num" aria-hidden>{data.pond.number}</span>
+            <div>
+              <h2 className="te-pair section-title">
+                <span className="te" lang="te">{data.pond.nameTe}</span>
+                <span className="en">{data.pond.nameEn} · pond diary</span>
+              </h2>
+              <p className="diary-sub">
+                <span lang="te">చెరువు డైరీ · పంట రోజు {data.pond.cropDay}</span>
+                <span className="en">Crop day {data.pond.cropDay}</span>
+              </p>
+            </div>
+          </header>
+          <div className="diary-actions">
+            <button type="button" className="primary-btn summary-btn" onClick={() => onSummary(null)}>
+              <span lang="te">టెక్నీషియన్ సారాంశం</span>
+              <span className="en">Technician summary</span>
             </button>
-          )}
+            {/* only when the AI brain is on */}
+            {onAsk && (
+              <button type="button" className="secondary-btn ask-pond-btn" onClick={onAsk}>
+                <span lang="te">ఈ చెరువు గురించి అడగండి</span> <span className="en">Ask about this pond</span>
+              </button>
+            )}
+          </div>
           <TechChecklist pondId={pondId} />
           {[...byDay.entries()].map(([d, items]) => (
             <section key={d} className={`diary-day ${isLaterDated(d, today) ? "later" : ""}`}>
-              <h3>
+              <h3 className="day-head">
                 <span lang="te">{dateTe(d + "T06:30:00Z")}</span> <span className="en">{dateEn(d + "T06:30:00Z")}</span>
                 {isLaterDated(d, today) && <LaterDated />}
               </h3>
-              <ul>
+              <ul className="day-card">
                 {items.map((it, i) => (
                   <li key={i} className={`entry entry-${it.kind}`}>
                     <Entry item={it} onSummary={onSummary} />
@@ -91,11 +103,17 @@ export function Entry({ item, onSummary }: { item: DiaryItem; onSummary: (diaryI
       const st = assess(r).status;
       return (
         <span className={`te-pair reading-line ${st}`}>
-          <span className="te">
-            {PARAM_SHORT[r.param] ?? r.param} {r.value}
-            {unitShow(r.unit as Unit)} <small>· {timeEn(item.at)}</small>
+          <span className="te" lang="te">
+            {paramTe(r.param as Param)} {r.value}
+            {unitShow(r.unit as Unit)} <small>· {timeTe(item.at)}</small>
+          </span>
+          <span className="reading-note" lang="te">
+            {st === "low" ? "4 కంటే తక్కువ: ప్రమాదం" : st === "ok" ? "4 కంటే తక్కువ కాదు" : "సూచన విలువ సెట్ చేయలేదు"}
+            {d.source === "farmer" ? ` · ${READING_SOURCE.te}` : ""}
           </span>
           <span className="en">
+            {PARAM_SHORT[r.param] ?? r.param} {r.value}
+            {unitShow(r.unit as Unit)} · {timeEn(item.at)}:{" "}
             {st === "low" ? "Below 4 mg/L (MPEDA)" : st === "ok" ? "Not below 4 mg/L" : "Reference not yet configured"}
             {d.source === "farmer" ? ` · ${READING_SOURCE.en}` : ""}
           </span>
@@ -107,6 +125,9 @@ export function Entry({ item, onSummary }: { item: DiaryItem; onSummary: (diaryI
       return (
         <span className="te-pair">
           <span className="te" lang="te">సమస్య: {String(d.summaryTe)}</span>
+          <span className="entry-meta" lang="te">
+            {d.status === "closed" ? "ముగిసింది" : "తెరిచి ఉంది"} · {timeTe(item.at)}
+          </span>
           <span className="en">
             Concern ({String(d.status)}) · {dateEn(item.at)}, {timeEn(item.at)}: {String(d.summaryEn)}
           </span>
@@ -133,15 +154,18 @@ export function Entry({ item, onSummary }: { item: DiaryItem; onSummary: (diaryI
       return (
         <details className="te-pair">
           <summary>
-            <span className="te" lang="te">అత్యవసర నమోదు {g.doLow ? "· ఆక్సిజన్ తక్కువ" : ""}</span>
+            <span className="te" lang="te">అత్యవసర నమోదు · {timeTe(item.at)} {g.doLow ? "· ఆక్సిజన్ తక్కువ" : ""}</span>
             <span className="en">
               Emergency check-in · {timeEn(item.at)} {g.doLow ? "· LOW OXYGEN" : ""}
             </span>
           </summary>
           <div className="entry-body">
+            <p className="entry-label" lang="te">మీరు చెప్పింది</p>
             <p className="en">Reported: {(rep?.symptoms ?? []).map((c) => SYMPTOMS.find((s) => s.code === c)?.en).filter(Boolean).join(", ") || "—"}</p>
             {rep?.text && <p lang="te">“{rep.text}”</p>}
+            <p lang="te">కొలతలు: {readings.length ? readings.map((r) => `${paramTe(r.param)} ${r.value}${unitShow(r.unit)}`).join(", ") : "లేవు"}</p>
             <p className="en">Measured: {readings.length ? readings.map((r) => `${PARAM_SHORT[r.param]} ${r.value}${unitShow(r.unit)}`).join(", ") : "nothing"}</p>
+            <p className="entry-label" lang="te">ఇచ్చిన సూచనలు</p>
             <p className="en">Next steps given:</p>
             <ol>
               {g.next.map((l, i) => (
@@ -150,7 +174,10 @@ export function Entry({ item, onSummary }: { item: DiaryItem; onSummary: (diaryI
                 </li>
               ))}
             </ol>
-            <button type="button" className="link-btn small" onClick={() => onSummary(Number(d.id))}>Technician summary for this check-in →</button>
+            <button type="button" className="secondary-btn entry-summary-btn" onClick={() => onSummary(Number(d.id))}>
+              <span lang="te">ఈ నమోదుకు టెక్నీషియన్ సారాంశం</span>
+              <span className="en">Technician summary for this check-in</span>
+            </button>
           </div>
         </details>
       );
@@ -185,6 +212,7 @@ export function Entry({ item, onSummary }: { item: DiaryItem; onSummary: (diaryI
       return (
         <span className="te-pair">
           <span className="te" lang="te">{TECH_LABEL.te}: “{String(d.text)}”</span>
+          {d.kind === "medicine" && <span className="entry-flag" lang="te">⚠ {MEDICINE_FLAG.te}</span>}
           <span className="en">{TECH_LABEL.en}{d.kind === "medicine" ? " · medicine/dose: confirm again with your technician" : ""}</span>
         </span>
       );

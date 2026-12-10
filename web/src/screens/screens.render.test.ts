@@ -215,20 +215,20 @@ test("pond card, tidied: name on one line, the concern chip under it, one row of
   assert.equal((row.match(/<dd>/g) ?? []).length, 3);
   assert.doesNotMatch(row, /ppm or more|Below 4 ppm|నవంబర్|Nov|later-dated/, "no status or dates inside the row");
   assert.match(row, /3\.2 <small>mg\/L<\/small>/);
-  assert.match(row, /24 <small>kg<\/small>/);
+  assert.match(row, /24 <small><span lang="te">కేజీ<\/span><span class="en">kg<\/span><\/small>/, "kg in Telugu, with the English unit for Judge view");
   // the oxygen state: a full-width line after the row
   assert.match(te, /<\/dl><div class="do-state low">/);
   assert.match(te, /Oxygen: Below 4 ppm/);
   // dates: one line each, Telugu only in Telugu mode, English only in Judge view
   const dates = inside(te, 'class="pond-dates"', "</ul>");
   assert.equal((dates.match(/class="date-line"/g) ?? []).length, 2);
-  assert.match(dates, /చివరి DO: 30 నవంబర్/);
+  assert.match(dates, /చివరి ఆక్సిజన్: 30 నవంబర్/);
   assert.match(dates, /చివరి మేత: 29 నవంబర్/);
-  assert.doesNotMatch(dates, /Nov|Last/);
+  assert.doesNotMatch(dates, /Nov|Last|DO/, "no English in the Telugu dates");
   const jd = inside(card(true), 'class="pond-dates"', "</ul>");
   assert.match(jd, /Last DO: 30 Nov/);
   assert.match(jd, /Last feed: 29 Nov/);
-  assert.doesNotMatch(jd, /నవంబర్|చివరి/);
+  assert.doesNotMatch(jd, /నవంబర్|చివరి|ఆక్సిజన్/);
 });
 
 test("one section heading style on every screen", () => {

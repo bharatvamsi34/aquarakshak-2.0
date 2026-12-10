@@ -47,12 +47,24 @@ export function PondCard({ pond, today = null, onOpen }: { pond: PondOverview; t
           <dd>{pond.cropDay}</dd>
         </div>
         <div className={state ? `do-${state}` : ""}>
-          {label("చివరి DO", "Last DO")}
+          {label("చివరి ఆక్సిజన్", "Last DO")}
           <dd>{d ? <>{d.value} <small>{d.unit}</small></> : <span className="muted">—</span>}</dd>
         </div>
         <div>
           {label("చివరి మేత", "Last feed")}
-          <dd>{pond.lastFeed ? <>{pond.lastFeed.qtyKg} <small>kg</small></> : <span className="muted">—</span>}</dd>
+          <dd>
+            {pond.lastFeed ? (
+              <>
+                {pond.lastFeed.qtyKg}{" "}
+                <small>
+                  <span lang="te">కేజీ</span>
+                  <span className="en">kg</span>
+                </small>
+              </>
+            ) : (
+              <span className="muted">—</span>
+            )}
+          </dd>
         </div>
       </dl>
       {state && (
@@ -66,7 +78,7 @@ export function PondCard({ pond, today = null, onOpen }: { pond: PondOverview; t
         <ul className="pond-dates">
           {d && (
             <li>
-              <span className="date-line">{judge ? "Last DO" : "చివరి DO"}: {date(d.takenAt)}</span>
+              <span className="date-line">{judge ? "Last DO" : "చివరి ఆక్సిజన్"}: {date(d.takenAt)}</span>
               {isLaterDated(d.takenAt, today) && <LaterDated short />}
             </li>
           )}

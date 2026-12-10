@@ -394,3 +394,175 @@ body { background: var(--bg); }
 .convo .error-banner, .convo .error-banner [lang="te"] { font-size: 16px; }
 .type-row .link-btn, .type-row .link-btn [lang="te"] { font-size: 16px; }
 .judge .topbar, .judge .footer { --fs-sm: 16px; }
+
+/* =====================================================================================================
+   Inner screens: Ponds, the pond diary, the technician summary and the After the call intro.
+   Same rules as Home: one accent, soft white cards with few borders, Telugu only in Telugu mode,
+   Telugu text at 16 px or more, three text sizes (22 headings, 18 body, 16 notes), 48 px targets.
+   ===================================================================================================== */
+:is(.ponds, .diary, .summary, .aftercall-intro) { --fs-xs: 16px; --fs-sm: 16px; --fs-md: 18px; --fs-lg: 22px; --fs-xl: 22px; padding: 20px 16px 32px; gap: 20px; }
+.app-root:not(.judge) :is(.ponds, .diary, .summary, .aftercall-intro) .en { display: none !important; }
+:is(.ponds, .diary, .summary, .aftercall-intro) :is(small, .muted, .later-dated, .later-dated *) { font-size: 16px !important; }
+
+/* headings: no side bar, plain ink, like Home */
+:is(.ponds, .diary, .summary, .aftercall-intro) .section-title { border-left: 0; padding: 0; margin: 0; }
+:is(.ponds, .diary, .summary, .aftercall-intro) .section-title .te { color: var(--ink); font-size: 22px !important; font-weight: 800; }
+.judge :is(.ponds, .diary, .summary, .aftercall-intro) .section-title .en { color: var(--ink); font-size: 22px; }
+.judge :is(.ponds, .diary, .summary, .aftercall-intro) .section-title .te { font-size: 16px !important; }
+.judge :is(.ponds, .diary, .summary, .aftercall-intro) [lang="te"] { font-size: 16px !important; }
+
+/* the back control */
+.back-pill {
+  align-self: flex-start; min-height: 48px; padding: 0 18px 0 12px; border-radius: 999px; border: 0; background: #fff;
+  box-shadow: 0 1px 3px rgba(20, 35, 43, .08); color: var(--ink); display: inline-flex; align-items: center; gap: 6px;
+  font-size: 16px; font-weight: 700;
+}
+.back-pill .en { font-size: 16px; font-weight: 700; color: var(--ink); }
+.judge .back-pill [lang="te"] { display: none; }
+
+/* ---------- Ponds ---------- */
+.ponds .pond-list { display: grid; gap: 16px; }
+.ponds .pond-card {
+  border: 0; border-radius: var(--radius); background: #fff; padding: 18px; gap: 14px;
+  box-shadow: 0 1px 2px rgba(20, 35, 43, .05), 0 6px 18px rgba(20, 35, 43, .06); text-align: left;
+}
+.ponds .pond-head { gap: 14px; align-items: center; }
+.ponds .pond-num { width: 48px; height: 48px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); font-size: 18px; font-weight: 800; display: grid; place-items: center; flex: none; }
+.ponds .pond-name .te { font-size: 22px; font-weight: 800; color: var(--ink); }
+.ponds .pond-name .en { font-size: 16px; color: var(--muted); }
+.judge .ponds .pond-name .en { font-size: 22px; font-weight: 800; color: var(--ink); }
+.ponds .concern-chip { border: 0; background: var(--warn-bg); border-radius: 999px; padding: 4px 14px; }
+.ponds .concern-chip [lang="te"], .ponds .concern-chip .en { font-size: 16px; font-weight: 700; color: var(--warn-ink); }
+.ponds .pond-facts { border: 0; padding: 0; gap: 8px; }
+.ponds .pond-facts > div { background: var(--accent-softer); border-radius: 14px; padding: 10px 12px; }
+.ponds .pond-facts dt, .ponds .pond-facts dt [lang="te"], .ponds .pond-facts dt .en { font-size: 16px !important; color: var(--muted); font-weight: 500; }
+.ponds .pond-facts dd { font-size: 22px; font-weight: 800; color: var(--ink); }
+.ponds .pond-facts dd small, .ponds .pond-facts dd small * { font-size: 16px !important; font-weight: 600; color: var(--muted); }
+.ponds .pond-facts .do-low dd { color: var(--danger); }
+.ponds .pond-facts .do-ok dd { color: var(--ok); }
+.ponds .do-state { border: 0; border-radius: 14px; padding: 10px 14px; }
+.ponds .do-state [lang="te"], .ponds .do-state .en { font-size: 18px !important; font-weight: 700; }
+.judge .ponds .do-state [lang="te"] { font-size: 16px !important; font-weight: 500; }
+.ponds .pond-dates .date-line { font-size: 16px; color: var(--muted); }
+.ponds .pond-open { border-top: 0; padding-top: 0; min-height: 48px; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.ponds .pond-open [lang="te"], .ponds .pond-open .en { font-size: 18px; font-weight: 700; color: var(--accent-ink); }
+.ponds .pond-open .chevron { color: var(--accent); }
+.ponds .pond-card.add-pond { background: transparent; box-shadow: none; border: 2px dashed var(--line); min-height: 96px; place-items: center; text-align: center; }
+.ponds .add-pond [lang="te"], .ponds .add-pond .en { font-size: 18px; color: var(--muted); }
+.ponds .add-plus { font-size: 22px; color: var(--muted); }
+
+/* ---------- Pond diary ---------- */
+.diary-head { display: flex; gap: 14px; align-items: center; }
+.diary-head .pond-num { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 22px; font-weight: 800; display: grid; place-items: center; flex: none; }
+.diary-head h2 { margin: 0; }
+.diary-sub { margin: 2px 0 0; font-size: 16px; color: var(--muted); }
+.diary-sub .en { font-size: 16px; color: var(--muted); }
+.diary-actions { display: grid; gap: 10px; }
+.diary-actions .primary-btn, .diary-actions .secondary-btn { min-height: 56px; border-radius: 16px; font-size: 18px; font-weight: 800; }
+.diary-actions .secondary-btn { background: #fff; border: 0; color: var(--accent-ink); box-shadow: 0 1px 3px rgba(20, 35, 43, .08); }
+.diary-actions [lang="te"], .diary-actions .en { font-size: 18px; }
+.diary-actions .primary-btn .en { color: #fff; }
+.diary-actions .secondary-btn .en { color: var(--accent-ink); }
+
+.diary .tech-list { background: #fff; border: 0; border-radius: var(--radius); padding: 18px; gap: 12px; box-shadow: 0 1px 3px rgba(20, 35, 43, .06); }
+.diary .tech-list h3 { margin: 0; }
+.diary .tech-list h3 .te { font-size: 18px !important; color: var(--ink); line-height: 1.4; }
+.judge .diary .tech-list h3 .en { font-size: 18px; color: var(--ink); }
+.diary .checklist li { gap: 12px; min-height: 48px; }
+.diary .tick { width: 48px; height: 48px; border-radius: 14px; border: 2px solid var(--accent); background: #fff; color: var(--accent); font-size: 22px; }
+.diary .checklist li.done .tick { background: var(--accent); color: #fff; }
+.diary .farmer-words { font-size: 18px; }
+.diary .checklist .te-pair .en, .diary .medicine-list .te-pair .en { font-size: 16px; color: var(--muted); }
+.diary .medicine-list li { border: 0; background: var(--warn-bg); border-radius: 14px; padding: 12px 14px; }
+.diary .medicine-list .flag, .diary .medicine-list .flag * { font-size: 16px !important; color: var(--warn-ink); }
+
+.diary-day { display: grid; gap: 8px; }
+.diary-day .day-head { margin: 4px 0 0; font-size: 18px; font-weight: 800; color: var(--ink); }
+.diary-day .day-head [lang="te"], .diary-day .day-head .en { font-size: 18px; color: var(--ink); }
+.judge .diary-day .day-head [lang="te"] { font-size: 16px !important; color: var(--muted); }
+.diary .day-card { background: #fff; border-radius: var(--radius); padding: 4px 16px; gap: 0; box-shadow: 0 1px 3px rgba(20, 35, 43, .06); }
+.diary .entry {
+  border: 0; border-radius: 0; box-shadow: none; background: transparent; padding: 14px 0 14px 18px; position: relative;
+  border-top: 1px solid var(--line);
+}
+.diary .day-card > .entry:first-child { border-top: 0; }
+.diary .entry::before { content: ""; position: absolute; left: 0; top: 23px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.diary .entry-concern::before { background: #d9901b; }
+.diary .entry-technician::before { background: var(--muted); }
+.diary .entry-reading:has(.reading-line.low)::before, .diary .entry-session:has(.te-pair) .low::before { background: var(--danger); }
+.diary .entry .te { font-size: 18px; font-weight: 600; color: var(--ink); }
+.diary .entry .te small { color: var(--muted); font-weight: 500; }
+.diary .entry .en { font-size: 16px; color: var(--muted); }
+.judge .diary .entry .en { color: var(--ink); }
+.diary .reading-line.low .te { color: var(--danger); }
+.diary .reading-note, .diary .entry-meta { display: block; font-size: 16px; color: var(--muted); }
+.diary .entry-flag { display: block; font-size: 16px; color: var(--warn-ink); font-weight: 600; }
+.diary .entry .badge-sample { border: 0; background: var(--warn-bg); color: var(--warn-ink); border-radius: 999px; padding: 2px 10px; font-size: 16px; align-self: flex-start; white-space: nowrap; }
+.diary .entry .badge-sample * { font-size: 16px; color: var(--warn-ink); }
+.diary .entry summary { min-height: 48px; justify-content: center; list-style: none; }
+.diary .entry summary::-webkit-details-marker { display: none; }
+.diary .entry summary .te::after { content: " ›"; color: var(--accent); }
+.diary .entry-body { display: grid; gap: 6px; padding-top: 6px; }
+.diary .entry-body p, .diary .entry-body li { font-size: 16px; }
+.diary .entry-label { font-weight: 800; color: var(--ink); margin-top: 6px !important; }
+.diary .entry-summary-btn { min-height: 48px; border-radius: 14px; border: 0; background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; margin-top: 6px; }
+.diary .entry-summary-btn [lang="te"], .diary .entry-summary-btn .en { font-size: 16px; color: var(--accent-ink); }
+.diary .linked-followups { list-style: none; padding: 0; margin: 6px 0 0; }
+.diary .linked-followups li, .diary .followup-of, .diary .followup-of * { font-size: 16px; color: var(--muted); }
+.diary-day.later .day-card { outline: 2px dashed var(--line); }
+
+/* ---------- Technician summary ---------- */
+.summary-lead { margin: -8px 0 0; font-size: 18px; color: var(--muted); line-height: 1.5; }
+.summary-lead .en { font-size: 18px; color: var(--muted); }
+.summary-actions { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
+.summary-actions button { min-height: 56px; border-radius: 16px; font-size: 18px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.summary-actions .secondary-btn { background: #fff; border: 0; color: var(--accent-ink); box-shadow: 0 1px 3px rgba(20, 35, 43, .08); }
+.summary-actions [lang="te"], .summary-actions .en { font-size: 18px; }
+.summary-actions .primary-btn .en { color: #fff; }
+.summary-actions .secondary-btn .en { color: var(--accent-ink); }
+.summary-preview { background: #fff; border-radius: var(--radius); box-shadow: 0 1px 3px rgba(20, 35, 43, .06); overflow: hidden; }
+.summary-preview > summary {
+  min-height: 56px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer;
+  font-size: 18px; font-weight: 700; color: var(--accent-ink); list-style: none;
+}
+.summary-preview > summary::-webkit-details-marker { display: none; }
+.summary-preview > summary::after { content: "›"; font-size: 22px; transition: transform .15s; }
+.summary-preview[open] > summary::after { transform: rotate(90deg); }
+.summary-preview > summary [lang="te"], .summary-preview > summary .en { font-size: 18px; color: var(--accent-ink); }
+.summary .summary-card { border: 0; border-top: 0; box-shadow: none; border-radius: 0; padding: 4px 18px 18px; background: transparent; }
+.summary .summary-card h3 { font-size: 18px; font-weight: 800; color: var(--ink); margin: 0 0 4px; }
+.summary .summary-card h4 { font-size: 16px; font-weight: 800; color: var(--accent-ink); text-transform: none; letter-spacing: 0; margin: 16px 0 4px; }
+.summary .summary-card ul { padding-left: 18px; }
+.summary .summary-card li, .summary .summary-card p { font-size: 16px; line-height: 1.5; color: var(--ink); }
+.summary .summary-card p { color: var(--muted); margin-top: 14px; }
+
+/* ---------- What the technician said (After the call intro) ---------- */
+.aftercall-intro { padding-bottom: 64px; }
+.aftercall-intro .intro-icon { width: 72px; height: 72px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
+.aftercall-intro .intro-title .te { font-size: 22px !important; }
+.aftercall-intro .intro-lead { margin-top: -8px; }
+.aftercall-intro .intro-lead .te, .aftercall-intro .intro-lead .en { font-size: 18px; font-weight: 400; color: var(--muted); line-height: 1.5; }
+.aftercall-intro .intro-steps { background: #fff; border-radius: var(--radius); padding: 6px 18px; gap: 0; box-shadow: 0 1px 3px rgba(20, 35, 43, .06); }
+.aftercall-intro .intro-steps li { border: 0; box-shadow: none; background: transparent; border-radius: 0; padding: 14px 0; min-height: 64px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 14px; }
+.aftercall-intro .intro-steps li:first-child { border-top: 0; }
+.aftercall-intro .intro-steps li::before { width: 36px; height: 36px; flex: none; background: var(--accent-soft); color: var(--accent-ink); font-size: 18px; font-weight: 800; display: grid; place-items: center; border-radius: 50%; }
+.aftercall-intro .intro-steps .te, .aftercall-intro .intro-steps .en { font-size: 18px; font-weight: 600; }
+.aftercall-intro .intro-safety { border: 0; border-radius: var(--radius); padding: 16px 18px; }
+.aftercall-intro .intro-safety .te, .aftercall-intro .intro-safety .en { font-size: 16px !important; line-height: 1.55; }
+.aftercall-intro .start-btn { position: static; margin-top: 4px; min-height: 64px; border-radius: 18px; font-size: 22px; }
+.aftercall-intro .start-btn [lang="te"] { font-size: 22px; font-weight: 800; }
+.judge .ponds .pond-facts dt [lang="te"] { font-size: 16px !important; }
+.ponds .pond-open .chevron { font-size: 22px; }
+/* pond facts as three rows (label left, value right): no wrapping labels in either mode */
+.ponds .pond-facts { grid-template-columns: 1fr; gap: 6px; }
+.ponds .pond-facts > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; min-height: 48px; }
+.ponds .pond-facts dt { flex-direction: row; flex-wrap: wrap; gap: 0 8px; align-items: baseline; }
+.ponds .pond-facts dd { margin: 0; }
+.judge .ponds .pond-facts dd small [lang="te"] { display: none; }
+/* summary: the lead as two lines in Judge view; the fold's label beside its arrow */
+.summary-lead span { display: block; }
+.summary-preview > summary { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 10px 18px; }
+.summary-preview > summary > span { grid-column: 1; }
+.summary-preview > summary::after { grid-column: 2; grid-row: 1 / span 2; }
+.summary .summary-card.low { border-left: 0; }
+.diary-sub span { display: block; }
