@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { start, step, type ChecklistItem, type Ctx, type Effect, type Input, type Mode, type Reply, type Session } from "../../../shared/engine/conversation.ts";
+import { start as startOld, step as stepOld, type ChecklistItem, type Ctx, type Effect, type Input, type Mode, type Reply, type Session } from "../../../shared/engine/conversation.ts";
+import * as brainflow from "../../../shared/engine/brainflow.ts";
 import { cannotListen, type Line } from "../../../shared/speech/lines.ts";
 import type { Concern } from "../../../shared/types.ts";
 import { api } from "../api.ts";
-import { skipModel } from "../../../shared/brain/gate.ts";
+import { skipModel, skipTurn } from "../../../shared/brain/gate.ts";
 import { canReword, checkRewording, REWORD_WAIT_MS, rewordedLine } from "../../../shared/brain/reword.ts";
 import type { BrainHow, BrainUse } from "../../../shared/brain/explain.ts";
 import type { ListenFailure, Recognizer, Speaker } from "../speech/types.ts";
@@ -38,6 +39,9 @@ export interface ConversationOptions {
   brain?: boolean;
   /** Natural voice (stage three): a few fixed questions may be reworded by the AI brain. */
   naturalVoice?: boolean;
+  /** Brain v2 (key set and BRAIN_FLOW=v2): the AI reads every answer and the app asks only what is missing.
+   *  Off: the old flow, exactly as before. */
+  v2?: boolean;
 }
 
 /** Everything needed to bring a conversation back exactly as it was. */
@@ -74,6 +78,8 @@ export function useConversation(o: ConversationOptions) {
   const [demo, setDemo] = useState(!o.recognizer.available());
   const [brainUse, setBrainUse] = useState<BrainUse | null>(null);
   const [rewords, setRewords] = useState<RewordEvent[]>([]);
+  /** Brain v2, for the display: the facts the AI found in the last answer after code's checks, and the rules applied. */
+  const [turnTrace, setTurnTrace] = useState<Reply["turnTrace"] | null>(null);
   // Paused (item 12): the voice and the microphone are stopped, anything heard is ignored, nothing is spoken.
   // A conversation brought back after a reload starts paused.
   const [paused, setPaused] = useState(!!o.restore);
@@ -84,12 +90,22 @@ export function useConversation(o: ConversationOptions) {
   const lastFarmer = useRef("");
 
   const session = useRef<Session | null>(null);
+  // the engine: brain v2 when it is on (it hands After the call, the checklist and the follow-up to the old one)
+  const v2 = !!o.v2 && !!o.brain;
+  const start = v2 ? brainflow.start : startOld;
+  const step = v2 ? brainflow.step : stepOld;
   const nextId = useRef(1);
   const alive = useRef(true);
   const demoRef = useRef(demo);
   demoRef.current = demo;
   const opts = useRef(o);
   opts.current = o;
+
+  /** The last lines of the conversation, oldest first, for the AI (brain v2): the app's Telugu and the farmer's words. */
+  const turnsRef = useRef<Turn[]>([]);
+  turnsRef.current = turns; // as last rendered: the answer being read now is sent on its own, not twice
+  const historyFor = () =>
+    turnsRef.current.slice(-10).map((t) => (t.who === "app" ? { who: "app" as const, text: t.lines.map((l) => l.te).join(" ") } : { who: "farmer" as const, text: t.text }));
 
   const push = (t: NewTurn): number => {
     const id = nextId.current++;
@@ -226,7 +242,27 @@ export function useConversation(o: ConversationOptions) {
       }
       // The AI brain reads spoken, typed and sample answers (never taps) unless code can settle them at once.
       let use: BrainHow | null = null;
-      if (input.type === "heard" && farmer) {
+      if (v2 && input.type === "heard" && farmer && (brainflow.isV2(s) || s.step === "home")) {
+        // brain v2: one call per answer, with the conversation so far; "thinking" for at most 4.5 seconds
+        const skip = skipTurn(s.step, input.text, opts.current.ctx().ponds);
+        if (skip) use = { by: "code", why: skip };
+        else {
+          setStatus("understanding");
+          const res = await api.turn({
+            mode: s.step === "home" ? "home" : s.mode === "emergency" ? "report" : s.mode === "daily" ? "daily" : "ask",
+            text: input.text,
+            history: historyFor(),
+            need: brainflow.needsOf(s),
+            pondId: s.pondId,
+          });
+          if (!alive.current || turn !== turnSeq.current) return; // a tap or a newer answer took over
+          setStatus((st) => (st === "understanding" ? "idle" : st));
+          if (res.ok) {
+            input = { ...input, turn: res.turn };
+            use = { by: "model" };
+          } else use = { by: "parser", why: res.why };
+        }
+      } else if (input.type === "heard" && farmer) {
         const skip = skipModel(s.step, input.text, opts.current.ctx().ponds);
         if (!opts.current.brain) use = { by: "parser", why: "no_key" };
         else if (skip) use = { by: "code", why: skip };
@@ -244,6 +280,7 @@ export function useConversation(o: ConversationOptions) {
       const r = step(s, input, opts.current.ctx());
       if (input.type === "incident_result" || input.type === "ask_result") use = { by: "lookup", found: lookupFound(input, opts.current.ctx().ponds) };
       if (use) setBrainUse({ ...use, trace: r.trace });
+      if (v2 && input.type === "heard") setTurnTrace(r.turnTrace ?? null);
       session.current = r.session;
       setReply(r);
       const turnId = r.say.length ? push({ who: "app", lines: r.say }) : -1;
@@ -503,5 +540,5 @@ export function useConversation(o: ConversationOptions) {
     opts.current.onSnapshot?.({ session: s, reply, turns, used });
   }, [reply, turns, used]);
 
-  return { reply, turns, status, interim, failure, demo, setDemo, micTap, tap, demoSay, typed, editLast, used, interrupt, brainUse, rewords, paused, pause, resume };
+  return { reply, turns, status, interim, failure, demo, setDemo, micTap, tap, demoSay, typed, editLast, used, interrupt, brainUse, rewords, paused, pause, resume, turnTrace, v2 };
 }

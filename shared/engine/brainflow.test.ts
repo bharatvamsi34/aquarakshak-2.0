@@ -274,3 +274,27 @@ test("a medicine question is refused in a report and at the Home mic, unless it 
   assert.equal(h.say[0].id, "medical_refusal");
   assert.equal(h.session.step, "home");
 });
+
+test("without an AI answer, the new steps' sample answers are still understood (the parser's fallback)", async () => {
+  const { DEMO_PHRASES } = await import("../../web/src/conversation/demoPhrases.ts");
+  const c = ctxOf({ brain: true });
+  const at = (texts: string[], mode: "emergency" | "daily" | "home", cx: Ctx = ctx) => {
+    let s = start(cx, { mode }).session;
+    for (const t of texts) s = step(s, heard(t), cx).session;
+    return s;
+  };
+  const inc: Incident = { id: 7, pondId: "pond-2", openedAt: "2026-10-30T05:00:00.000Z", summaryTe: "x", summaryEn: "x", helped: null, steps: [{ text: "ఏరేటర్లు నడపండి", kind: "action" }] };
+  const reached: Record<string, Session> = {
+    home: start(c, { mode: "home" }).session,
+    ask_feed_left: at(["రెండో చెరువులో రొయ్యలు మేత తినడం లేదు", "నిన్నటి నుంచి", "ఇరవై కేజీలు", "అవును"], "emergency"),
+    v2_history: step(at(["రెండో చెరువులో రొయ్యలు మేత తినడం లేదు"], "emergency", c), { type: "incident_result", incident: inc }, c).session,
+    daily_confirm: at(["రెండో చెరువు", "ముప్పై కేజీలు", "లేదు"], "daily"),
+  };
+  for (const [name, s] of Object.entries(reached)) {
+    assert.equal(s.step, name, `reached ${name}`);
+    for (const ph of DEMO_PHRASES[name as keyof typeof DEMO_PHRASES] ?? []) {
+      const r = step(s, heard(ph.te), name === "v2_history" ? c : ctx);
+      assert.ok(!r.say.some((l) => l.id === "not_heard" || l.id === "not_understood"), `“${ph.te}” not understood at ${name}`);
+    }
+  }
+});

@@ -46,9 +46,10 @@ export function go(n: Nav, view: View): Nav {
 /** Start a new conversation (replaces any other). */
 export const open = (n: Nav, c: Convo): Nav => ({ view: { name: "conversation" }, convo: c, convoDone: false });
 
-/** The big microphone: back to the conversation in progress if there is one, otherwise a new report. */
-export const mic = (n: Nav, key: number, pondId: string | null): Nav =>
-  inProgress(n) ? go(n, { name: "conversation" }) : open(n, { key, mode: "emergency", pondId, listenFirst: false });
+/** The big microphone: back to the conversation in progress if there is one, otherwise a new report.
+ *  With brain v2 the mic takes anything ("home"): a problem, a daily entry, a question or the technician's words. */
+export const mic = (n: Nav, key: number, pondId: string | null, open_ = false): Nav =>
+  inProgress(n) ? go(n, { name: "conversation" }) : open(n, { key, mode: open_ ? "home" : "emergency", pondId, listenFirst: false });
 
 /** After a page reload: the unfinished conversation is kept, paused, and Home shows; the mic goes back to it. */
 export const restored = (n: Nav, c: Convo): Nav => (n.convo ? n : { view: n.view, convo: c, convoDone: false });

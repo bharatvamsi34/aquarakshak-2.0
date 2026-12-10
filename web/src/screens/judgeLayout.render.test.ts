@@ -99,7 +99,8 @@ test("6. After the call intro: a back button; Start after the yellow note in the
 test("6b. each flow has its own title and colour tag at the top: Report amber, Ask violet (item 13)", () => {
   assert.match(conversation, /emergency: \{ te: "సమస్య చెప్పండి", en: "Report a problem" \}/);
   assert.match(conversation, /ask: \{ te: "చెరువుల గురించి అడగండి", en: "Ask about my ponds" \}/);
-  assert.match(conversation, /<span className=\{`mode-tag \$\{p\.mode\}`\}>/);
+  assert.match(conversation, /<span className=\{`mode-tag \$\{mode\}`\}>/);
+  assert.match(conversation, /const mode: Mode = s\?\.mode \?\? p\.mode;/, "the session's own mode: the Home mic becomes a report, a daily entry or a question");
   assert.match(css, /\.mode-tag\.emergency \{ background: #fff1d6;/);
   assert.match(css, /\.mode-tag\.ask \{ background: #ece8fb;/);
   // and each has its own opening line: Report asks what happened, Ask invites a question about the records

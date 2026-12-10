@@ -242,7 +242,7 @@ export function App() {
           selectedPondId={selectedPondId}
           convoInProgress={nav.inProgress(navState)}
           afterCallInProgress={nav.inProgress(navState) && navState.convo?.mode === "aftercall"}
-          onMic={() => setNav((n) => nav.mic(n, Date.now(), selectedPondId))}
+          onMic={() => setNav((n) => nav.mic(n, Date.now(), selectedPondId, !!config?.brainKeySet && config?.brainFlow === "v2"))}
           onAfterCall={() => setScreen({ name: "afterIntro", pondId: selectedPondId })}
           onChecklist={() => openConversation("checklist", { pondId: selectedPondId, checklist: openTasks, listenFirst: false })}
           onAsk={config?.brainKeySet ? () => openConversation("ask", { pondId: selectedPondId, listenFirst: false }) : undefined}
@@ -271,7 +271,9 @@ export function App() {
             }}
             brain={config?.brainKeySet ?? false}
             brainModel={config?.brainModel ?? null}
-            naturalVoice={config?.brainNaturalVoice ?? false}
+            // brain v2: the linking sentence takes the place of natural voice (one AI call per answer, not two)
+            naturalVoice={(config?.brainNaturalVoice ?? false) && config?.brainFlow !== "v2"}
+            v2={!!config?.brainKeySet && config?.brainFlow === "v2"}
             onSaved={() => void refresh()}
             onDone={onConvoDone}
             onHome={() => {

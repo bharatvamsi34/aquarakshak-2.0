@@ -812,3 +812,11 @@ input { font: inherit; color: inherit; }
   background: var(--card); border-radius: 20px 20px 0 0; box-shadow: 0 -10px 30px rgba(20, 35, 43, .18);
 }
 .samples-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+
+/* Brain v2, Judge view: what the AI found in the last answer */
+.turn-facts { margin-top: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: 10px; background: #f3f6f8; font-size: var(--fs-note); }
+.turn-facts-head { font-weight: 700; margin-bottom: 4px; }
+.turn-facts ul { margin: 0; padding-left: 18px; }
+.turn-rule { margin-top: 4px; color: #7a4b00; }
+.mode-tag.daily { background: #e3f4ea; color: #1f6a3c; }
+.mode-tag.home { background: #e6f2f3; color: #0e5e66; }

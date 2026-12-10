@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { ChecklistItem, Mode, Step } from "../../../shared/engine/conversation.ts";
+import type { ChecklistItem, Mode, Reply, Step } from "../../../shared/engine/conversation.ts";
+import { TURN_RULE_EN, type CheckedTurn, type TurnRule } from "../../../shared/brain/turn.ts";
 import type { Concern, PondOverview } from "../../../shared/types.ts";
 import type { Ctx } from "../../../shared/engine/conversation.ts";
 import { isRetry, judgeSamples } from "../conversation/judgeSamples.ts";
@@ -30,7 +31,10 @@ function stageOf(step: Step, saved: boolean): number {
   if (saved) return 6;
   switch (step) {
     case "report": case "confirm_pond": case "ask_pond": return 0;
-    case "ask_since": return 1;
+    case "home": return 0;
+    case "ask_since": case "v2_history": case "recalling": return 1;
+    case "ask_feed_left": return 2;
+    case "daily_confirm": return 4;
     case "ask_feed": case "confirm_feed": case "ask_tested": case "fu_feeding": case "fu_measured": return 2;
     case "ask_reading": case "ask_param": case "ask_unit": case "confirm_reading": case "ask_more": return 3;
     case "ask_save": return 4;
@@ -116,6 +120,46 @@ export interface ConversationProps {
   brainModel?: string | null;
   /** Natural voice (stage three) is on on the server. */
   naturalVoice?: boolean;
+  /** Brain v2 is on: the AI reads every answer, and code asks only for what is missing. */
+  v2?: boolean;
+}
+
+/** Judge view, brain v2: the facts the AI found in the last answer, after code's checks, and what code set aside. */
+function TurnFacts({ trace, ponds }: { trace: Reply["turnTrace"] | null; ponds: PondOverview[] }) {
+  if (!trace) return null;
+  const f = trace.facts as CheckedTurn | null;
+  const name = (id: string | null) => ponds.find((x) => x.id === id)?.nameEn ?? null;
+  const items: string[] = [];
+  if (f) {
+    items.push(`Kind: ${f.kind}`);
+    if (f.pond) items.push(`Pond: ${name(f.pond)}`);
+    if (f.symptoms.length) items.push(`Signs: ${f.symptoms.join(", ")}`);
+    if (f.sinceDays !== null) items.push(`Since: ${f.sinceDays} day(s)`);
+    if (f.feedKg !== null) items.push(`Feed: ${f.feedKg} kg (read back before saving)`);
+    if (f.feedLeft !== null) items.push(`Feed left in tray: ${f.feedLeft ? "yes" : "no"}`);
+    if (f.tested !== null) items.push(`Water tested: ${f.tested ? "yes" : "no"}`);
+    for (const r of f.readings) items.push(`Reading: ${r.param ?? "?"} ${r.value}${r.time ? `, ${r.yesterday ? "yesterday " : ""}${r.time.replace("_", " ")}` : ", measured now"} (read back)`);
+    if (f.yesNo) items.push(`Yes/no: ${f.yesNo}`);
+    if (f.question) items.push(`Question: ${f.question.kind}${f.question.param ? `, ${f.question.param}` : ""}${f.question.ponds.length ? `, ${f.question.ponds.map(name).join(" and ")}` : ""}`);
+    if (f.link) items.push(`Linking sentence: “${f.link.en}”`);
+  }
+  return (
+    <div className="turn-facts" aria-label="What the AI found">
+      <div className="turn-facts-head">{trace.by === "model" ? "What the AI found (after code's checks)" : "Read by the keyword parser"}</div>
+      {items.length > 0 && (
+        <ul>
+          {items.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+      )}
+      {trace.rules.map((r) => (
+        <div className="turn-rule" key={r}>
+          {TURN_RULE_EN[r as TurnRule] ?? r}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /** Judge view: a small mark on a line the AI brain reworded, with the fixed line it replaced. */
@@ -174,6 +218,8 @@ export function Conversation(p: ConversationProps) {
   const s = c.reply?.session;
   const pond = p.ponds.find((x) => x.id === (s?.pondId ?? s?.candidatePondId));
   const stage = s ? stageOf(s.step, s.outcome === "saved") : 0;
+  // the mode shown is the conversation's own: the Home mic (brain v2) becomes a report, a daily entry, a question
+  const mode: Mode = s?.mode ?? p.mode;
   const lastFarmerId = [...c.turns].reverse().find((t) => t.who === "farmer")?.id;
   const done = s?.step === "done";
   const onDone = p.onDone;
@@ -197,9 +243,9 @@ export function Conversation(p: ConversationProps) {
     toEnd(true);
   }, [c.turns.length, c.reply?.buttons.length, c.interim, speaking, done]);
 
-  const stageTe = p.mode === "emergency" ? `${stage + 1}/${STAGES.length} · ${STAGES[stage].te}` : MODE_STAGE[p.mode].te;
+  const stageTe = mode === "emergency" ? `${stage + 1}/${STAGES.length} · ${STAGES[stage].te}` : MODE_STAGE[mode].te;
   const stageNowEn =
-    p.mode === "emergency" ? `Step ${stage + 1} of ${STAGES.length} · ${stageEn(STAGES[stage].en)}` : p.mode === "followup" ? `Step ${STAGES.length} of ${STAGES.length} · Follow up` : MODE_STAGE[p.mode].en;
+    mode === "emergency" ? `Step ${stage + 1} of ${STAGES.length} · ${stageEn(STAGES[stage].en)}` : mode === "followup" ? `Step ${STAGES.length} of ${STAGES.length} · Follow up` : MODE_STAGE[mode].en;
   const thinking = c.status === "understanding" || (micState === "thinking" && c.status === "listening");
   const statusTe = c.paused ? "ఆపాను. కొనసాగించడానికి ప్లే నొక్కండి." : thinking ? "అర్థం చేసుకుంటున్నాను…" : c.status === "listening" ? "వింటున్నాను… మాట్లాడండి" : speaking ? "చెబుతున్నాను…" : c.status === "saving" ? "సేవ్ చేస్తున్నాను…" : "మైక్ నొక్కి మాట్లాడండి";
   const statusEn = c.paused ? "Paused. Tap play to go on." : thinking ? "Understanding what you said…" : c.status === "listening" ? "Listening… tap stop when done" : speaking ? "Speaking…" : c.status === "saving" ? "Saving…" : "Tap the mic and speak Telugu";
@@ -209,11 +255,11 @@ export function Conversation(p: ConversationProps) {
       {/* fixed at the top of the chat: the pond, the step, the progress */}
       <div className="convo-head">
         <div className="convo-tags">
-          <span className={`mode-tag ${p.mode}`}>
-            <span lang="te">{MODE_TITLE[p.mode].te}</span>
-            <span className="en">{MODE_TITLE[p.mode].en}</span>
+          <span className={`mode-tag ${mode}`}>
+            <span lang="te">{MODE_TITLE[mode].te}</span>
+            <span className="en">{MODE_TITLE[mode].en}</span>
           </span>
-          {p.mode === "emergency" && (
+          {mode === "emergency" && (
             <span className="stage-now">
               <span lang="te">{stageTe}</span>
               <span className="en">{stageNowEn}</span>
@@ -233,12 +279,12 @@ export function Conversation(p: ConversationProps) {
             )}
           </span>
         </div>
-        <ol className="stages" aria-label={p.mode === "emergency" ? `Step ${stage + 1} of ${STAGES.length}` : "Steps"}>
-          {(p.mode === "emergency" ? STAGES : [MODE_STAGE[p.mode]]).map((st, i) => (
+        <ol className="stages" aria-label={mode === "emergency" ? `Step ${stage + 1} of ${STAGES.length}` : "Steps"}>
+          {(mode === "emergency" ? STAGES : [MODE_STAGE[mode]]).map((st, i) => (
             <li
               key={st.en}
-              className={p.mode === "followup" || p.mode !== "emergency" ? "now" : i < stage ? "past" : i === stage ? "now" : ""}
-              aria-current={(p.mode === "emergency" ? i === stage : true) ? "step" : undefined}
+              className={mode === "followup" || mode !== "emergency" ? "now" : i < stage ? "past" : i === stage ? "now" : ""}
+              aria-current={(mode === "emergency" ? i === stage : true) ? "step" : undefined}
             >
               <span lang="te">{st.te}</span>
               <span className="en">{st.en}</span>
@@ -256,6 +302,7 @@ export function Conversation(p: ConversationProps) {
           {judge && (
             <div className="convo-info">
               <BrainPanel info={c.brainUse ? explainBrain(c.brainUse, p.ponds, p.brainModel ?? null) : null} />
+              {c.v2 && <TurnFacts trace={c.turnTrace} ponds={p.ponds} />}
               {p.brain && (
                 <NaturalVoicePanel
                   on={!!p.naturalVoice}
@@ -307,9 +354,9 @@ export function Conversation(p: ConversationProps) {
             )}
             {c.interim && <div className="bubble farmer interim">{c.interim}…</div>}
             {s?.guidance && (s.step === "ask_save" || s.step === "saving" || s.step === "save_retry" || done) && (
-              <GuidancePanel g={s.guidance} showReported={p.mode === "emergency"} />
+              <GuidancePanel g={s.guidance} showReported={mode === "emergency"} />
             )}
-            {done && pond && (p.mode === "aftercall" || p.mode === "checklist") && <TechChecklist pondId={pond.id} refreshKey={c.turns.length} />}
+            {done && pond && (mode === "aftercall" || mode === "checklist") && <TechChecklist pondId={pond.id} refreshKey={c.turns.length} />}
           </div>
           <div ref={endRef} className="convo-end" />
         </div>
@@ -420,7 +467,7 @@ export function Conversation(p: ConversationProps) {
           </>
         ) : (
           <div className="done-actions">
-            {s?.outcome === "saved" && pond && p.mode === "emergency" && (
+            {s?.outcome === "saved" && pond && mode === "emergency" && (
               <button type="button" className="primary-btn" onClick={() => p.onSummary(pond.id, s.savedId)}>
                 <span lang="te">టెక్నీషియన్ సారాంశం</span>
                 <span className="en">Technician summary</span>

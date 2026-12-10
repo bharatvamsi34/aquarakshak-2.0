@@ -110,3 +110,15 @@ Stages 3 and 4 are one commit: the daily entry, the Home mic and the answers liv
   - Compare: the latest on each pond.
   - Records: the old record read-out, with its medicine rule.
 - **The time of day** is read by code from the words when the AI did not answer, too, so it works with the parser.
+
+### Stage 5: the browser
+- **One AI call per answer**, except when code settles it at once: nothing said; "repeat", "stop" or "later"; or a
+  plain clear yes or no with nothing else in it. A medicine word is still sent: at the Home mic it may be the
+  technician's words.
+- **"Thinking":** the existing "Understanding what you said…" status shows while the call runs. The browser gives up
+  after 4.5 seconds (the server's limit is 4), and the keyword parser reads the answer.
+- **Natural voice (stage three rewording) is off in brain v2.** The linking sentence takes its place, so there is one
+  AI call per answer, not two. In v1 it is unchanged.
+- **The Home mic opens the "home" conversation only with brain v2 on.** Its title tag follows what the conversation
+  became (Report, Today's entry, Ask, What the technician said).
+- **Judge view shows "What the AI found"** after code's checks, and each rule code applied.

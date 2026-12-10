@@ -25,3 +25,27 @@ export function skipModel(step: Step, text: string, ponds: PondRef[]): SkipReaso
   }
   return null;
 }
+
+/** Brain v2 steps answered by a plain yes or no. */
+const V2_YES_NO: Step[] = ["confirm_pond", "confirm_feed", "confirm_reading", "ask_tested", "ask_feed_left", "v2_history", "daily_confirm", "ask_save", "save_retry"];
+
+/**
+ * Brain v2: whether to send an answer to the AI (item 1: every answer, unless code settles it at once).
+ * Not sent: nothing said; "repeat", "stop" or "later" (code decides); a plain clear yes or no with nothing else in it.
+ * A medicine word is sent: at the Home mic or in Ask it may be a question about the records or the technician's words.
+ */
+export function skipTurn(step: Step, text: string, ponds: PondRef[]): SkipReason | null {
+  const norm = normalize(text);
+  if (!norm) return "empty";
+  const intent = detectIntent(text);
+  if (intent && intent !== "medical") return "intent";
+  if (V2_YES_NO.includes(step)) {
+    const yn = yesNo(text);
+    const scan = scanNumbers(text);
+    const nothingElse =
+      norm.split(" ").length <= 3 && scan.numbers.length === 0 && !scan.clock &&
+      detectPond(text, ponds).kind === "none" && !detectParam(text) && detectSymptoms(text).length === 0;
+    if ((yn === "yes" || yn === "no") && nothingElse) return "clear_yes_no";
+  }
+  return null;
+}

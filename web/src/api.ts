@@ -40,9 +40,9 @@ export const BRAIN_WAIT_MS = 6_500;
 
 
 /** One call to an AI brain endpoint. Never throws: a miss says why, and the app goes on without the brain. */
-async function brainPost<T>(path: string, body: unknown): Promise<{ ok: true; body: T } | { ok: false; why: BrainMiss }> {
+async function brainPost<T>(path: string, body: unknown, waitMs = BRAIN_WAIT_MS): Promise<{ ok: true; body: T } | { ok: false; why: BrainMiss }> {
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), BRAIN_WAIT_MS);
+  const timer = setTimeout(() => ctl.abort(), waitMs);
   try {
     const res = await fetch(path, {
       method: "POST",
@@ -57,6 +57,23 @@ async function brainPost<T>(path: string, body: unknown): Promise<{ ok: true; bo
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Brain v2: the browser shows "thinking" for at most this long, a little over the server's 4-second limit. */
+export const TURN_WAIT_MS = 4_500;
+
+export interface TurnRequest {
+  mode: "home" | "report" | "daily" | "ask";
+  text: string;
+  history: { who: "app" | "farmer"; text: string }[];
+  need: string[];
+  pondId: string | null;
+}
+
+/** Brain v2: the facts in one answer. On a miss (or after 4.5 s) the keyword parser reads the words. */
+async function turn(payload: TurnRequest): Promise<{ ok: true; turn: unknown } | { ok: false; why: BrainMiss }> {
+  const r = await brainPost<{ turn?: unknown; records?: unknown }>("/api/brain/turn", payload, TURN_WAIT_MS);
+  return r.ok ? { ok: true, turn: r.body } : r;
 }
 
 /** Ask the AI brain what the farmer's words say. On a miss, the keyword parser is used. */
@@ -112,6 +129,7 @@ export const api = {
   prevDay: () => post<{ ok: boolean; today: string }>("/api/demo/prev-day"),
   post,
   understand,
+  turn,
   recall,
   ask,
   reword,
