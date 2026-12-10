@@ -11,10 +11,6 @@ export function Ponds({ ponds, today, onOpen }: { ponds: PondOverview[]; today: 
         {ponds.map((pond) => (
           <PondCard key={pond.id} pond={pond} today={today} onOpen={() => onOpen(pond.id)} />
         ))}
-        <button type="button" className="pond-card add-pond" disabled aria-disabled="true">
-          <span className="add-plus" aria-hidden>+</span>
-          <span lang="te">చెరువు జోడించండి: త్వరలో</span> <span className="en">Add pond, coming soon</span>
-        </button>
       </div>
     </main>
   );

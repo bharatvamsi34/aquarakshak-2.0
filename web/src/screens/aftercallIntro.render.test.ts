@@ -53,5 +53,6 @@ const home = (selectedPondId: string | null, openTasks: number) =>
 test("Home: the Checklist tile is hidden until the chosen pond has a checklist", () => {
   assert.doesNotMatch(home(null, 0), /Choose a pond first|Tick tasks by voice/);
   assert.doesNotMatch(home("pond-1", 0), /Tick tasks by voice/);
-  assert.match(home("pond-1", 2), /✓ చెక్‌లిస్ట్ \(2\).*Tick tasks by voice/);
+  assert.match(home("pond-1", 2), /<svg class="icon"[^>]*>.*?<\/svg><span class="checklist-text"><span lang="te">చెక్‌లిస్ట్ \(2\)<\/span>.*Tick tasks by voice/);
+  assert.doesNotMatch(home("pond-1", 2), /✓/, "an icon, not a text symbol");
 });

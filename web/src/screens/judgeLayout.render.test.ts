@@ -1,6 +1,6 @@
-// Judge view layout, from phone testing: sample answers as the main control, a two-line tapped answer, no Demo mode
-// link, a one-line status, no repeated choices, the After the call intro, the result buttons, an English-only step
-// strip, no large gaps, and the same-day follow-up. Telugu mode is unchanged.
+// Conversation layout, from phone testing: the answer panel's order, a two-line tapped answer, no Demo mode link,
+// a one-line status, no repeated choices, the After the call intro, a fixed head and panel with only the chat
+// scrolling, the progress line, no large gaps, and the same-day follow-up.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -20,20 +20,16 @@ const plain = (html: string) => html.replace(/<!-- -->/g, "").replace(/&#x27;/g,
 const noop = () => {};
 const conversation = readFileSync(new URL("./Conversation.tsx", import.meta.url), "utf8");
 const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
-const judgeBranch = conversation.slice(conversation.indexOf("{!done && judge ? ("), conversation.indexOf(") : !done ? ("));
-const teluguBranch = conversation.slice(conversation.indexOf(") : !done ? ("), conversation.indexOf('<div className="done-actions">'));
+const dock = conversation.slice(conversation.indexOf("ref={dockRef}>"));
 
-test("1. Judge view: 'Choose a sample answer to continue' chips first, the mic under them as secondary, 'or speak in Telugu'", () => {
-  const dock = conversation.slice(conversation.indexOf("ref={dockRef}>"));
-  assert.ok(dock.indexOf("Choose a sample answer to continue") < dock.indexOf("{!done && judge ? ("), "chips before the mic");
-  assert.match(judgeBranch, /className="en mic-alt-label">or speak in Telugu</);
-  // chips: at least 44 px tall, English large with Telugu under it, wrapping onto rows, no sideways scrolling
-  assert.match(css, /\.judge \.judge-samples-list \{ flex-wrap: wrap; overflow-x: visible;/);
-  assert.match(css, /\.judge \.sample-answer \{\s*flex: 0 1 auto; max-width: 100%; min-height: 44px;/);
-  assert.match(css, /\.judge \.sample-answer \.en \{ font-size: var\(--fs-md\); font-weight: 800;/);
-  assert.match(css, /\.judge \.sample-answer \[lang="te"\] \{ font-size: var\(--fs-sm\) !important;/);
-  // the mic is the smaller, outlined one in Judge view
-  assert.match(css, /\.judge \.judge-mic \.mic-mid:not\(\.listening\) \{ width: 52px; height: 52px;/);
+test("1. Judge view: the question, then 'Choose a sample answer to continue' chips, then the mic with its status, then one small Type button", () => {
+  const order = ['className={`current-q', "big-buttons", "Choose a sample answer to continue", 'className="mic-row"', 'className="type-row"'].map((x) => dock.indexOf(x));
+  assert.ok(order.every((x) => x > 0), "all five are in the panel");
+  assert.deepEqual([...order].sort((a, b) => a - b), order, "in this order");
+  // chips: at least 44 px tall, English, wrapping onto rows, no sideways scrolling
+  assert.match(css, /\.judge-samples-list \{ display: flex; flex-wrap: wrap;/);
+  assert.match(css, /\.sample-answer \{\s*flex: 0 1 auto; max-width: 100%; min-height: var\(--tap\);/);
+  assert.match(css, /\.sample-answer \.en \{ font-size: var\(--fs-body\); font-weight: 700;/);
 });
 
 const before = (o: Partial<Session> = {}) => ({ step: "confirm_pond", ...o }) as unknown as Session;
@@ -51,17 +47,17 @@ test("2. Judge view: a tapped answer is two lines (English, Telugu) with one sma
   assert.match(te, /class="edit-btn"/);
 });
 
-test("3. Judge view: no Demo mode link; Telugu mode keeps it", () => {
-  assert.doesNotMatch(judgeBranch, /Demo mode/);
-  assert.match(teluguBranch, />\s*Demo mode\s*</);
+test("3. no Demo mode link and no sample-sentences button, in either mode: sample answers are for Judge view only", () => {
+  assert.doesNotMatch(conversation, />\s*Demo mode\s*<|నమూనా వాక్యాలు|demo-phrase/);
+  assert.match(conversation, /const judgePhrases = judgeSamples\(s\?\.step, judge, done, c\.used, c\.reply\?\.buttons \?\? \[\]\);/);
 });
 
-test("4. Judge view: the status box is full width, on one line", () => {
-  assert.match(judgeBranch, /<div className=\{`mic-status \$\{micState\}`\} role="status">/);
-  assert.match(css, /\.judge \.judge-mic \{ display: grid;/);
-  assert.match(css, /\.judge \.judge-mic \.mic-status \{ width: 100%; flex-direction: row;/);
-  // the mic and its label are on their own row, above the status (not squeezed beside it)
-  assert.ok(judgeBranch.indexOf('className="mic-alt"') < judgeBranch.indexOf("mic-status"));
+test("4. the status sits beside the mic, full width of the row, one short line in both modes", () => {
+  assert.match(dock, /<div className="mic-row">\s*<button[\s\S]*?className=\{`mic-mid \$\{micState\}`\}[\s\S]*?<div className=\{`mic-status \$\{micState\}`\} role="status">/);
+  assert.match(css, /\.mic-row \{ display: flex; align-items: center;/);
+  assert.match(css, /\.mic-status \{\s*flex: 1; min-width: 0; min-height: var\(--tap\);/);
+  // while the app speaks, the status says so; the sentence itself is only in the chat, not repeated in the panel
+  assert.match(conversation, /const showCard = [^\n]*!speaking/);
 });
 
 test("5. steps that already show answer buttons do not repeat them as sample chips", () => {
@@ -73,29 +69,34 @@ test("5. steps that already show answer buttons do not repeat them as sample chi
   assert.match(conversation, /judgeSamples\(s\?\.step, judge, done, c\.used, c\.reply\?\.buttons \?\? \[\]\)/);
 });
 
-test("6. After the call intro: room after Start so it never covers the safety note (both modes); in Judge view Start grows to fit both lines", () => {
-  assert.match(css, /\n\.aftercall-intro \{ padding-bottom: 64px; \}/, "both modes");
-  assert.doesNotMatch(css, /\.judge \.aftercall-intro \{ padding-bottom/);
-  assert.match(css, /\.judge \.aftercall-intro \.start-btn \{\s*height: auto; min-height: 64px;/);
+test("6. After the call intro: room after Start so it never covers the safety note (both modes); Start stays above the bottom bar", () => {
+  assert.match(css, /\n\.aftercall-intro \{[^}]*padding-bottom: 64px; \}/, "both modes");
+  assert.doesNotMatch(css, /\.judge \.aftercall-intro/);
+  assert.match(css, /\.aftercall-intro \.start-btn \{\s*position: sticky; bottom: calc\(var\(--nav-h, 64px\) \+ var\(--sp-3\)\);[^}]*min-height: 48px;/);
 });
 
-test("7. Judge view: the answer area and the result buttons sit in the page, never under the bottom bar", () => {
-  assert.match(css, /\.judge \.dock \{ position: static; box-shadow: none; \}/);
-  assert.match(css, /\.judge \.dock\.done \{ position: static;/);
-  assert.match(conversation, /<div className=\{`dock \$\{done \? "done" : ""\}`\} ref=\{dockRef\}>/);
-  // the page keeps room for the bar below everything
-  assert.match(css, /\.app-root \{ padding-bottom: calc\(var\(--nav-h, 84px\) \+ var\(--s2\)\); \}/);
+test("7. the conversation fills the screen: the pond and progress fixed at the top, only the chat scrolls, the answer panel fixed at the bottom (no bottom bar)", () => {
+  assert.match(css, /\.app-root\.in-convo \{ height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; padding-bottom: 0; \}/);
+  assert.match(css, /\.convo-head \{\s*flex: none;/);
+  assert.match(css, /\.convo-scroll \{ flex: 1; min-height: 0; overflow-y: auto;/);
+  assert.match(css, /\.dock \{\s*flex: none;/);
+  assert.match(conversation, /<div className=\{`dock \$\{done \? "done" : ""\} \$\{speaking \? "is-speaking" : ""\}`\} ref=\{dockRef\}>/);
+  const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
+  assert.match(app, /\{!showingConvo && \(\s*<BottomNav/, "no bottom bar over the answer panel");
+  // the newest message is scrolled into view whenever the chat or the panel changes size
+  assert.match(conversation, /new ResizeObserver\(/);
 });
 
-test("8. Judge view: the seven-step strip in English only, labels on one line (two rows of four)", () => {
-  assert.match(css, /\.judge \.step-indicator li \[lang="te"\] \{ display: none; \}/);
-  assert.match(css, /\.judge \.step-indicator li \.en \{ white-space: nowrap;/);
-  assert.match(css, /\.judge \.step-indicator ol \{ grid-template-columns: repeat\(4, 1fr\);/);
+test("8. the progress: one line with the step (Judge view: 'Step N of 7 · name' in English) and a thin seven-part bar", () => {
+  assert.match(conversation, /`Step \$\{stage \+ 1\} of \$\{STAGES\.length\} · \$\{stageEn\(STAGES\[stage\]\.en\)\}`/);
+  assert.match(conversation, /<span className="stage-now">/);
+  assert.match(css, /\.stages li > \* \{ display: none; \}/);
+  assert.match(css, /\.stages li\.now \{ background: var\(--accent\); \}/);
 });
 
-test("9. Judge view: no large empty gaps between the last message and the answer area", () => {
-  assert.match(css, /\.judge \.convo \{ gap: var\(--s2\); \}/);
-  assert.match(css, /\.judge \.transcript \{ padding-bottom: 0; \}/);
+test("9. no large empty gaps between messages: one gap on the spacing scale", () => {
+  assert.match(css, /\.convo-inner \{ display: flex; flex-direction: column; gap: var\(--sp-3\);/);
+  assert.match(css, /\.transcript \{ display: flex; flex-direction: column; gap: var\(--sp-3\); \}/);
 });
 
 const pond: PondOverview = {
@@ -113,10 +114,11 @@ const home = (judge: boolean, c: Concern) =>
 test("10. a concern reported on the same day shows only the hint, no Check in now, in both modes", () => {
   const today = concern("2026-11-30T09:00:00.000Z");
   const judge = home(true, today);
-  assert.match(judge, /tap the → arrow on the demo date at the top/);
+  // the arrow is the line icon, not a text symbol
+  assert.match(judge, /tap the <svg class="icon inline"[^>]*>.*?<\/svg> arrow on the demo date at the top/);
   assert.doesNotMatch(judge, /Check in now|checkin-btn/);
   const te = home(false, today);
-  assert.match(te, /tap the → arrow on the demo date at the top/);
+  assert.match(te, /తేదీలో <svg class="icon inline"[^>]*>.*?<\/svg> బాణం నొక్కండి/);
   assert.doesNotMatch(te, /Check in now|checkin-btn/, "Telugu mode too");
   // a concern from an earlier day: Check in now in both
   assert.match(home(true, concern("2026-11-28T09:00:00.000Z")), /Check in now/);

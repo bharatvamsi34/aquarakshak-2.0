@@ -12,7 +12,6 @@ register(new URL("../../test/tsx-loader.mjs", import.meta.url));
 const { Entry } = await import("./Diary.tsx");
 const { AfterCallIntro } = await import("./AfterCallIntro.tsx");
 const { PondCard } = await import("../components/PondCard.tsx");
-const { SampleBadge } = await import("../components/Badges.tsx");
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const theme = read("../theme.css");
@@ -41,7 +40,7 @@ const ITEMS: DiaryItem[] = [
 
 test("pond diary: every kind of entry is Telugu only in Telugu mode, and keeps its English for Judge view", () => {
   for (const it of ITEMS) {
-    const html = renderToString(h("li", null, h(Entry, { item: it, onSummary: noop }), it.isSample ? h(SampleBadge) : null));
+    const html = renderToString(h("li", null, h(Entry, { item: it, onSummary: noop })));
     assert.deepEqual(english(html), [], `${it.kind}: no English in Telugu mode`);
     assert.match(html, /class="en/, `${it.kind}: an English line for Judge view`);
   }
@@ -50,7 +49,8 @@ test("pond diary: every kind of entry is Telugu only in Telugu mode, and keeps i
   assert.match(reading, /4 కంటే తక్కువ: ప్రమాదం · రైతు చెప్పింది, మీటర్ నుంచి చదివి/, "the status and the source, in Telugu");
   assert.match(reading, /DO 2\.8 mg\/L · .*: Below 4 mg\/L \(MPEDA\) · told by the farmer, read from the meter/, "Judge view keeps the reading and its status");
   const medicine = renderToString(h(Entry, { item: ITEMS[6], onSummary: noop })).replace(/<!-- -->/g, "");
-  assert.match(medicine, /⚠ టెక్నీషియన్‌తో మళ్ళీ నిర్ధారించుకోండి/, "the medicine flag in Telugu too");
+  assert.match(medicine, /<span class="entry-flag" lang="te"><svg class="icon[^"]*"[^>]*>.*?<\/svg> ?టెక్నీషియన్‌తో మళ్ళీ నిర్ధారించుకోండి/, "the medicine flag in Telugu too, with the warning icon (not a text symbol)");
+  assert.doesNotMatch(medicine, /⚠/);
 });
 
 test("pond card and After the call intro: no English in Telugu mode", () => {
@@ -65,30 +65,31 @@ test("diary: one back pill, the pond's number and name, the summary as the main 
   assert.match(src, /className="diary-head"/);
   assert.match(src, /className="primary-btn summary-btn" onClick=\{\(\) => onSummary\(null\)\}/);
   assert.match(src, /<ul className="day-card">/);
-  assert.doesNotMatch(src, /❓/, "no emoji icons");
+  assert.doesNotMatch(src, /❓|⚠|↳|›/, "no emoji or text symbols: line icons");
+  // one sample-data note at the top instead of a badge on every row, and a loading state instead of a blank page
+  assert.doesNotMatch(src, /SampleBadge/);
+  assert.match(src, /\{data\.items\.some\(\(it\) => it\.isSample\) && \(\s*<p className="sample-note te-pair" role="note">/);
+  assert.match(src, /\{!data && !err && <DiaryLoading \/>\}/);
   assert.match(read("../components/BackButton.tsx"), /className="back-pill"/);
 });
 
-test("summary: Share and Copy first; the English message for the technician folded in Telugu mode, open in Judge view", () => {
+test("summary: the message first, then Share and Copy at the bottom; a loading state while it is made", () => {
   const src = read("./Summary.tsx");
-  assert.ok(src.indexOf('className="summary-actions"') < src.indexOf('<details className={`summary-preview'), "the buttons come before the message");
-  assert.match(src, /<details className=\{`summary-preview \$\{s\.hasLowDo \? "low" : ""\}`\} open=\{judge\}>/);
-  assert.match(src, /పంపే సందేశం చూడండి \(ఇంగ్లీషులో\)/, "the fold says the message is in English");
+  assert.ok(src.indexOf('<article className={`summary-card') < src.indexOf('className="summary-actions"'), "the message comes before the buttons");
+  assert.doesNotMatch(src, /<details/, "not folded away");
+  assert.match(src, /పంపే సందేశం \(ఇంగ్లీషులో\)/, "the label says the message is in English");
+  assert.match(src, /<div className="summary-loading" role="status" aria-busy="true">/);
   assert.match(src, /<BackButton te="వెనక్కి" en="Back" onClick=\{onBack\} \/>/);
 });
 
-test("inner screens: Telugu mode hides the English, three text sizes with the smallest at 16 px, 48 px targets", () => {
-  assert.match(theme, /:is\(\.ponds, \.diary, \.summary, \.aftercall-intro\) \{ --fs-xs: 16px; --fs-sm: 16px; --fs-md: 18px; --fs-lg: 22px; --fs-xl: 22px;/);
-  assert.match(theme, /\.app-root:not\(\.judge\) :is\(\.ponds, \.diary, \.summary, \.aftercall-intro\) \.en \{ display: none !important; \}/);
-  assert.match(theme, /\.judge :is\(\.ponds, \.diary, \.summary, \.aftercall-intro\) \[lang="te"\] \{ font-size: 16px !important; \}/);
-  for (const sel of [".back-pill {", ".diary .tick {", ".diary .entry-summary-btn {", ".summary-actions button {", ".summary-preview > summary {", ".aftercall-intro .start-btn {", ".ponds .pond-open {"]) {
-    const rule = theme.slice(theme.indexOf(sel), theme.indexOf("}", theme.indexOf(sel)));
-    assert.ok(theme.includes(sel), sel);
-    const px = Number((rule.match(/(?:min-)?height: (\d+)px/) ?? [])[1]);
-    assert.ok(px >= 48, `${sel} ${px}px`);
-  }
-  // only 16, 18 and 22 px in the inner-screen layer
-  const layer = theme.slice(theme.indexOf("Inner screens: Ponds"));
-  const sizes = new Set([...layer.matchAll(/font-size: (\d+)px/g)].map((m) => m[1]));
-  assert.deepEqual([...sizes].sort(), ["16", "18", "22"]);
+test("inner screens: Telugu mode hides the English, Judge view hides the Telugu, and only the four text sizes", () => {
+  assert.match(theme, /\.app-root:not\(\.judge\) \.en:not\(\.recorder \.en\),\s*\.demo-layer:not\(\.judge\) \.en \{ display: none !important; \}/);
+  assert.match(theme, /\.app-root\.judge \[lang="te"\],\s*\.demo-layer\.judge \[lang="te"\] \{ display: none !important; \}/);
+  // the one exception: the chat keeps the spoken Telugu small under each English line; the farmer's own words always show
+  assert.match(theme, /\.app-root\.judge :is\(\.bubble \.line, \.current-q\) > \[lang="te"\],\s*\.app-root\.judge \.bubble \.said,\s*\.app-root\.judge \.farmer-words \{ display: block !important; \}/);
+  const css = read("../styles.css");
+  const layer = css.slice(css.indexOf("   Ponds\n") >= 0 ? css.indexOf("   Ponds\n") : css.indexOf("   Ponds\r\n"), css.indexOf("   Demo control:"));
+  assert.ok(layer.length > 100, "the inner-screen part of the stylesheet");
+  const sizes = new Set([...layer.matchAll(/font-size: ([^;!}]+)/g)].map((m) => m[1].trim()));
+  for (const sz of sizes) assert.ok(["var(--fs-note)", "var(--fs-body)", "var(--fs-title)", "var(--fs-head)"].includes(sz), sz);
 });

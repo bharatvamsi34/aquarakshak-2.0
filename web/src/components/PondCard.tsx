@@ -3,11 +3,13 @@ import { doStatus } from "../../../shared/safety.ts";
 import { dateEn, dateTe, dayIso } from "../format.ts";
 import { useJudge } from "../judge.ts";
 import { isLaterDated, LaterDated } from "./LaterDated.tsx";
+import { ChevronRightIcon } from "./Icons.tsx";
 
-/** DO colour state, from the MPEDA rule in shared/safety.ts (below 4 ppm: aeration advised). Words as well as colour. */
+/** DO colour state, from the MPEDA rule in shared/safety.ts (below 4, ppm = mg/L: aeration advised). Words as well as
+ *  colour. One unit on screen: mg/L, the unit the readings are shown in. */
 const DO_STATE = {
-  low: { te: "4 ppm కంటే తక్కువ", en: "Below 4 ppm" },
-  ok: { te: "4 ppm లేదా ఎక్కువ", en: "4 ppm or more" },
+  low: { te: "4 mg/L కంటే తక్కువ", en: "Below 4 mg/L" },
+  ok: { te: "4 mg/L లేదా ఎక్కువ", en: "4 mg/L or more" },
 } as const;
 
 /**
@@ -92,7 +94,7 @@ export function PondCard({ pond, today = null, onOpen }: { pond: PondOverview; t
       )}
       <span className="pond-open">
         <span lang="te">డైరీ చూడండి</span> <span className="en">Open diary</span>
-        <span className="chevron" aria-hidden>›</span>
+        <ChevronRightIcon size={18} className="icon chevron" />
       </span>
     </button>
   );

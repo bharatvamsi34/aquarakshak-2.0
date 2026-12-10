@@ -2,7 +2,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { AppConfig, Concern, PondOverview } from "../../shared/types.ts";
 import type { ChecklistItem, Ctx, Mode } from "../../shared/engine/conversation.ts";
 import { api } from "./api.ts";
-import { SafetyNotice } from "./components/SafetyNotice.tsx";
 import { Home } from "./screens/Home.tsx";
 import { Conversation } from "./screens/Conversation.tsx";
 import { Recorder } from "./screens/Recorder.tsx";
@@ -12,7 +11,8 @@ import { DemoControl } from "./components/DemoControl.tsx";
 import { Ponds } from "./screens/Ponds.tsx";
 import { pausable } from "./conversation/pausable.ts";
 import * as nav from "./nav.ts";
-import { JudgeToggle, SafetyStrip, VoiceNotice } from "./components/Judge.tsx";
+import { JudgeToggle } from "./components/Judge.tsx";
+import { ChevronLeftIcon, LogoIcon } from "./components/Icons.tsx";
 import { JudgeContext, useJudgeToggle } from "./judge.ts";
 import { Diary } from "./screens/Diary.tsx";
 import { Summary } from "./screens/Summary.tsx";
@@ -177,7 +177,7 @@ export function App() {
 
   return (
     <JudgeContext.Provider value={judge}>
-    <div className={`app-root ${judge ? "judge" : ""}`}>
+    <div className={`app-root ${judge ? "judge" : ""} ${showingConvo ? "in-convo" : ""}`}>
       <header className="topbar">
         {/* In a conversation the tabs are hidden: this goes back to Home, and an unfinished conversation stays paused */}
         {showingConvo && (
@@ -190,18 +190,12 @@ export function App() {
               setNav((n) => nav.tab(n, "home", selectedPondId));
             }}
           >
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M15 5l-7 7 7 7" />
-            </svg>
+            <ChevronLeftIcon size={22} />
           </button>
         )}
         <button type="button" className="brand" onClick={goHome}>
           <span className="brand-mark" aria-hidden>
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-              <path d="M3 13c2.2 0 2.2-2 4.5-2s2.2 2 4.5 2 2.2-2 4.5-2 2.3 2 4.5 2" />
-              <path d="M3 18c2.2 0 2.2-2 4.5-2s2.2 2 4.5 2 2.2-2 4.5-2 2.3 2 4.5 2" />
-              <path d="M12 3.5c2 2.2 3 4 3 5.2a3 3 0 0 1-6 0c0-1.2 1-3 3-5.2z" />
-            </svg>
+            <LogoIcon size={20} />
           </span>
           <span className="brand-name">
             <span className="brand-te" lang="te">ఆక్వా రక్షక్</span>
@@ -220,9 +214,6 @@ export function App() {
           />
         </div>
       </header>
-      {/* Judge view, in a conversation: the voice notice first, right under the header, so the answer dock never covers it */}
-      {judge && showingConvo && <VoiceNotice />}
-      {judge && <SafetyStrip />}
 
       {error && (
         <div className="error-banner" role="alert">
@@ -324,10 +315,6 @@ export function App() {
           }}
         />
       )}
-
-      <footer className="footer">
-        <SafetyNotice />
-      </footer>
     </div>
     </JudgeContext.Provider>
   );

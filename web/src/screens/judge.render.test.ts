@@ -1,5 +1,4 @@
-// Judge view (English): the toggle, the compact "Safety rules active" strip, the step indicator and the
-// "rule fired" line on the warning card. Rendered from the real components (see web/test/tsx-loader.mjs).
+// Judge view (English): the toggle, no "Safety rules active" strip, and the "rule fired" line on the warning card. Rendered from the real components (see web/test/tsx-loader.mjs).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -9,10 +8,9 @@ import { renderToString } from "react-dom/server";
 import { assess } from "../../../shared/engine/guidance.ts";
 
 register(new URL("../../test/tsx-loader.mjs", import.meta.url));
-const { JudgeToggle, SafetyStrip, StepIndicator } = await import("../components/Judge.tsx");
+const { JudgeToggle } = await import("../components/Judge.tsx");
 const { GuidancePanel } = await import("../components/GuidancePanel.tsx");
 const { JudgeContext, judgeKey, loadJudge, saveJudge } = await import("../judge.ts");
-const { MPEDA_RULE } = await import("../mpedaRule.ts");
 
 const plain = (html: string) => html.replace(/<!-- -->/g, "").replace(/&#x27;/g, "'");
 const LOW = assess({ param: "do", value: 2.8, unit: "mg/L", takenAt: "2026-11-30T09:00:00.000Z" });
@@ -40,21 +38,12 @@ test("the toggle: a switch labelled 'Judge view (English labels)', off by defaul
   assert.equal(loadJudge(null, A), false, "no storage: off");
 });
 
-test("Safety rules strip: one line by default, four rules on tap, the verified rule worded exactly as the warning card words it", () => {
-  const html = plain(renderToString(h(SafetyStrip)));
-  assert.match(html, /^<details class="safety-strip">/, "closed by default: one line");
-  assert.doesNotMatch(html, /<details[^>]* open/);
-  const summary = html.slice(html.indexOf("<summary>"), html.indexOf("</summary>"));
-  assert.match(summary, /Safety rules active/);
-  assert.doesNotMatch(summary, /<li>/, "the rules are not in the one-line summary");
-  for (const rule of ["Never names a disease.", "Never suggests a medicine or dose.", "Never saves an unconfirmed reading."]) assert.ok(html.includes(rule), rule);
-  // the verified rule: the exact words of the warning card's MPEDA box, with its source
-  const card = panel(false);
-  assert.ok(card.includes(MPEDA_RULE.en), "the warning card uses these words");
-  assert.ok(html.includes(`One verified rule: ${MPEDA_RULE.en}`));
-  assert.match(html, /href="https:\/\/mpeda\.gov\.in\/\?page_id=728"/);
-  assert.match(html, /Source: MPEDA Better Management Practices/);
-  assert.doesNotMatch(html, /means urgent/i, "no wording the app does not already use");
+test("the Safety rules strip is gone, with everything that only opened from it; so is the footer line on every screen", () => {
+  const judgeSrc = readFileSync(new URL("../components/Judge.tsx", import.meta.url), "utf8");
+  const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+  assert.doesNotMatch(judgeSrc + app + css, /SafetyStrip|safety-strip|Safety rules active/);
+  assert.doesNotMatch(app, /SafetyNotice|<footer/);
 });
 
 test("warning card: in Judge view a line says which rule fired and why; not in the Telugu view", () => {
@@ -63,16 +52,6 @@ test("warning card: in Judge view a line says which rule fired and why; not in t
   assert.match(banner, /class="rule-fired"/);
   assert.match(banner, /Rule fired: the one verified rule \(MPEDA, dissolved oxygen\)\. Why: the confirmed reading 2\.8 mg\/L is below 4 ppm/);
   assert.doesNotMatch(panel(false), /rule-fired|Rule fired/);
-});
-
-test("step indicator: the seven steps, numbered, the current one highlighted", () => {
-  const stages = ["Report", "Recall", "Investigate", "Measure", "Guide", "Save", "Follow up"].map((en) => ({ en, te: en }));
-  const html = plain(renderToString(h(StepIndicator, { stages, current: 3 })));
-  assert.match(html, /Step 4 of 7: <b>Measure<\/b>/);
-  assert.equal((html.match(/<li/g) ?? []).length, 7);
-  assert.equal((html.match(/aria-current="step"/g) ?? []).length, 1);
-  assert.match(html, /class="now" aria-current="step"><span class="step-num">4<\/span>/);
-  assert.equal((html.match(/class="past"/g) ?? []).length, 3);
 });
 
 test("Judge view is display only: it never touches the voice, listening or demo mode", () => {

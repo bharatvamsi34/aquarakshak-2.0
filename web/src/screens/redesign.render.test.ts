@@ -104,7 +104,8 @@ test("Home, Today: one line per pond with its crop day and its latest oxygen, co
 });
 
 test("Telugu only in Telugu mode: every English word on Home and in a farmer's bubble is a gloss the Telugu view hides", () => {
-  assert.match(theme, /\.app-root:not\(\.judge\) :is\(\.topbar, \.bottom-nav, \.home, \.convo, \.footer\) \.en,\s*\.app-root:not\(\.judge\) \.footer \[lang="en"\],\s*\.demo-layer:not\(\.judge\) \.en \{ display: none !important; \}/);
+  // Telugu mode hides every English gloss, on every screen and in the Demo sheet
+  assert.match(theme, /\.app-root:not\(\.judge\) \.en:not\(\.recorder \.en\),\s*\.demo-layer:not\(\.judge\) \.en \{ display: none !important; \}/);
   const due = { id: 1, pondId: "pond-2", openedAt: "2026-11-28T09:00:00.000Z", status: "open", symptoms: [], summaryEn: "Off-feed", summaryTe: "మేత తినడం లేదు", closedAt: null, isSample: false } as Concern;
   for (const html of [home(), home({ followups: [due] }), home({ onAsk: noop, selectedPondId: "pond-1", openTasks: 2 })]) {
     // left after hiding the glosses: Telugu, digits, and the unit mg/L
@@ -132,42 +133,58 @@ test("one accent colour, the bundled Telugu typeface (no font from the internet)
   for (const src of sources) assert.doesNotMatch(src, /fonts\.googleapis|fonts\.gstatic/);
 });
 
-test("touch targets: every control added or restyled is at least 48 px", () => {
-  const rule = (sel: string) => {
-    const at = theme.indexOf(`${sel} {`);
-    assert.ok(at >= 0, sel);
-    return theme.slice(at, theme.indexOf("}", at));
+test("touch targets: every control is at least 44 px to the touch (a smaller control has an invisible ::after around it)", () => {
+  const css = read("../styles.css");
+  const rule = (head: string) => {
+    const at = css.indexOf(`\n${head} {`);
+    assert.ok(at >= 0, head);
+    return css.slice(at, css.indexOf("}", at));
   };
-  const px = (body: string, prop: string) => Number(new RegExp(`(?:^|[\\s;{])${prop}: (\\d+)px`).exec(body)?.[1] ?? 0);
-  for (const sel of [".judge-toggle", ".demo-chip", ".action-card", ".checklist-card", ".nav-tab", ".bubble.farmer .edit-btn", ".row-mini button", ".type-row input", '.type-row button[type="submit"]', ".big-btn", ".demo-phrase", ".link-btn, .link-btn.small", ".safety-strip > summary"]) {
-    assert.ok(px(rule(sel), "min-height") >= 48, `${sel} min-height`);
+  const px = (body: string, prop: string) => {
+    const m = new RegExp(`(?:^|[\\s;{])${prop}: (\\d+px|var\\(--tap\\))`).exec(body)?.[1];
+    return !m ? 0 : m === "var(--tap)" ? 44 : Number(m.replace("px", ""));
+  };
+  assert.match(theme, /--tap: 44px;/);
+  /** The touch height: the rule's height plus what its ::after adds above and below. */
+  const touch = (head: string, prop = "min-height") => {
+    const own = Math.max(px(rule(head), prop), px(rule(head), "height"));
+    const afterHead = head.split(", ").map((x) => `${x}::after`).join(", ");
+    const at = css.indexOf(`${afterHead} {`);
+    if (at < 0) return own;
+    const inset = /inset: -(\d+)px/.exec(css.slice(at, css.indexOf("}", at)))?.[1];
+    return own + 2 * Number(inset ?? 0);
+  };
+  for (const head of [".judge-toggle, .demo-chip", ".action-card", ".checklist-card", ".nav-tab", ".bubble.farmer .edit-btn", ".row-mini button",
+    ".type-row input", '.type-row button[type="submit"]', ".type-btn", ".big-btn", ".sample-answer", ".link-btn", ".primary-btn, .secondary-btn",
+    ".back-pill", ".tick", ".sheet-close", ".date-arrow", ".mic-mid", ".entry-summary-btn", ".aftercall-intro .start-btn", ".today-pond"]) {
+    assert.ok(touch(head) >= 44, `${head}: ${touch(head)} px`);
   }
-  for (const sel of [".sheet-close", ".demo-sheet .date-arrow", ".dock .mic-mid"]) {
-    const body = rule(sel);
-    assert.ok(px(body, "height") >= 48 && px(body, "width") >= 48, `${sel} size`);
-  }
-  assert.ok(px(rule(".today-pond"), "min-height") >= 48);
+  assert.doesNotMatch(css + theme, /safety-strip/, "the Safety rules strip is gone");
 });
 
-test("Home: three text sizes only (22, 18 and 16 px), so no Telugu below 16 px", () => {
-  assert.match(theme, /\.home \{ --fs-xs: 16px; --fs-sm: 16px; --fs-md: 18px; --fs-lg: 22px; --fs-xl: 22px; \}\n/);
-  // every font size the redesign sets for Home is one of the three
-  const homeRules = theme.slice(theme.indexOf("   Home: greeting"), theme.indexOf("   Conversation: a chat."));
-  const sizes = new Set((homeRules.match(/font-size: ([^;!]+)/g) ?? []).map((x) => x.replace("font-size: ", "").trim()));
-  for (const s of sizes) assert.ok(["var(--fs-lg)", "var(--fs-md)", "var(--fs-sm)", "0", "inherit"].includes(s), s);
+test("text sizes: four only (12, 14, 16 and 18 px), set once in the theme and used by name", () => {
+  assert.match(theme, /--fs-note: 12px;[^\n]*\n\s*--fs-body: 14px;[^\n]*\n\s*--fs-title: 16px;[^\n]*\n\s*--fs-head: 18px;/);
+  assert.match(theme, /font-size: var\(--fs-body\);/, "body text is 14 px");
+  // every font size in the stylesheet is one of the four (or 0 / inherit)
+  const css = read("../styles.css");
+  const sizes = new Set((css.match(/font-size: ([^;!}]+)/g) ?? []).map((x) => x.replace("font-size: ", "").trim()));
+  for (const sz of sizes) assert.ok(["var(--fs-note)", "var(--fs-body)", "var(--fs-title)", "var(--fs-head)", "0", "inherit"].includes(sz), sz);
 });
 
 test("the conversation is a chat: the assistant on the left with its mark, the farmer on the right in the accent colour", () => {
   const css = read("../styles.css");
-  assert.match(css, /\.bubble\.app \{ align-self: flex-start;/);
-  assert.match(css, /\.bubble\.farmer \{ align-self: flex-end;/);
-  assert.match(theme, /\.bubble\.app::before \{\s*content: "ఆ"; position: absolute; left: -40px;/);
-  assert.match(theme, /\.bubble\.farmer \{ background: var\(--accent\); color: #fff;/);
-  // the reworded mark and the AI panels are still there, for Judge view
   const conversation = read("./Conversation.tsx");
+  // the assistant: a row with the app's logo (the same mark as the top bar), then the bubble
+  assert.match(css, /\.bubble-row\.app \{ display: flex; align-items: flex-start;/);
+  assert.match(conversation, /<span className="bubble-avatar" aria-hidden="true">\s*<LogoIcon size=\{16\} \/>/);
+  assert.match(css, /\.bubble-avatar \{[^}]*background: var\(--accent\);/);
+  // the farmer: on the right, solid accent colour, no dashed border
+  assert.match(css, /\.bubble\.farmer \{\s*align-self: flex-end;[^}]*background: var\(--accent\); color: #fff;/);
+  assert.doesNotMatch(css, /\.bubble\.farmer[^{]*\{[^}]*dashed/, "no dashed farmer bubble");
+  // the reworded mark and the AI panels are still there, for Judge view
   assert.match(conversation, /<RewordMark l=\{currentQ\} judge=\{judge\} \/>/);
-  assert.match(conversation, /<RewordMark l=\{l\} judge=\{!!props\.judge\} \/>/);
-  assert.match(conversation, /\{judge && <BrainPanel /);
+  assert.match(conversation, /<RewordMark l=\{l\} judge=\{judge\} \/>/);
+  assert.match(conversation, /\{judge && \(\s*<div className="convo-info">\s*<BrainPanel /, "the AI panel, in Judge view only");
   assert.match(conversation, /<NaturalVoicePanel/);
 });
 

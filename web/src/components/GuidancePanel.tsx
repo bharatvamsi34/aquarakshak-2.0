@@ -5,6 +5,7 @@ import { useJudge } from "../judge.ts";
 import { timeEn, timeTe } from "../format.ts";
 import { READING_SOURCE } from "../../../shared/engine/aftercall.ts";
 import { L, line } from "../../../shared/speech/lines.ts";
+import { AlertIcon, CheckIcon } from "./Icons.tsx";
 
 type Pair = Pick<Line, "te" | "en" | "tone">;
 
@@ -19,6 +20,7 @@ export function GuidancePanel({ g, showReported = true }: { g: Pick<Guidance, "r
     <section className="guidance" aria-label="Guidance">
       {g.doLow && low && (
         <div className="urgent-banner" role="alert">
+          <AlertIcon size={22} className="icon banner-icon" />
           <span className="label-kind">
             <span lang="te">ఆక్వారక్షక్ హెచ్చరిక</span>
             <span className="en">AquaRakshak urgent label</span>
@@ -37,6 +39,7 @@ export function GuidancePanel({ g, showReported = true }: { g: Pick<Guidance, "r
       )}
       {safe && (
         <div className="safe-banner" role="status">
+          <CheckIcon size={22} className="icon banner-icon" />
           <strong lang="te">{safeLine.te}</strong>
           <span className="en">{safeLine.en}</span>
         </div>
