@@ -62,3 +62,51 @@ The plan is in BRAIN_V2_PLAN.md.
 - **Question records:** when the model names a reading and ponds, code fetches every reading of that kind on those
   ponds itself. The model's record ids are used only for the other questions, and only if they are this visitor's.
 - **`BRAIN_FLOW=v1`** turns the route off (503) and `/api/config` reports `brainFlow: "v1"`. With no key it is null.
+
+### Stages 3 and 4: the brain v2 engine (`shared/engine/brainflow.ts`)
+Stages 3 and 4 are one commit: the daily entry, the Home mic and the answers live in the same engine.
+- **The old engine is untouched in behaviour.** Brain v2 runs only Home, Report, Daily and Ask.
+  - After the call, the checklist and the follow-up still run in the old engine, with or without the key.
+  - The old types gained optional fields only.
+- **The checklist order (a report):** pond → (one-line history) → since when → feed → feed left in the tray (only if
+  the problem is about feeding) → water tested → oxygen reading → verdict → what to do next → "shall I save?".
+  - Every item is asked at most once; an answer that does not give it keeps the farmer's words (or "not known").
+- **The pond is "clear"** when our own pond reader finds it in the farmer's words. It is confirmed when only the
+  AI found it, when it comes from the screen the farmer started on, or when the farmer has only one pond.
+- **Every number is read back** (feed, each reading) and needs a clear yes. "హా" or "ఆ" is a weak yes and never
+  confirms, as before. "సరే" and "ఓకే" are clear yeses in the existing reader; I kept that.
+- **A number the AI gave but code cannot find in the words is dropped.** If our own reader finds a number that can
+  be read two ways ("రెండు ఎనిమిది"), the app asks again even if the AI gave one.
+- **The verdict:**
+  - Urgent is said the moment a reading below 4 mg/L is confirmed (or today's record shows one). Then straight to
+    "shall I save?". Read-backs still waiting are dropped, not saved: they were never confirmed.
+  - Watch is said the moment oxygen 4 or more is confirmed in a problem report. With no reading, it is said at the end.
+  - "Nothing urgent by the oxygen rule" is used only for a daily entry with oxygen 4 or more. No line says "healthy".
+    The fuzz test checks every line.
+- **Records count as "already shown"** (not asked again) only when they are fresh:
+  - feed logged on the demo date;
+  - an oxygen reading from the last 3 hours.
+  - An older reading is not used for the verdict: oxygen changes during the day, so asking is safer.
+- **The one-line history** uses the existing past-incident lookup (one more model call, only when the farmer has a
+  past incident with technician steps).
+  - It says "this also happened in this pond 42 days ago" and asks.
+  - The full recall (the technician's words) only on a clear yes.
+  - Skipped on the urgent path.
+- **The daily entry:**
+  - Asks for the pond, the feed today and today's oxygen (each once). It reads everything back once, then saves
+    on a clear yes.
+  - A "no, 25 kg" correction is read back again. A plain "no" saves nothing.
+  - The verdict is said with the yes, before "saving".
+  - It is saved to the feed log (demo date) and readings only: no problem is opened.
+- **The Home mic:**
+  - With the AI, it becomes a problem, a daily entry, a question or the technician's words.
+  - With no AI answer it is a problem report, as before.
+  - The technician's words go to After the call and are read back exactly as said.
+  - A medicine question is refused, unless it asks about the records (Ask) or repeats the technician.
+- **Answers to questions:**
+  - Latest: the newest reading.
+  - Trend: up to the 7 latest readings. It gives the first and last values, then "went up", "went down" or
+    "about the same" (a change under 0.2), then the lowest.
+  - Compare: the latest on each pond.
+  - Records: the old record read-out, with its medicine rule.
+- **The time of day** is read by code from the words when the AI did not answer, too, so it works with the parser.

@@ -44,6 +44,8 @@ const MODE_STAGE: Record<Exclude<Mode, "emergency">, { te: string; en: string }>
   aftercall: { te: "టెక్నీషియన్ చెప్పింది", en: "After the technician call" },
   checklist: { te: "చెక్‌లిస్ట్", en: "Checklist" },
   ask: { te: "చెరువుల గురించి అడగండి", en: "Ask about my ponds" },
+  daily: { te: "ఈ రోజు వివరాలు", en: "Today's entry" },
+  home: { te: "చెప్పండి", en: "Listening" },
 };
 
 /** Each flow's own title and colour tag at the top of the conversation (item 13). */
@@ -53,6 +55,8 @@ export const MODE_TITLE: Record<Mode, { te: string; en: string }> = {
   followup: { te: "ఫాలో-అప్", en: "Follow-up check-in" },
   aftercall: { te: "టెక్నీషియన్ ఏం చెప్పారు?", en: "What the technician said" },
   checklist: { te: "చెక్‌లిస్ట్", en: "Checklist" },
+  daily: { te: "ఈ రోజు వివరాలు", en: "Today's entry" },
+  home: { te: "మాట్లాడండి", en: "Speak" },
 };
 
 const FAILURE_TEXT: Record<ListenFailure, { te: string; en: string }> = {

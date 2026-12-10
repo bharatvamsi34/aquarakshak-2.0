@@ -6,7 +6,7 @@ import type { Clock } from "./clock.ts";
 import { HttpError } from "./errors.ts";
 import { getConcern, getPond } from "./repo.ts";
 import { buildGuidance, type ConfirmedReading, type Guidance } from "../../shared/engine/guidance.ts";
-import type { FollowupPayload, SessionPayload } from "../../shared/engine/conversation.ts";
+import type { DailyPayload, FollowupPayload, SessionPayload } from "../../shared/engine/conversation.ts";
 import { SYMPTOMS } from "../../shared/nlu/lexicon.ts";
 import type { Line } from "../../shared/speech/lines.ts";
 import { classifyTechStep, type TechStepKind } from "../../shared/engine/aftercall.ts";
@@ -51,11 +51,25 @@ export function saveSession(db: Db, v: string, clock: Clock, p: SessionPayload) 
       .prepare("INSERT INTO concerns (visitor_id, pond_id, opened_at, status, symptoms, summary_en, summary_te, is_sample) VALUES (?, ?, ?, 'open', ?, ?, ?, 0)")
       .run(v, p.pondId, at, JSON.stringify(p.report?.symptoms ?? []), summaryEn, summaryTe);
     const concernId = Number(c.lastInsertRowid);
-    const payload = { report: p.report, since: p.since, feed: p.feed, tested: p.tested, readings: p.readings, guidance: storedGuidance(guidance) };
+    const payload = { report: p.report, since: p.since, feed: p.feed, tested: p.tested, readings: p.readings, guidance: storedGuidance(guidance), ...(p.feedLeft !== undefined ? { feedLeft: p.feedLeft } : {}) };
     const d = db
       .prepare("INSERT INTO diary (visitor_id, pond_id, at, kind, concern_id, payload, is_sample) VALUES (?, ?, ?, 'session', ?, ?, 0)")
       .run(v, p.pondId, at, concernId, JSON.stringify(payload));
     return { id: Number(d.lastInsertRowid), concernId, doLow: guidance.doLow };
+  });
+}
+
+/** Brain v2: a daily entry. The feed goes in the feed log for the demo date, the readings at their own times. */
+export function saveDaily(db: Db, v: string, clock: Clock, p: DailyPayload) {
+  if (!getPond(db, v, p.pondId, clock.today())) throw new HttpError(404, "pond not found");
+  return inTransaction(db, () => {
+    let feedId: number | null = null;
+    if (p.feed) {
+      const r = db.prepare("INSERT INTO feed_logs (visitor_id, pond_id, date, qty_kg, source, is_sample) VALUES (?, ?, ?, ?, 'farmer', 0)").run(v, p.pondId, clock.today(), p.feed.kg);
+      feedId = Number(r.lastInsertRowid);
+    }
+    insertReadings(db, v, p.pondId, p.readings);
+    return { feedId, readings: p.readings.length };
   });
 }
 

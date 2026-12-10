@@ -180,6 +180,13 @@ export function useConversation(o: ConversationOptions) {
         case "tick_step":
           res = await api.tick(effect.payload.id, effect.payload.done);
           break;
+        case "save_daily": {
+          const d = (await api.post(`/api/ponds/${effect.payload.pondId}/daily`, effect.payload)) as { feedId: number | null };
+          res = { id: d.feedId ?? 0 };
+          break;
+        }
+        default:
+          throw new Error("not a save");
       }
       if (stepKey !== null) savedSteps.current.set(stepKey, res.id);
       opts.current.onSaved();
