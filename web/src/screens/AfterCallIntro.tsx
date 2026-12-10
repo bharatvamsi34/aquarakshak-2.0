@@ -2,10 +2,12 @@
 // the conversation begins only when Start is tapped. Display only: nothing here touches speech or the server.
 import { Te } from "../components/Te.tsx";
 import { PhoneIcon } from "../components/Icons.tsx";
+import { BackButton } from "../components/BackButton.tsx";
 
-export function AfterCallIntro({ onStart }: { onStart: () => void }) {
+export function AfterCallIntro({ onStart, onBack }: { onStart: () => void; onBack?: () => void }) {
   return (
     <main className="screen aftercall-intro">
+      {onBack && <BackButton te="వెనక్కి" en="Back" onClick={onBack} />}
       <span className="intro-icon" aria-hidden>
         <PhoneIcon size={26} />
       </span>

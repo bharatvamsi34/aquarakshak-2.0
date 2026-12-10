@@ -50,10 +50,10 @@ test("2. Judge view: the same notice at the top of the conversation screen", () 
 
 test("3. Judge view: the step's sample answers in the panel just under the question card; tapped as in demo mode; the mic stays", () => {
   const dock = conversation.slice(conversation.indexOf("ref={dockRef}>"));
-  const samples = dock.indexOf("judge-samples");
+  const samples = dock.indexOf("samples-open-btn");
   const card = dock.indexOf('className={`current-q');
   const mic = dock.indexOf('className={`mic-mid');
-  assert.ok(card > 0 && card < samples, "under the question card");
+  assert.ok(card > 0 && card < samples, "the Sample answers button is under the question card");
   assert.ok(samples < mic, "the mic is still there, below");
   assert.match(conversation, /const judgePhrases = judgeSamples\(s\?\.step, judge, done, c\.used, c\.reply\?\.buttons \?\? \[\]\);/);
   // each shows the English meaning (Judge view shows English only), and tapping answers through demo mode's own path
@@ -62,7 +62,7 @@ test("3. Judge view: the step's sample answers in the panel just under the quest
   assert.match(dock, /Choose a sample answer to continue/);
   // the mic is never switched off for Judge view: tapping only stops a listen in progress, so the answers cannot cross
   assert.doesNotMatch(conversation, /setDemo\(true\)[^\n]*judge|judge[^\n]*setDemo\(true\)/);
-  assert.match(readFileSync(new URL("../conversation/useConversation.ts", import.meta.url), "utf8"), /const demoSay = \(text: string, en\?: string\) => \{\s*if \(saving\.current\) return;\s*interrupt\(\);/);
+  assert.match(readFileSync(new URL("../conversation/useConversation.ts", import.meta.url), "utf8"), /const demoSay = \(text: string, en\?: string\) => \{\s*if \(saving\.current\) return;\s*unpause\(\);\s*interrupt\(\);/);
   // no second block of sample sentences anywhere (Telugu mode has none)
   assert.doesNotMatch(conversation, /c\.demo && !judge/);
 });

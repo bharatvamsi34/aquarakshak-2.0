@@ -22,14 +22,23 @@ const conversation = readFileSync(new URL("./Conversation.tsx", import.meta.url)
 const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 const dock = conversation.slice(conversation.indexOf("ref={dockRef}>"));
 
-test("1. Judge view: the question, then 'Choose a sample answer to continue' chips, then the mic with its status, then one small Type button", () => {
-  const order = ['className={`current-q', "big-buttons", "Choose a sample answer to continue", 'className="mic-row"', 'className="type-row"'].map((x) => dock.indexOf(x));
+test("1. the panel: the question, its buttons, then (Judge view) one 'Sample answers' button, then the mic with its status and pause, then one small Type button", () => {
+  const order = ['className={`current-q', "big-buttons", 'className="samples-open-btn"', 'className="mic-row"', 'className="type-row"'].map((x) => dock.indexOf(x));
   assert.ok(order.every((x) => x > 0), "all five are in the panel");
   assert.deepEqual([...order].sort((a, b) => a - b), order, "in this order");
-  // chips: at least 44 px tall, English, wrapping onto rows, no sideways scrolling
+  // chips: at least 44 px tall, English, wrapping onto rows in the sheet, no sideways scrolling
   assert.match(css, /\.judge-samples-list \{ display: flex; flex-wrap: wrap;/);
   assert.match(css, /\.sample-answer \{\s*flex: 0 1 auto; max-width: 100%; min-height: var\(--tap\);/);
   assert.match(css, /\.sample-answer \.en \{ font-size: var\(--fs-body\); font-weight: 700;/);
+});
+
+test("1b. Judge view: the sample answers open in a sheet over the panel, so the chat stays visible; choosing one closes it (item 15)", () => {
+  assert.match(dock, /<button type="button" className="samples-open-btn" onClick=\{\(\) => setSamplesOpen\(true\)\}/);
+  assert.match(dock, /\{samplesOpen && \(\s*<div className="samples-layer"/);
+  assert.match(dock, /<div className="samples-sheet" role="dialog" aria-label="Sample answers"/);
+  assert.match(dock, /onClick=\{\(\) => \{\s*setSamplesOpen\(false\);\s*sampleSay\(ph\.te, ph\.en\);/);
+  assert.match(css, /\.samples-layer \{\s*position: fixed; inset: 0;/);
+  assert.match(css, /\.samples-sheet \{[^}]*max-height: 60vh;/);
 });
 
 const before = (o: Partial<Session> = {}) => ({ step: "confirm_pond", ...o }) as unknown as Session;
@@ -52,12 +61,19 @@ test("3. no Demo mode link and no sample-sentences button, in either mode: sampl
   assert.match(conversation, /const judgePhrases = judgeSamples\(s\?\.step, judge, done, c\.used, c\.reply\?\.buttons \?\? \[\]\);/);
 });
 
-test("4. the status sits beside the mic, full width of the row, one short line in both modes", () => {
-  assert.match(dock, /<div className="mic-row">\s*<button[\s\S]*?className=\{`mic-mid \$\{micState\}`\}[\s\S]*?<div className=\{`mic-status \$\{micState\}`\} role="status">/);
+test("4. the status sits beside the mic, then the pause button; one short line in both modes", () => {
+  assert.match(dock, /<div className="mic-row">\s*<button[\s\S]*?className=\{`mic-mid \$\{micState\}`\}[\s\S]*?<div className=\{`mic-status \$\{c\.paused \? "paused" : micState\}`\} role="status">[\s\S]*?className=\{`pause-btn/);
   assert.match(css, /\.mic-row \{ display: flex; align-items: center;/);
   assert.match(css, /\.mic-status \{\s*flex: 1; min-width: 0; min-height: var\(--tap\);/);
   // while the app speaks, the status says so; the sentence itself is only in the chat, not repeated in the panel
   assert.match(conversation, /const showCard = [^\n]*!speaking/);
+});
+
+test("4b. a pause button beside the mic: pause, or play to resume; the status says paused (item 12)", () => {
+  assert.match(dock, /onClick=\{c\.paused \? c\.resume : c\.pause\}/);
+  assert.match(dock, /\{c\.paused \? <PlayIcon size=\{20\} \/> : <PauseIcon size=\{20\} \/>\}/);
+  assert.match(conversation, /const statusEn = c\.paused \? "Paused\. Tap play to go on\." :/);
+  assert.match(css, /\.pause-btn::after \{ content: ""; position: absolute; inset: -4px; \}/, "40 px, 48 px to the touch");
 });
 
 test("5. steps that already show answer buttons do not repeat them as sample chips", () => {
@@ -69,10 +85,28 @@ test("5. steps that already show answer buttons do not repeat them as sample chi
   assert.match(conversation, /judgeSamples\(s\?\.step, judge, done, c\.used, c\.reply\?\.buttons \?\? \[\]\)/);
 });
 
-test("6. After the call intro: room after Start so it never covers the safety note (both modes); Start stays above the bottom bar", () => {
-  assert.match(css, /\n\.aftercall-intro \{[^}]*padding-bottom: 64px; \}/, "both modes");
-  assert.doesNotMatch(css, /\.judge \.aftercall-intro/);
-  assert.match(css, /\.aftercall-intro \.start-btn \{\s*position: sticky; bottom: calc\(var\(--nav-h, 64px\) \+ var\(--sp-3\)\);[^}]*min-height: 48px;/);
+test("6. After the call intro: a back button; Start after the yellow note in the page's flow, never over it (item 14)", () => {
+  const intro = readFileSync(new URL("./AfterCallIntro.tsx", import.meta.url), "utf8");
+  assert.match(intro, /\{onBack && <BackButton te="వెనక్కి" en="Back" onClick=\{onBack\} \/>\}/);
+  assert.ok(intro.indexOf('className="intro-safety"') < intro.indexOf("start-btn"), "Start comes after the note");
+  assert.match(css, /\.aftercall-intro \.start-btn \{ min-height: 48px; \}/);
+  assert.doesNotMatch(css, /\.start-btn \{[^}]*position: sticky/, "not stuck over the note");
+  assert.match(css, /\n\.aftercall-intro \{[^}]*padding-bottom: calc\(var\(--nav-h, 64px\) \+ var\(--sp-4\)\); \}/, "room above the bottom bar");
+  const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
+  assert.match(app, /<AfterCallIntro onStart=\{[^}]*\}\)\} onBack=\{goHome\} \/>/);
+});
+
+test("6b. each flow has its own title and colour tag at the top: Report amber, Ask violet (item 13)", () => {
+  assert.match(conversation, /emergency: \{ te: "సమస్య చెప్పండి", en: "Report a problem" \}/);
+  assert.match(conversation, /ask: \{ te: "చెరువుల గురించి అడగండి", en: "Ask about my ponds" \}/);
+  assert.match(conversation, /<span className=\{`mode-tag \$\{p\.mode\}`\}>/);
+  assert.match(css, /\.mode-tag\.emergency \{ background: #fff1d6;/);
+  assert.match(css, /\.mode-tag\.ask \{ background: #ece8fb;/);
+  // and each has its own opening line: Report asks what happened, Ask invites a question about the records
+  const lines = readFileSync(new URL("../../../shared/speech/lines.ts", import.meta.url), "utf8");
+  const memory = readFileSync(new URL("../../../shared/brain/memory.ts", import.meta.url), "utf8");
+  assert.match(lines, /askReport/);
+  assert.match(memory, /askIntro: \(\) => plain\("ask_intro"/);
 });
 
 test("7. the conversation fills the screen: the pond and progress fixed at the top, only the chat scrolls, the answer panel fixed at the bottom (no bottom bar)", () => {

@@ -4,10 +4,10 @@ import type { Concern, PondOverview } from "../../../shared/types.ts";
 import type { Ctx } from "../../../shared/engine/conversation.ts";
 import { isRetry, judgeSamples } from "../conversation/judgeSamples.ts";
 import { cannotListen, type Line } from "../../../shared/speech/lines.ts";
-import { useConversation, type Source, type Turn } from "../conversation/useConversation.ts";
+import { useConversation, type Snapshot, type Source, type Turn } from "../conversation/useConversation.ts";
 import { GuidancePanel } from "../components/GuidancePanel.tsx";
 import { BrainPanel, NaturalVoicePanel, REWORD_OUTCOME_EN, RETRY_HINT, VoiceNotice } from "../components/Judge.tsx";
-import { KeyboardIcon, LogoIcon, MicIcon, PencilIcon, StopIcon, TapIcon } from "../components/Icons.tsx";
+import { ChatIcon, CloseIcon, KeyboardIcon, LogoIcon, MicIcon, PauseIcon, PencilIcon, PlayIcon, StopIcon, TapIcon } from "../components/Icons.tsx";
 import { explainBrain } from "../../../shared/brain/explain.ts";
 import { useJudge } from "../judge.ts";
 import { TechChecklist } from "../components/TechChecklist.tsx";
@@ -44,6 +44,15 @@ const MODE_STAGE: Record<Exclude<Mode, "emergency">, { te: string; en: string }>
   aftercall: { te: "టెక్నీషియన్ చెప్పింది", en: "After the technician call" },
   checklist: { te: "చెక్‌లిస్ట్", en: "Checklist" },
   ask: { te: "చెరువుల గురించి అడగండి", en: "Ask about my ponds" },
+};
+
+/** Each flow's own title and colour tag at the top of the conversation (item 13). */
+export const MODE_TITLE: Record<Mode, { te: string; en: string }> = {
+  emergency: { te: "సమస్య చెప్పండి", en: "Report a problem" },
+  ask: { te: "చెరువుల గురించి అడగండి", en: "Ask about my ponds" },
+  followup: { te: "ఫాలో-అప్", en: "Follow-up check-in" },
+  aftercall: { te: "టెక్నీషియన్ ఏం చెప్పారు?", en: "What the technician said" },
+  checklist: { te: "చెక్‌లిస్ట్", en: "Checklist" },
 };
 
 const FAILURE_TEXT: Record<ListenFailure, { te: string; en: string }> = {
@@ -88,7 +97,11 @@ export interface ConversationProps {
   pondId: string | null;
   concern?: Concern;
   checklist?: ChecklistItem[];
-  listenFirst: boolean;
+  /** Ignored: every flow speaks first, then listens. */
+  listenFirst?: boolean;
+  /** A conversation brought back after a reload, and where to keep an unfinished one. */
+  restore?: Snapshot;
+  onSnapshot?: (s: Snapshot) => void;
   onSaved: () => void;
   onHome: () => void;
   onSummary: (pondId: string, diaryId: number | null) => void;
@@ -121,6 +134,8 @@ export function Conversation(p: ConversationProps) {
   const [editing, setEditing] = useState<string | null>(null);
   const [typing, setTyping] = useState("");
   const [showType, setShowType] = useState(false);
+  // Judge view: the sample answers open in a sheet, so the chat stays visible (item 15)
+  const [samplesOpen, setSamplesOpen] = useState(false);
   const judge = useJudge();
   // How the mic looks: listening (pulse), thinking (the recording is being turned into text, or saving),
   // speaking (sound waves). Display only.
@@ -182,13 +197,25 @@ export function Conversation(p: ConversationProps) {
   const stageNowEn =
     p.mode === "emergency" ? `Step ${stage + 1} of ${STAGES.length} · ${stageEn(STAGES[stage].en)}` : p.mode === "followup" ? `Step ${STAGES.length} of ${STAGES.length} · Follow up` : MODE_STAGE[p.mode].en;
   const thinking = c.status === "understanding" || (micState === "thinking" && c.status === "listening");
-  const statusTe = thinking ? "అర్థం చేసుకుంటున్నాను…" : c.status === "listening" ? "వింటున్నాను… మాట్లాడండి" : speaking ? "చెబుతున్నాను…" : c.status === "saving" ? "సేవ్ చేస్తున్నాను…" : "మైక్ నొక్కి మాట్లాడండి";
-  const statusEn = thinking ? "Understanding what you said…" : c.status === "listening" ? "Listening… tap stop when done" : speaking ? "Speaking…" : c.status === "saving" ? "Saving…" : "Tap the mic and speak Telugu";
+  const statusTe = c.paused ? "ఆపాను. కొనసాగించడానికి ప్లే నొక్కండి." : thinking ? "అర్థం చేసుకుంటున్నాను…" : c.status === "listening" ? "వింటున్నాను… మాట్లాడండి" : speaking ? "చెబుతున్నాను…" : c.status === "saving" ? "సేవ్ చేస్తున్నాను…" : "మైక్ నొక్కి మాట్లాడండి";
+  const statusEn = c.paused ? "Paused. Tap play to go on." : thinking ? "Understanding what you said…" : c.status === "listening" ? "Listening… tap stop when done" : speaking ? "Speaking…" : c.status === "saving" ? "Saving…" : "Tap the mic and speak Telugu";
 
   return (
     <main className="screen convo">
       {/* fixed at the top of the chat: the pond, the step, the progress */}
       <div className="convo-head">
+        <div className="convo-tags">
+          <span className={`mode-tag ${p.mode}`}>
+            <span lang="te">{MODE_TITLE[p.mode].te}</span>
+            <span className="en">{MODE_TITLE[p.mode].en}</span>
+          </span>
+          {p.mode === "emergency" && (
+            <span className="stage-now">
+              <span lang="te">{stageTe}</span>
+              <span className="en">{stageNowEn}</span>
+            </span>
+          )}
+        </div>
         <div className="convo-pond">
           <span className="convo-pond-name">
             {pond ? (
@@ -200,10 +227,6 @@ export function Conversation(p: ConversationProps) {
                 <span lang="te">చెరువు ఇంకా ఎంచుకోలేదు</span> <span className="en">Pond not chosen yet</span>
               </>
             )}
-          </span>
-          <span className="stage-now">
-            <span lang="te">{stageTe}</span>
-            <span className="en">{stageNowEn}</span>
           </span>
         </div>
         <ol className="stages" aria-label={p.mode === "emergency" ? `Step ${stage + 1} of ${STAGES.length}` : "Steps"}>
@@ -309,15 +332,38 @@ export function Conversation(p: ConversationProps) {
         )}
         {judgePhrases.length > 0 && (
           <div className="judge-samples">
-            <div className="judge-samples-label en">Choose a sample answer to continue</div>
-            <div className="judge-samples-list">
-              {judgePhrases.map((ph) => (
-                <button key={ph.te} type="button" className="sample-answer" onClick={() => sampleSay(ph.te, ph.en)} disabled={c.status === "saving"}>
-                  <span className="en">{ph.en}</span>
-                  <span lang="te">{ph.te}</span>
-                </button>
-              ))}
-            </div>
+            <button type="button" className="samples-open-btn" onClick={() => setSamplesOpen(true)} disabled={c.status === "saving"}>
+              <ChatIcon size={18} /> <span className="en">Sample answers ({judgePhrases.length})</span>
+            </button>
+            {samplesOpen && (
+              <div className="samples-layer" onClick={() => setSamplesOpen(false)}>
+                <div className="samples-sheet" role="dialog" aria-label="Sample answers" onClick={(e) => e.stopPropagation()}>
+                  <div className="samples-head">
+                    <div className="judge-samples-label en">Choose a sample answer to continue</div>
+                    <button type="button" className="sheet-close" aria-label="Close" onClick={() => setSamplesOpen(false)}>
+                      <CloseIcon size={20} />
+                    </button>
+                  </div>
+                  <div className="judge-samples-list">
+                    {judgePhrases.map((ph) => (
+                      <button
+                        key={ph.te}
+                        type="button"
+                        className="sample-answer"
+                        onClick={() => {
+                          setSamplesOpen(false);
+                          sampleSay(ph.te, ph.en);
+                        }}
+                        disabled={c.status === "saving"}
+                      >
+                        <span className="en">{ph.en}</span>
+                        <span lang="te">{ph.te}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -333,10 +379,19 @@ export function Conversation(p: ConversationProps) {
               >
                 {c.status === "listening" ? <StopIcon size={20} /> : <MicIcon size={24} />}
               </button>
-              <div className={`mic-status ${micState}`} role="status">
+              <div className={`mic-status ${c.paused ? "paused" : micState}`} role="status">
                 <span lang="te">{statusTe}</span>
                 <span className="en">{statusEn}</span>
               </div>
+              <button
+                type="button"
+                className={`pause-btn ${c.paused ? "on" : ""}`}
+                onClick={c.paused ? c.resume : c.pause}
+                disabled={c.status === "saving"}
+                aria-label={c.paused ? "Resume: repeat the question and listen" : "Pause: stop the voice and the microphone"}
+              >
+                {c.paused ? <PlayIcon size={20} /> : <PauseIcon size={20} />}
+              </button>
             </div>
             <div className="type-row">
               {showType ? (

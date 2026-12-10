@@ -5,8 +5,11 @@
 // - "Check in now" opens the follow-up for that card's own pond.
 import type { Concern } from "../../shared/types.ts";
 import type { ChecklistItem, Mode } from "../../shared/engine/conversation.ts";
+import type { Snapshot } from "./conversation/useConversation.ts";
 
-export type Convo = { key: number; mode: Mode; pondId: string | null; concern?: Concern; checklist?: ChecklistItem[]; listenFirst: boolean };
+/** `listenFirst` is kept for older callers and ignored: every flow speaks first, then listens.
+ *  `restore`: a conversation brought back after a page reload, shown paused. */
+export type Convo = { key: number; mode: Mode; pondId: string | null; concern?: Concern; checklist?: ChecklistItem[]; listenFirst?: boolean; restore?: Snapshot };
 
 export type View =
   | { name: "home" }
@@ -45,7 +48,10 @@ export const open = (n: Nav, c: Convo): Nav => ({ view: { name: "conversation" }
 
 /** The big microphone: back to the conversation in progress if there is one, otherwise a new report. */
 export const mic = (n: Nav, key: number, pondId: string | null): Nav =>
-  inProgress(n) ? go(n, { name: "conversation" }) : open(n, { key, mode: "emergency", pondId, listenFirst: true });
+  inProgress(n) ? go(n, { name: "conversation" }) : open(n, { key, mode: "emergency", pondId, listenFirst: false });
+
+/** After a page reload: the unfinished conversation is kept, paused, and Home shows; the mic goes back to it. */
+export const restored = (n: Nav, c: Convo): Nav => (n.convo ? n : { view: n.view, convo: c, convoDone: false });
 
 /** "Check in now" on a follow-up card: the follow-up for that concern's own pond. */
 export const followUp = (n: Nav, key: number, c: Concern): Nav => open(n, { key, mode: "followup", pondId: c.pondId, concern: c, listenFirst: false });

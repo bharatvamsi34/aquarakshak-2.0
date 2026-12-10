@@ -10,6 +10,7 @@ import { BottomNav } from "./components/BottomNav.tsx";
 import { DemoControl } from "./components/DemoControl.tsx";
 import { Ponds } from "./screens/Ponds.tsx";
 import { pausable } from "./conversation/pausable.ts";
+import { clearConvo, loadConvo, storeConvo } from "./conversation/saved.ts";
 import * as nav from "./nav.ts";
 import { JudgeToggle } from "./components/Judge.tsx";
 import { ChevronLeftIcon, LogoIcon } from "./components/Icons.tsx";
@@ -104,6 +105,15 @@ export function App() {
     void refresh();
   }, [refresh]);
 
+  // An unfinished conversation from before a page reload comes back, paused (item 16). Once, when the demo date is known.
+  const restoredOnce = useRef(false);
+  useEffect(() => {
+    if (restoredOnce.current || !config) return;
+    restoredOnce.current = true;
+    const c = loadConvo(config.today);
+    if (c) setNav((n) => nav.restored(n, { key: c.key, mode: c.mode, pondId: c.pondId, concern: c.concern, checklist: c.checklist, restore: { session: c.session, reply: c.reply, turns: c.turns, used: c.used } }));
+  }, [config]);
+
   // The engine reads the latest ponds and demo clock through a ref, never a stale copy.
   const live = useRef({ ponds, pondsAsOf, config });
   live.current = { ponds, pondsAsOf, config };
@@ -152,6 +162,7 @@ export function App() {
     recognizer.abort();
     speaker?.stop();
     setNav(nav.discard);
+    clearConvo();
     return demo(api.resetDemo);
   };
   const onConvoDone = useCallback((done: boolean) => setNav((n) => nav.setDone(n, done)), []);
@@ -253,7 +264,11 @@ export function App() {
             pondId={navState.convo.pondId}
             concern={navState.convo.concern}
             checklist={navState.convo.checklist}
-            listenFirst={navState.convo.listenFirst}
+            restore={navState.convo.restore}
+            onSnapshot={(snap) => {
+              const cv = navState.convo;
+              if (cv && config) storeConvo({ v: 1, key: cv.key, mode: cv.mode, pondId: cv.pondId, concern: cv.concern, checklist: cv.checklist, today: config.today, ...snap });
+            }}
             brain={config?.brainKeySet ?? false}
             brainModel={config?.brainModel ?? null}
             naturalVoice={config?.brainNaturalVoice ?? false}
@@ -261,6 +276,7 @@ export function App() {
             onDone={onConvoDone}
             onHome={() => {
               clearHash();
+              clearConvo();
               setNav(nav.endConvo);
             }}
             onSummary={(pondId, diaryId) => setScreen({ name: "summary", pondId, diaryId })}
@@ -291,7 +307,7 @@ export function App() {
 
       {/* After the call: the intro first; nothing speaks or listens until Start is tapped */}
       {screen.name === "afterIntro" && (
-        <AfterCallIntro onStart={() => openConversation("aftercall", { pondId: screen.pondId, listenFirst: false })} />
+        <AfterCallIntro onStart={() => openConversation("aftercall", { pondId: screen.pondId, listenFirst: false })} onBack={goHome} />
       )}
 
       {/* The Ponds tab: always the list first; a card opens that pond's diary */}

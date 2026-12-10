@@ -660,7 +660,7 @@ input { font: inherit; color: inherit; }
 /* =====================================================================================================
    What the technician said (the After the call intro)
    ===================================================================================================== */
-.aftercall-intro { gap: var(--sp-4); padding-bottom: 64px; }
+.aftercall-intro { gap: var(--sp-4); padding-bottom: calc(var(--nav-h, 64px) + var(--sp-4)); }
 .intro-icon { width: 52px; height: 52px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
 .intro-title { margin: 0; }
 .intro-lead :is(.te, .en) { font-size: var(--fs-body); font-weight: 400; color: var(--muted); line-height: 1.5; }
@@ -680,11 +680,8 @@ input { font: inherit; color: inherit; }
   padding: calc(var(--sp-3) + var(--nudge)) var(--sp-4) calc(var(--sp-3) - var(--nudge));
 }
 .intro-safety :is(.te, .en) { font-size: var(--fs-body); font-weight: 400; line-height: 1.5; color: var(--warn-ink); }
-/* Start stays visible above the bottom bar on short screens, while the steps scroll above it */
-.aftercall-intro .start-btn {
-  position: sticky; bottom: calc(var(--nav-h, 64px) + var(--sp-3)); z-index: 10; min-height: 48px;
-  box-shadow: 0 0 0 var(--sp-2) var(--bg), 0 4px 14px rgba(14, 124, 134, .3);
-}
+/* Start sits after the yellow note, in the page's flow: it never covers the note (item 14) */
+.aftercall-intro .start-btn { min-height: 48px; }
 
 /* =====================================================================================================
    Demo control: a chip in the top bar that opens a sheet from the bottom
@@ -773,3 +770,45 @@ input { font: inherit; color: inherit; }
 .clip-actions .rec { color: var(--danger); font-weight: 700; }
 .clip-actions .rec.on { background: var(--danger); color: #fff; }
 .clip-actions .save { background: var(--accent); color: #fff; border: 0; }
+
+/* =====================================================================================================
+   Brain v2, stage one: each flow's title tag, the pause button, the Judge view sample-answers sheet
+   ===================================================================================================== */
+/* each flow has its own title and colour (item 13): Report amber, Ask violet, the rest teal */
+.convo-tags { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.mode-tag {
+  justify-self: start; display: inline-flex; align-items: center; height: 24px; padding: calc(2 * var(--nudge)) 10px 0;
+  border-radius: var(--r-sm); font-size: var(--fs-note); font-weight: 800; line-height: 1; white-space: nowrap;
+  background: var(--accent-soft); color: var(--accent-ink);
+}
+.mode-tag :is([lang="te"], .en) { font-size: var(--fs-note); }
+.mode-tag.emergency { background: #fff1d6; color: #7a4b00; }
+.mode-tag.ask { background: #ece8fb; color: #4b3a99; }
+
+/* pause beside the mic (item 12) */
+.pause-btn {
+  position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line);
+  background: var(--card); color: var(--ink); display: grid; place-items: center; padding: 0;
+}
+.pause-btn::after { content: ""; position: absolute; inset: -4px; }
+.pause-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.mic-status.paused { background: #fff4dc; color: var(--warn-ink); }
+
+/* Judge view: one button opens the sample answers in a sheet, so the chat stays visible (item 15) */
+.samples-open-btn {
+  justify-self: start; min-height: 36px; position: relative; display: inline-flex; align-items: center; gap: var(--sp-2);
+  padding: calc(2 * var(--nudge)) var(--sp-3) 0; border-radius: var(--r-sm); border: 1px solid var(--accent);
+  background: var(--accent-softer); color: var(--accent-ink); font-size: var(--fs-body); font-weight: 700; line-height: 1;
+}
+.samples-open-btn::after { content: ""; position: absolute; inset: -4px 0; }
+.samples-open-btn .icon { margin-top: calc(-2 * var(--nudge)); }
+.samples-layer {
+  position: fixed; inset: 0; z-index: 50; background: rgba(20, 35, 43, .30);
+  display: flex; align-items: flex-end; justify-content: center; animation: screen-in 150ms ease-out;
+}
+.samples-sheet {
+  width: 100%; max-width: 400px; max-height: 60vh; overflow: auto; display: grid; gap: var(--sp-3);
+  padding: var(--sp-4) var(--gutter) calc(var(--sp-6) + env(safe-area-inset-bottom));
+  background: var(--card); border-radius: 20px 20px 0 0; box-shadow: 0 -10px 30px rgba(20, 35, 43, .18);
+}
+.samples-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
