@@ -25,6 +25,8 @@ export interface Nav {
   convoDone: boolean;
 }
 
+/** The bottom bar shows Home and Ponds. "aftercall" is reached from Home's "What the technician said" card and is
+ *  marked as Home in the bar. */
 export type NavTab = "home" | "ponds" | "aftercall";
 
 export const initialNav = (view: View): Nav => ({ view, convo: null, convoDone: false });

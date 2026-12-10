@@ -196,7 +196,14 @@ export function Conversation(p: ConversationProps) {
               <span lang="te">{pond.nameTe}</span> <span className="en">{pond.nameEn} · crop day {pond.cropDay}</span>
             </>
           ) : (
-            <span className="en">Pond not chosen yet</span>
+            <>
+              <span lang="te">చెరువు ఇంకా ఎంచుకోలేదు</span> <span className="en">Pond not chosen yet</span>
+            </>
+          )}
+          {!judge && (
+            <span className="stage-now" lang="te">
+              {p.mode === "emergency" ? `${stage + 1}/${STAGES.length} · ${STAGES[stage].te}` : MODE_STAGE[p.mode].te}
+            </span>
           )}
         </div>
         {judge && (p.mode === "emergency" || p.mode === "followup") && (
@@ -220,6 +227,9 @@ export function Conversation(p: ConversationProps) {
             </li>
           ))}
         </ol>
+        {p.speaker.mode() === "none" && (
+          <div className="voice-note-te" lang="te">ఈ ఫోన్‌లో తెలుగు వాయిస్ లేదు. దయచేసి స్క్రీన్ చదవండి.</div>
+        )}
         <div className="voice-note en">
           {VOICE_LABEL[p.speaker.mode()]}
           {p.speaker.note?.() ? ` · last sentence: recorded Telugu (device voice error: ${p.speaker.note?.()})` : ""}
@@ -234,11 +244,12 @@ export function Conversation(p: ConversationProps) {
       )}
 
       <div className="transcript" aria-live="polite">
-        {c.turns.map((t) => (
+        {c.turns.map((t, i) => (
           <TurnView
             key={t.id}
             turn={t}
             judge={judge}
+            wordsKept={wordsKept(t, c.turns[i + 1])}
             hideLast={showCard && t.id === lastApp?.id}
             editable={t.id === lastFarmerId && !done && c.status !== "saving"}
             editing={editing}
@@ -262,25 +273,23 @@ export function Conversation(p: ConversationProps) {
         {done && pond && (p.mode === "aftercall" || p.mode === "checklist") && <TechChecklist pondId={pond.id} refreshKey={c.turns.length} />}
       </div>
 
-      {c.demo && !judge && !done && phrases.length > 0 && (
-        <div className="demo-mode">
-          <div className="demo-label">
-            <b>DEMO MODE</b> <span lang="te">నమూనా వాక్యాన్ని నొక్కండి</span>
-            <span className="en">Tap a sample phrase. Tapped phrases are shown as tapped, not as spoken.</span>
-          </div>
-          <div className="demo-phrases">
-            {phrases.map((ph) => (
-              <button key={ph.te} type="button" className="demo-phrase" onClick={() => c.demoSay(ph.te, ph.en)} disabled={c.status === "saving"}>
-                <span lang="te">{ph.te}</span>
-                <span className="en">{ph.en}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
       <div ref={endRef} className="convo-end" />
 
       <div className={`dock ${done ? "done" : ""}`} ref={dockRef}>
+        {/* Demo mode (no microphone): the sample phrases as one compact row of chips, so the chat keeps the screen */}
+        {c.demo && !judge && !done && phrases.length > 0 && (
+          <div className="demo-mode" role="group" aria-label="Sample phrases (demo mode)">
+            <span className="demo-label" lang="te">నమూనా వాక్యం నొక్కండి</span>
+            <div className="demo-phrases">
+              {phrases.map((ph) => (
+                <button key={ph.te} type="button" className="demo-phrase" onClick={() => c.demoSay(ph.te, ph.en)} disabled={c.status === "saving"}>
+                  <span lang="te">{ph.te}</span>
+                  <span className="en">{ph.en}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {judgePhrases.length > 0 && (
           <div className="judge-samples">
             <div className="judge-samples-label en">Choose a sample answer to continue</div>
@@ -317,7 +326,7 @@ export function Conversation(p: ConversationProps) {
           <div className="mic-row judge-mic">
             <div className="mic-alt">
               <button type="button" className={`mic-mid ${micState}`} onClick={c.micTap} disabled={c.status === "saving" || !p.recognizer.available()} aria-label={c.status === "listening" ? "Stop listening" : "Speak in Telugu"}>
-                {c.status === "listening" ? "■" : "🎤"}
+                {c.status === "listening" ? "■" : <MicGlyph />}
               </button>
               <span className="en mic-alt-label">or speak in Telugu</span>
             </div>
@@ -333,7 +342,7 @@ export function Conversation(p: ConversationProps) {
         ) : !done ? (
           <div className="mic-row">
             <button type="button" className={`mic-mid ${micState}`} onClick={c.micTap} disabled={c.status === "saving" || !p.recognizer.available()} aria-label={c.status === "listening" ? "Stop listening" : "Speak"}>
-              {c.status === "listening" ? "■" : "🎤"}
+              {c.status === "listening" ? "■" : <MicGlyph />}
             </button>
             <div className={`mic-status ${micState}`} role="status">
               <span lang="te">
@@ -345,7 +354,8 @@ export function Conversation(p: ConversationProps) {
             </div>
             {!c.demo && (
               <button type="button" className="link-btn small" onClick={() => c.setDemo(true)}>
-                Demo mode
+                <span lang="te">నమూనా వాక్యాలు</span>
+                <span className="en">Demo mode</span>
               </button>
             )}
           </div>
@@ -374,12 +384,14 @@ export function Conversation(p: ConversationProps) {
                   setTyping("");
                 }}
               >
-                <input value={typing} onChange={(e) => setTyping(e.target.value)} placeholder="టైప్ చేయండి / type instead" aria-label="Type instead" />
-                <button type="submit">Send</button>
+                <input value={typing} onChange={(e) => setTyping(e.target.value)} placeholder={judge ? "Type instead" : "ఇక్కడ టైప్ చేయండి"} aria-label="Type instead" />
+                <button type="submit">
+                  <span lang="te">పంపండి</span> <span className="en">Send</span>
+                </button>
               </form>
             ) : (
               <button type="button" className="link-btn small" onClick={() => setShowType(true)}>
-                ⌨ <span className="en">Type instead</span>
+                ⌨ <span lang="te">టైప్ చేయండి</span> <span className="en">Type instead</span>
               </button>
             )}
           </div>
@@ -389,8 +401,21 @@ export function Conversation(p: ConversationProps) {
   );
 }
 
+/** The gloss the app gives a farmer's answer in which it understood nothing it could act on (shared/nlu/gloss.ts). */
+const NOT_UNDERSTOOD = "not understood by the app";
+/** Steps where the engine keeps such an answer in the farmer's own words (the report, since when, feed with no
+ *  number, the technician's steps) instead of asking again. */
+const WORDS_KEPT_STEPS: Step[] = ["report", "ask_since", "ask_feed", "ac_step", "ac_more"];
+
+/** Judge view: the answer was not understood as a number, pond or yes/no, but the app went on and kept it as said. */
+export function wordsKept(t: Turn, next: Turn | undefined): boolean {
+  return t.who === "farmer" && t.gloss === NOT_UNDERSTOOD && WORDS_KEPT_STEPS.includes(t.before.step) && next?.who === "app" && !isRetry(next.lines);
+}
+
 export function TurnView(props: {
   turn: Turn;
+  /** the answer was kept in the farmer's own words (see wordsKept): its gloss says so */
+  wordsKept?: boolean;
   /** Judge view: a tapped sample answer is two lines (English, Telugu) with a small "Tapped" tag, no Edit */
   judge?: boolean;
   /** the last line is the current question, shown in the card instead */
@@ -440,8 +465,12 @@ export function TurnView(props: {
       >
         <input autoFocus value={props.editing} onChange={(e) => props.onEdit(e.target.value)} aria-label="Correct what was heard" />
         <div className="row-mini">
-          <button type="submit">Use this</button>
-          <button type="button" onClick={props.onCancelEdit}>Cancel</button>
+          <button type="submit">
+            <span lang="te">ఇది వాడండి</span> <span className="en">Use this</span>
+          </button>
+          <button type="button" onClick={props.onCancelEdit}>
+            <span lang="te">రద్దు</span> <span className="en">Cancel</span>
+          </button>
         </div>
       </form>
     );
@@ -449,15 +478,25 @@ export function TurnView(props: {
   return (
     <div className={`bubble farmer src-${t.source}`}>
       <span className="said" lang="te">{t.text}</span>
-      <span className="en gloss">{t.gloss}</span>
+      <span className="en gloss">{props.wordsKept ? "saved in the farmer's own words" : t.gloss}</span>
       <span className="src">
         {label.te} <span className="en">{label.en}</span>
         {props.editable && (
           <button type="button" className="edit-btn" onClick={() => props.onEdit(t.text)}>
-            ✎ <span className="en">Edit</span>
+            ✎ <span lang="te">సరిచేయండి</span> <span className="en">Edit</span>
           </button>
         )}
       </span>
     </div>
+  );
+}
+
+/** The microphone, drawn (an emoji mic is purple on some phones). */
+function MicGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+      <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
+      <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
   );
 }

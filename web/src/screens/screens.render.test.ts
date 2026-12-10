@@ -37,33 +37,22 @@ const inside = (html: string, open: string, close: string) => {
 
 // ---- 2. Demo tools ----
 
-test("Home, top to bottom: demo date with arrows, the big mic, Needs attention, After the call, Demo tools with Reset", () => {
+test("Home, top to bottom: greeting, the big mic, three action cards, Today, Needs attention; no demo tools on Home", () => {
   const html = home();
-  const order = ["demo-date", "mic-big", 'aria-label="Needs attention"', "After the technician call", 'aria-label="Demo tools"', "Reset demo"];
+  const order = ['class="hello"', "mic-big", "Report a problem", "Ask about my ponds", "What the technician said", 'aria-label="Today"', 'aria-label="Needs attention"'];
   const at = order.map((m) => html.indexOf(m));
   for (let i = 0; i < at.length; i++) assert.ok(at[i] >= 0, order[i]);
   assert.deepEqual([...at].sort((x, y) => x - y), at, "in this order");
+  assert.equal((html.match(/class="action-card"/g) ?? []).length, 3, "three action cards");
   // no pond cards and no Open diary buttons on Home
   assert.doesNotMatch(html, /pond-card|diary-btn|Open diary|Your ponds/);
-  // the date tile: back disabled at the real today, forward enabled; the old button is gone everywhere
-  const top = before(html, "mic-big");
-  assert.match(top, /Demo date: <strong>/);
-  assert.match(top, /class="date-arrow" disabled=""[^>]*aria-label="Back one day/, "back disabled at today");
-  assert.match(top, /class="date-arrow"[^>]*aria-label="Forward one day"/);
-  assert.doesNotMatch(top, /aria-label="Forward one day"[^>]*disabled/);
+  // the demo tools are in the Demo control now: no date arrows, Reset, sample note or status badges on Home
+  assert.doesNotMatch(html, /date-arrow|Reset demo|reset-btn|Demo tools|Sample data|class="badge/);
   assert.doesNotMatch(html, /Simulate next day|next-day-btn/);
-  // Demo tools: an always-visible box with a clearly outlined Reset button
   assert.doesNotMatch(html, /<details/);
-  const tools = inside(html, 'aria-label="Demo tools"', "</section>");
-  assert.match(tools, /class="reset-btn"/);
-  assert.match(tools, /use the ← → arrows at the top/);
-  // a day ahead: the back arrow is enabled
-  const ahead = renderToString(h(Home, {
-    config: { ...config(false), today: "2026-12-01", dayOffset: 1 }, ponds: [pond(1)], followups: [], selectedPondId: null,
-    onMic: noop, onAfterCall: noop, onChecklist: noop, openTasks: 0, onFollowUp: noop,
-    onResetDemo: noop, onNextDay: noop, onPrevDay: noop, busy: false,
-  }));
-  assert.doesNotMatch(ahead, /class="date-arrow" disabled=""[^>]*aria-label="Back one day/);
+  // Today: the demo date as plain text, one line per pond
+  assert.match(inside(html, 'aria-label="Today"', "</section>"), /30 Nov/);
+  assert.equal((html.match(/class="today-pond"/g) ?? []).length, 2);
 });
 
 const concern = (id: number, pondId: string, openedAt: string): Concern => ({
@@ -267,12 +256,16 @@ test("README: no Diary tab or Simulate next day left", () => {
   assert.match(readme, /చెరువులు \/ Ponds/);
 });
 
-test("bottom navigation: Home, Ponds (చెరువులు) and After the call, with the current screen marked", () => {
+test("bottom navigation: only Home and Ponds (చెరువులు), with the current screen marked; After the call opens from Home", () => {
   const html = renderToString(h(BottomNav, { active: "ponds", onTab: noop }));
-  for (const label of ["Home", "Ponds", "చెరువులు", "After the call"]) assert.match(html, new RegExp(`>${label}<`));
-  assert.doesNotMatch(html, /Diary|డైరీ/);
+  for (const label of ["Home", "హోమ్", "Ponds", "చెరువులు"]) assert.match(html, new RegExp(`>${label}<`));
+  assert.equal((html.match(/class="nav-tab/g) ?? []).length, 2, "two tabs");
+  assert.doesNotMatch(html, /After the call|కాల్ తర్వాత|Diary|డైరీ/);
   assert.equal((html.match(/aria-current="page"/g) ?? []).length, 1);
   assert.match(html, /class="nav-tab active"[^>]*aria-current="page"[^>]*>.*?Ponds/);
+  // While After the call shows, Home is the tab marked
+  const after = renderToString(h(BottomNav, { active: "aftercall", onTab: noop }));
+  assert.match(after, /class="nav-tab active"[^>]*aria-current="page"[^>]*>.*?Home/);
   assert.equal(nav.navTab(nav.initialNav({ name: "home" })), "home");
   assert.equal(nav.navTab(nav.initialNav({ name: "summary", pondId: "pond-1", diaryId: null })), "ponds");
   assert.equal(nav.navTab(nav.open(nav.initialNav({ name: "home" }), { key: 1, mode: "aftercall", pondId: null, listenFirst: false })), "aftercall");
@@ -287,9 +280,13 @@ test("every screen or tab change scrolls to the top", () => {
 
 // ---- 4. the clip recorder link ----
 
-test("Home: the Record Telugu voice clips link shows only in recorder mode, never on the live site", () => {
-  assert.doesNotMatch(home({ recorder: false }), /Record Telugu voice clips|#\/record/);
-  assert.match(home({ recorder: true }), /Record Telugu voice clips/);
+test("Demo control: the Record Telugu voice clips link shows only in recorder mode, never on the live site; never on Home", async () => {
+  const { DemoSheet } = await import("../components/DemoControl.tsx");
+  const sheet = (recorder: boolean) =>
+    renderToString(h(DemoSheet, { config: config(recorder), sarvamDown: false, busy: false, onPrevDay: noop, onNextDay: noop, onResetDemo: noop, onClose: noop }));
+  assert.doesNotMatch(sheet(false), /Record Telugu voice clips|#\/record/);
+  assert.match(sheet(true), /Record Telugu voice clips/);
+  assert.doesNotMatch(home({ recorder: true }), /Record Telugu voice clips|#\/record/);
 });
 
 // ---- 5. wording ----

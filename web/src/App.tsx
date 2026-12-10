@@ -2,13 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { AppConfig, Concern, PondOverview } from "../../shared/types.ts";
 import type { ChecklistItem, Ctx, Mode } from "../../shared/engine/conversation.ts";
 import { api } from "./api.ts";
-import { ProviderBadges } from "./components/Badges.tsx";
 import { SafetyNotice } from "./components/SafetyNotice.tsx";
 import { Home } from "./screens/Home.tsx";
 import { Conversation } from "./screens/Conversation.tsx";
 import { Recorder } from "./screens/Recorder.tsx";
 import { AfterCallIntro } from "./screens/AfterCallIntro.tsx";
 import { BottomNav } from "./components/BottomNav.tsx";
+import { DemoControl } from "./components/DemoControl.tsx";
 import { Ponds } from "./screens/Ponds.tsx";
 import { pausable } from "./conversation/pausable.ts";
 import * as nav from "./nav.ts";
@@ -179,23 +179,50 @@ export function App() {
     <JudgeContext.Provider value={judge}>
     <div className={`app-root ${judge ? "judge" : ""}`}>
       <header className="topbar">
+        {/* In a conversation the tabs are hidden: this goes back to Home, and an unfinished conversation stays paused */}
+        {showingConvo && (
+          <button
+            type="button"
+            className="back-btn"
+            aria-label="Back to Home (the conversation stays paused)"
+            onClick={() => {
+              clearHash();
+              setNav((n) => nav.tab(n, "home", selectedPondId));
+            }}
+          >
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+          </button>
+        )}
         <button type="button" className="brand" onClick={goHome}>
-          <span className="brand-te" lang="te">ఆక్వా రక్షక్</span>
-          <span className="brand-en">AquaRakshak</span>
+          <span className="brand-mark" aria-hidden>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+              <path d="M3 13c2.2 0 2.2-2 4.5-2s2.2 2 4.5 2 2.2-2 4.5-2 2.3 2 4.5 2" />
+              <path d="M3 18c2.2 0 2.2-2 4.5-2s2.2 2 4.5 2 2.2-2 4.5-2 2.3 2 4.5 2" />
+              <path d="M12 3.5c2 2.2 3 4 3 5.2a3 3 0 0 1-6 0c0-1.2 1-3 3-5.2z" />
+            </svg>
+          </span>
+          <span className="brand-name">
+            <span className="brand-te" lang="te">ఆక్వా రక్షక్</span>
+            <span className="brand-en en">AquaRakshak</span>
+          </span>
         </button>
         <div className="topbar-right">
           <JudgeToggle on={judge} onChange={setJudge} />
-          <ProviderBadges config={config} sarvamDown={sarvamDown} />
+          <DemoControl
+            config={config}
+            sarvamDown={sarvamDown}
+            busy={busy}
+            onPrevDay={() => demo(api.prevDay)}
+            onNextDay={() => demo(api.nextDay)}
+            onResetDemo={resetDemo}
+          />
         </div>
       </header>
       {/* Judge view, in a conversation: the voice notice first, right under the header, so the answer dock never covers it */}
       {judge && showingConvo && <VoiceNotice />}
       {judge && <SafetyStrip />}
-
-      <div className="sample-banner" role="note">
-        <span lang="te">నమూనా డేటా: ఈ చెరువులు, రికార్డులు ఉదాహరణ కోసం మాత్రమే.</span>
-        <span className="en">Sample data: these ponds and records are illustrative, not a real farm.</span>
-      </div>
 
       {error && (
         <div className="error-banner" role="alert">
@@ -208,19 +235,17 @@ export function App() {
         <Home
           config={config}
           ponds={ponds}
+          pondsAsOf={pondsAsOf}
           followups={followups}
           selectedPondId={selectedPondId}
           convoInProgress={nav.inProgress(navState)}
+          afterCallInProgress={nav.inProgress(navState) && navState.convo?.mode === "aftercall"}
           onMic={() => setNav((n) => nav.mic(n, Date.now(), selectedPondId))}
           onAfterCall={() => setScreen({ name: "afterIntro", pondId: selectedPondId })}
           onChecklist={() => openConversation("checklist", { pondId: selectedPondId, checklist: openTasks, listenFirst: false })}
           onAsk={config?.brainKeySet ? () => openConversation("ask", { pondId: selectedPondId, listenFirst: false }) : undefined}
           openTasks={openTasks.length}
           onFollowUp={(c) => setNav((n) => nav.followUp(n, Date.now(), c))}
-          onResetDemo={resetDemo}
-          onNextDay={() => demo(api.nextDay)}
-          onPrevDay={() => demo(api.prevDay)}
-          busy={busy}
         />
       )}
 
@@ -290,13 +315,15 @@ export function App() {
         />
       )}
 
-      <BottomNav
-        active={nav.navTab(navState)}
-        onTab={(t) => {
-          clearHash();
-          setNav((n) => nav.tab(n, t, selectedPondId));
-        }}
-      />
+      {!showingConvo && (
+        <BottomNav
+          active={nav.navTab(navState)}
+          onTab={(t) => {
+            clearHash();
+            setNav((n) => nav.tab(n, t, selectedPondId));
+          }}
+        />
+      )}
 
       <footer className="footer">
         <SafetyNotice />

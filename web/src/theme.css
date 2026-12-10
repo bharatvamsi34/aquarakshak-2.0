@@ -1,0 +1,396 @@
+/* =====================================================================================================
+   Redesign (Dec 2026), loaded after styles.css: a modern assistant, not a form.
+   One accent colour (teal), the bundled Noto Sans Telugu, generous white space, few borders, touch targets of at
+   least 48 px, and Telugu only in Telugu mode. Red, amber and green are kept only where they carry a safety meaning.
+   Home and the conversation screen are restyled here; the other screens pick up the tokens.
+   Judge view keeps every element it had; the rules in styles.css that shape it still apply.
+   ===================================================================================================== */
+:root {
+  --accent: #0e7c86;
+  --accent-ink: #0a5f67;
+  --accent-soft: #e2f2f3;
+  --accent-softer: #f1f8f9;
+  --brand: var(--accent);
+  --brand-2: var(--accent);
+  --ink: #14232b;
+  --muted: #5a6b73;
+  --line: #e3e9ec;
+  --bg: #f6f8f9;
+  --card: #ffffff;
+  --listen: var(--accent);
+  --listen-bg: var(--accent-soft);
+  --shadow: 0 1px 2px rgba(20, 35, 43, .04), 0 6px 20px rgba(20, 35, 43, .06);
+  --radius: 20px;
+  --radius-sm: 14px;
+  font-family: "Noto Sans Telugu Variable", "Noto Sans Telugu", "Nirmala UI", "Gautami", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+body { background: var(--bg); }
+.app-root { background: var(--bg); }
+
+/* ---- Telugu only in Telugu mode: the English glosses show in Judge view only ---- */
+.app-root:not(.judge) :is(.topbar, .bottom-nav, .home, .convo, .footer) .en,
+.app-root:not(.judge) .footer [lang="en"],
+.demo-layer:not(.judge) .en { display: none !important; }
+
+/* ---- Top bar: light, the brand on the left, Judge and Demo on the right ---- */
+.topbar {
+  background: var(--card); color: var(--ink); border-bottom: 1px solid var(--line);
+  padding: 6px 8px 6px 12px; min-height: 60px; gap: 6px;
+}
+.brand { flex-direction: row; align-items: center; gap: 8px; color: var(--ink); min-height: 48px; }
+.brand-mark { width: 34px; height: 34px; border-radius: 11px; background: var(--accent); color: #fff; display: grid; place-items: center; flex: none; }
+.brand-name { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+.brand-te { font-size: 17px; font-weight: 800; color: var(--ink); }
+.brand-en, .brand-en.en { font-size: 14px; opacity: 1; color: var(--muted); letter-spacing: 0; }
+.topbar-right { flex-direction: row; align-items: center; gap: 4px; min-width: 0; }
+.judge-toggle {
+  min-height: 48px; padding: 4px 10px 4px 6px; gap: 6px; border-radius: 999px;
+  background: var(--bg); border: 1px solid var(--line); color: var(--ink);
+  font-size: 14px; font-weight: 600; line-height: 1.1; white-space: normal; text-align: left; width: 156px; flex: none;
+}
+.judge-knob { background: #c5d0d4; }
+.judge-toggle.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+.judge-toggle.on .judge-knob { background: var(--accent); }
+.demo-chip {
+  min-height: 48px; min-width: 48px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--card); color: var(--ink); font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;
+}
+.demo-chip.on { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-soft); }
+.demo-chip-dot { background: var(--accent); color: #fff; border-radius: 999px; font-size: 14px; line-height: 1.2; padding: 0 6px; }
+.judge .demo-chip [lang="te"] { display: none; }
+.judge .demo-chip .en { font-size: 14px; font-weight: 700; color: inherit; }
+@media (max-width: 380px) {
+  .topbar { padding-left: 10px; padding-right: 10px; }
+  .brand-mark { display: none; }
+}
+
+/* ---- Demo control: a sheet from the bottom ---- */
+.demo-layer {
+  position: fixed; inset: 0; z-index: 50; background: rgba(20, 35, 43, .38);
+  display: flex; align-items: flex-end; justify-content: center; animation: screen-in 150ms ease-out;
+}
+.demo-sheet {
+  width: 100%; max-width: 560px; max-height: 88vh; overflow: auto; background: var(--card); color: var(--ink);
+  border-radius: 24px 24px 0 0; padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); display: grid; gap: 16px;
+  box-shadow: 0 -10px 30px rgba(20, 35, 43, .18);
+}
+.demo-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.demo-sheet-head .te { font-size: 20px; font-weight: 800; }
+.demo-sheet .en { font-size: 14px; color: var(--muted); }
+.sheet-close { width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--bg); color: var(--ink); font-size: 18px; flex: none; }
+.demo-note, .demo-hint { margin: 0; }
+.demo-note { padding: 12px 14px; border-radius: var(--radius-sm); background: #fff6e3; color: #6b4600; }
+.demo-note .te { font-weight: 500; font-size: 15px; }
+.demo-hint .te { font-weight: 400; font-size: 15px; color: var(--muted); }
+.demo-sheet .demo-date { background: var(--bg); border: 0; border-radius: var(--radius-sm); padding: 6px; }
+.demo-sheet .demo-date .te { font-size: 17px; font-weight: 700; }
+.demo-sheet .date-arrow { border: 0; background: var(--card); color: var(--accent); box-shadow: var(--shadow); width: 52px; height: 52px; }
+.demo-sheet .date-arrow:disabled { background: transparent; box-shadow: none; color: #a9b6bb; }
+.demo-sheet .reset-btn { border: 1px solid #f0c4bf; background: #fff7f6; color: var(--danger); min-height: 52px; }
+.demo-status { display: grid; gap: 8px; }
+.demo-status-label .te { font-size: 14px; color: var(--muted); font-weight: 600; }
+.demo-sheet .badges { flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
+.demo-sheet .badge { font-size: 14px; font-weight: 600; padding: 4px 10px; }
+.badge-on { background: var(--accent-soft); color: var(--accent-ink); }
+.badge-off { background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+.demo-layer.judge .demo-sheet-head .en { font-size: 20px; font-weight: 800; color: var(--ink); }
+.demo-layer.judge .te-pair .te { font-size: 14px !important; }
+
+/* ---- Bottom bar: two tabs, the current one with a soft pill behind its icon ---- */
+.bottom-nav { grid-template-columns: repeat(2, 1fr); background: var(--card); border-top: 1px solid var(--line); }
+.nav-tab { min-height: 64px; gap: 2px; padding: 8px 4px; color: var(--muted); background: none; justify-content: center; }
+.nav-tab [lang="te"], .nav-tab .en { font-size: 14px; font-weight: 600; }
+.nav-icon { width: 60px; height: 30px; border-radius: 999px; display: grid; place-items: center; font-size: 0; }
+.nav-tab.active { color: var(--accent-ink); background: none; box-shadow: none; font-weight: 700; }
+.nav-tab.active .nav-icon { background: var(--accent-soft); }
+.judge .nav-tab [lang="te"] { display: none; }
+
+/* ---- Footer: the safety notice, quiet ---- */
+.footer { padding: 8px 20px 20px; }
+.safety-notice { border-top: 0; padding-top: 0; font-size: 14px; text-align: center; }
+.safety-notice [lang="te"], .safety-notice [lang="en"] { font-size: 14px; }
+
+/* ---- Buttons ---- */
+.primary-btn { background: var(--accent); border-radius: 16px; box-shadow: 0 6px 16px rgba(14, 124, 134, .28); }
+.primary-btn .en { color: rgba(255, 255, 255, .85); }
+.secondary-btn { background: var(--bg); border: 0; border-radius: 16px; }
+.link-btn, .link-btn.small { color: var(--accent-ink); min-height: 48px; }
+
+/* =====================================================================================================
+   Home: greeting, the microphone, three action cards, Today, Needs attention.
+   Three text sizes only: 22 (greeting and headings), 18 (body and card titles), 16 (notes).
+   ===================================================================================================== */
+.home { --fs-xs: 16px; --fs-sm: 16px; --fs-md: 18px; --fs-lg: 22px; --fs-xl: 22px; }
+.home { padding: 24px 20px 8px; gap: 32px; }
+.home .te-pair { gap: 2px; }
+.home .te-pair .te { font-size: var(--fs-md); }
+
+.hello { display: grid; gap: 4px; }
+.hello-title .te, .hello-title .en { font-size: var(--fs-lg) !important; font-weight: 800; color: var(--ink); opacity: 1; }
+.hello-sub .te { font-weight: 400; color: var(--muted); }
+
+.home .mic-zone { gap: 8px; padding: 0; }
+.home .mic-big {
+  width: 132px; height: 132px; background: var(--accent); color: #fff;
+  box-shadow: 0 12px 30px rgba(14, 124, 134, .32), 0 0 0 14px var(--accent-soft);
+  margin-bottom: 12px;
+}
+.home .mic-caption .te { font-size: var(--fs-md); font-weight: 700; }
+.home .mic-hint .te { font-size: var(--fs-sm); font-weight: 400; color: var(--muted); }
+.home .convo-paused { background: var(--accent-soft); border: 0; border-radius: var(--radius-sm); margin-bottom: 12px; }
+.home .convo-paused .te, .home .convo-paused .en { color: var(--accent-ink); font-size: var(--fs-sm); }
+
+.actions { display: grid; gap: 12px; }
+.action-card {
+  width: 100%; min-height: 76px; display: flex; align-items: center; gap: 14px; padding: 14px 16px; text-align: left;
+  background: var(--card); border: 0; border-radius: var(--radius); box-shadow: var(--shadow); color: var(--ink);
+}
+.action-card:active { transform: scale(.99); }
+.action-card:disabled { opacity: .55; }
+.action-icon { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex: none; background: var(--accent-soft); color: var(--accent); }
+.action-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.action-title, .action-sub { display: flex; flex-direction: column; }
+.action-title [lang="te"] { font-size: var(--fs-md); font-weight: 700; }
+.action-sub [lang="te"] { font-size: var(--fs-sm); color: var(--muted); }
+.action-sub .en { font-size: var(--fs-sm); }
+.action-card .chevron { width: 10px; height: 10px; flex: none; font-size: 0; border-top: 2px solid #9aa9af; border-right: 2px solid #9aa9af; transform: rotate(45deg); margin-right: 4px; }
+.judge .action-title .en { font-size: var(--fs-md); font-weight: 700; }
+.judge .action-sub .en { font-size: var(--fs-sm); font-weight: 400; color: var(--muted); }
+
+/* section headings on Home: no bar, plain and bold */
+.home .section-title { border-left: 0; padding: 0; margin: 0; }
+.home .section-title .te { color: var(--ink); font-size: var(--fs-lg) !important; }
+.judge .home .section-title .en { color: var(--ink); font-size: var(--fs-lg); }
+
+.today { display: grid; gap: 12px; }
+.today-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.home .demo-date-line .te, .home .demo-date-line .en { font-size: var(--fs-sm); color: var(--muted); font-weight: 400; opacity: 1; }
+.today-ponds { list-style: none; margin: 0; padding: 8px 16px; display: grid; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); }
+.today-pond { display: flex; align-items: center; gap: 12px; min-height: 64px; }
+.today-pond + .today-pond { border-top: 1px solid var(--line); }
+.today-pond .pond-num { width: 36px; height: 36px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); font-size: var(--fs-md); font-weight: 800; }
+.today-pond-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.today-pond-name > [lang="te"] { font-size: var(--fs-md); font-weight: 700; }
+.today-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.today-meta > [lang="te"], .today-meta > .en { font-size: var(--fs-sm); color: var(--muted); font-weight: 400; opacity: 1; }
+.today-do {
+  flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  font-size: var(--fs-sm); font-weight: 700; background: var(--bg); color: var(--muted); white-space: nowrap;
+}
+.today-do small { font-size: inherit; font-weight: 500; }
+.today-do .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.today-do.low { background: var(--danger-bg); color: var(--danger); }
+.today-do.ok { background: var(--ok-bg); color: var(--ok); }
+.today-do.none [lang="te"], .today-do.none .en { font-size: var(--fs-sm); color: var(--muted); }
+.checklist-card {
+  width: 100%; min-height: 56px; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 8px 16px;
+  border: 0; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent-ink); text-align: left; font-weight: 700;
+}
+
+/* Needs attention: quiet when clear; each due pond a white card with an amber edge */
+.home .attention, .home .attention.clear { background: none; border: 0; padding: 0; gap: 12px; }
+.home .attention .section-title .te, .home .attention.clear .section-title .te { color: var(--ink); }
+.home .count-badge { min-width: 28px; height: 28px; font-size: var(--fs-sm); background: #b26a00; }
+.home .all-clear { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; }
+.home .all-clear .te { color: var(--ok); font-size: var(--fs-md); }
+.home .attention .followup-card {
+  border: 0; border-radius: var(--radius); padding: 16px; gap: 12px; background: var(--card);
+  box-shadow: inset 4px 0 0 #e0a12b, var(--shadow);
+}
+.home .followup-pond .te { font-size: var(--fs-md); font-weight: 800; }
+.home .followup-pond .pond-num { width: 32px; height: 32px; border-radius: 10px; background: #fff1d6; color: #7a4b00; font-size: var(--fs-sm); }
+.home .followup-text .te { font-size: var(--fs-md); font-weight: 400; }
+.home .followup-hint { font-size: var(--fs-sm); background: #fff8eb; border: 0; border-radius: var(--radius-sm); padding: 10px 12px; }
+.home .followup-hint .te { font-size: var(--fs-sm); font-weight: 400; color: #6b4600; }
+.home .checkin-btn { min-height: 52px; }
+.home .checkin-btn [lang="te"] { font-size: var(--fs-md); }
+
+/* =====================================================================================================
+   Conversation: a chat. The assistant on the left with its mark, the farmer on the right in the accent colour,
+   warning and safe cards inside the chat, the question and the mic in a dock at the bottom.
+   ===================================================================================================== */
+.convo { gap: 16px; padding-top: 12px; }
+.convo-head { gap: 8px; }
+.convo-pond { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-height: 36px; }
+.convo-pond > [lang="te"] { font-size: 17px; font-weight: 800; }
+.stage-now {
+  margin-left: auto; white-space: nowrap; font-size: 14px; font-weight: 700; color: var(--accent-ink);
+  background: var(--accent-soft); padding: 4px 12px; border-radius: 999px;
+}
+/* Telugu mode: the seven steps as one thin bar (the step's name is in the chip above) */
+.app-root:not(.judge) .convo .stages { gap: 4px; overflow: visible; }
+.app-root:not(.judge) .convo .stages li {
+  flex: 1 1 0; height: 6px; min-height: 0; padding: 0; border-radius: 999px; background: var(--line); font-size: 0; overflow: hidden;
+}
+.app-root:not(.judge) .convo .stages li > * { display: none; }
+.app-root:not(.judge) .convo .stages li.past { background: #9fd0d4; }
+.app-root:not(.judge) .convo .stages li.now { background: var(--accent); }
+.voice-note-te { font-size: 14px; color: var(--muted); }
+
+.transcript { gap: 12px; padding-bottom: 8px; }
+.bubble { max-width: 86%; padding: 12px 16px; border-radius: 20px; }
+.bubble.app {
+  position: relative; margin-left: 40px; max-width: calc(100% - 48px);
+  background: var(--card); border: 0; box-shadow: var(--shadow); border-top-left-radius: 6px;
+}
+.bubble.app::before {
+  content: "ఆ"; position: absolute; left: -40px; top: 0; width: 32px; height: 32px; border-radius: 50%;
+  background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 15px; font-weight: 800; line-height: 1;
+}
+.bubble.app .line { margin-bottom: 8px; }
+.bubble.farmer { background: var(--accent); color: #fff; border: 0; border-top-right-radius: 6px; gap: 4px; }
+.bubble.farmer .said { color: #fff; }
+.bubble.farmer .src, .bubble.farmer .en, .bubble.farmer .gloss { color: rgba(255, 255, 255, .85); }
+.bubble.farmer .src { gap: 6px; }
+.bubble.farmer .edit-btn {
+  min-height: 48px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .55);
+  background: rgba(255, 255, 255, .14); color: #fff; font-size: 14px; display: inline-flex; align-items: center; gap: 4px;
+}
+.bubble.farmer.src-demo { background: var(--accent-soft); color: var(--ink); border: 1px dashed var(--accent); }
+.bubble.farmer.src-demo .said { color: var(--ink); }
+.bubble.farmer.src-demo .src, .bubble.farmer.src-demo .en, .bubble.farmer.src-demo .gloss { color: var(--muted); }
+.bubble.farmer.src-demo .edit-btn { color: var(--accent-ink); border-color: var(--accent); background: var(--card); }
+.bubble.farmer.interim { background: var(--accent-soft); color: var(--accent-ink); }
+.bubble.farmer.editing { background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+.bubble.farmer.editing input { min-height: 48px; border-radius: 12px; }
+.row-mini button { min-height: 48px; border-radius: 12px; border: 0; background: var(--bg); padding: 0 14px; }
+.row-mini button[type="submit"] { background: var(--accent); color: #fff; }
+.judge .bubble.farmer.tapped .said { color: var(--ink); }
+.judge .tapped-tag { background: var(--card); }
+
+/* cards inside the chat: no outlines, a coloured edge says what kind */
+.convo .g-card { border: 0; border-left: 0; box-shadow: inset 4px 0 0 var(--g-edge, var(--line)), var(--shadow); border-radius: var(--radius); padding: 14px 16px; }
+.convo .g-reported { --g-edge: #9db4bc; }
+.convo .g-measured, .convo .g-next { --g-edge: var(--accent); }
+.convo .g-next.urgent { --g-edge: var(--danger); border-left: 0; }
+.convo .mpeda-box { border: 0; background: var(--bg); border-radius: 12px; }
+.convo .reading { border-radius: 12px; }
+.convo .urgent-banner, .convo .safe-banner { border-radius: var(--radius); }
+.convo .tech-list { border: 0; background: var(--accent-softer); border-radius: var(--radius); }
+
+/* the dock: a white panel at the bottom with the question, the answers and the mic */
+.dock {
+  background: var(--card); border-top: 0; border-radius: 24px 24px 0 0; padding: 16px 16px 12px; gap: 12px;
+  box-shadow: 0 -8px 24px rgba(20, 35, 43, .08);
+}
+.judge .dock { border-radius: 24px; }
+.current-q { background: none; border: 0; padding: 0 4px; border-radius: 0; }
+.current-q [lang="te"] { font-size: 20px; font-weight: 700; color: var(--ink); }
+.big-buttons { gap: 10px; }
+.big-btn { min-height: 60px; border: 0; border-radius: 16px; background: var(--bg); color: var(--ink); }
+.big-btn.yes { background: var(--accent); color: #fff; }
+.big-btn.yes .en { color: rgba(255, 255, 255, .85); }
+.big-btn.no { background: var(--bg); color: var(--ink); border: 0; }
+.big-btn.no .en { color: var(--muted); }
+.mic-row { gap: 12px; }
+.dock .mic-mid { width: 64px; height: 64px; background: var(--accent); box-shadow: 0 6px 16px rgba(14, 124, 134, .3); }
+.mic-status { border: 0; background: var(--bg); border-radius: 16px; padding: 10px 14px; }
+.mic-status.listening, .mic-status.thinking, .mic-status.speaking { border: 0; background: var(--accent-soft); color: var(--accent-ink); }
+@keyframes listen-pulse-accent { 50% { box-shadow: 0 6px 16px rgba(14, 124, 134, .35), 0 0 0 18px rgba(14, 124, 134, .14); } }
+@keyframes waves-accent {
+  0% { box-shadow: 0 0 0 0 rgba(14, 124, 134, .45), 0 0 0 0 rgba(14, 124, 134, .25); }
+  100% { box-shadow: 0 0 0 14px rgba(14, 124, 134, 0), 0 0 0 26px rgba(14, 124, 134, 0); }
+}
+.mic-big.listening, .mic-mid.listening { background: var(--accent-ink); animation-name: listen-pulse-accent; }
+.mic-mid.speaking { background: var(--accent); animation-name: waves-accent; }
+.mic-mid.thinking::after { border-color: rgba(14, 124, 134, .2); border-top-color: var(--accent); }
+.dock:has(.big-buttons) .mic-mid:not(.listening) { background: var(--card); color: var(--accent); border: 2px solid var(--accent); box-shadow: none; }
+.type-row form { gap: 8px; }
+.type-row input { min-height: 48px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); padding: 0 14px; }
+.type-row button[type="submit"] { min-height: 48px; border: 0; border-radius: 14px; background: var(--accent); color: #fff; font-weight: 700; padding: 0 16px; }
+.type-row .link-btn { gap: 6px; }
+.demo-mode { border: 0; background: #fff8eb; border-radius: var(--radius); padding: 12px; gap: 8px; }
+.demo-phrase { border: 0; background: var(--card); box-shadow: var(--shadow); border-radius: var(--radius-sm); min-height: 48px; }
+.done-actions { gap: 10px; }
+.convo .error-banner { border-radius: var(--radius-sm); }
+
+/* Judge view pieces, restyled with the same tokens (every one is still there) */
+.voice-notice { background: var(--accent-soft); border: 0; border-radius: var(--radius-sm); }
+.judge .voice-notice .en { color: var(--accent-ink); }
+.safety-strip { background: var(--accent-softer); border-bottom: 1px solid var(--line); }
+.safety-strip > summary { color: var(--accent-ink); min-height: 48px; }
+.step-indicator { border: 0; background: var(--card); box-shadow: var(--shadow); border-radius: var(--radius); }
+.step-indicator li { background: var(--bg); }
+.step-indicator li.past { background: var(--accent-soft); color: var(--accent-ink); }
+.step-indicator li.now { background: var(--accent); }
+.brain-panel { background: var(--accent-softer); border: 0; border-radius: var(--radius-sm); }
+.reworded-mark { color: var(--accent-ink); font-weight: 600; }
+.judge-retry { background: var(--accent-soft); border: 0; }
+.judge .judge-retry .en { color: var(--accent-ink); }
+.judge .sample-answer { border-radius: var(--radius-sm); }
+
+/* Judge view, Home: English first, the Telugu name under it, then the crop day and oxygen */
+.judge .today-pond-name > .en { order: 1; font-size: var(--fs-md); font-weight: 700; }
+.judge .today-pond-name > [lang="te"] { order: 2; }
+.judge .today-meta { order: 3; }
+.judge .today-meta > [lang="te"], .judge .demo-date-line .te, .judge .action-sub [lang="te"] { display: none; }
+.judge .today-do { order: 4; }
+.judge .home .attention .section-title .en, .judge .home .attention.clear .section-title .en { color: var(--ink); }
+.judge .home .all-clear .en { color: var(--ok); font-weight: 600; }
+.judge .home .demo-date-line .en { font-size: var(--fs-sm); font-weight: 400; color: var(--muted); }
+
+/* Judge view, conversation: the AI panels in body text, the seven steps fit at 360 px */
+.judge .brain-panel.en { font-size: 14px; font-weight: 400; color: var(--ink); line-height: 1.45; }
+.judge .brain-panel b { font-weight: 700; }
+.judge .step-indicator { padding: 8px; }
+.judge .step-indicator .step-num { width: 18px; height: 18px; font-size: 13px; }
+.mic-mid { display: grid; place-items: center; }
+.home .voice-notice > [aria-hidden] { font-size: var(--fs-sm); }
+/* Judge view, Demo sheet: English body text, not headline size */
+.demo-layer.judge .demo-sheet .en { font-size: 15px; font-weight: 500; color: var(--ink); }
+.demo-layer.judge .demo-sheet-head .en { font-size: 20px; font-weight: 800; }
+.demo-layer.judge .demo-note .en { color: #6b4600; }
+.demo-layer.judge .reset-btn .en { color: var(--danger); font-weight: 700; }
+.demo-layer.judge .demo-status-label .en { font-size: 14px; color: var(--muted); font-weight: 600; }
+.demo-layer.judge .demo-date .en { font-size: 15px; }
+/* the MPEDA source link in the accent colour */
+.mpeda-box a, .source a { color: var(--accent-ink); }
+
+/* =====================================================================================================
+   Review fixes (10 Dec): a one-word Judge switch, a back button and no tabs in a conversation, sample answers as
+   one row of chips, no English in Telugu mode, and no Telugu text below 16 px.
+   ===================================================================================================== */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.judge-toggle { width: auto; max-width: none; white-space: nowrap; padding: 0 14px 0 8px; font-size: 16px; font-weight: 700; }
+.judge-short { line-height: 1; }
+
+/* the back button: only in a conversation, where the bottom tabs are hidden */
+.back-btn {
+  flex: none; width: 48px; height: 48px; min-height: 48px; border-radius: 50%; border: 0; background: var(--bg); color: var(--ink);
+  display: grid; place-items: center; margin-right: -2px;
+}
+.topbar:has(.back-btn) .brand-mark { display: none; }
+.dock { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+
+/* Telugu mode, demo mode: the sample phrases in one row of chips at the top of the dock, scrolling sideways */
+.dock .demo-mode { background: none; padding: 0; border: 0; border-radius: 0; gap: 6px; }
+.dock .demo-label { font-size: 16px; color: var(--muted); }
+.dock .demo-phrases { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px 4px; scroll-snap-type: x proximity; }
+.dock .demo-phrases::-webkit-scrollbar { display: none; }
+.dock .demo-phrase {
+  flex: none; min-height: 48px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--accent); background: var(--accent-softer);
+  box-shadow: none; color: var(--accent-ink); justify-content: center; white-space: nowrap; scroll-snap-align: start;
+}
+.dock .demo-phrase [lang="te"] { font-size: 16px; font-weight: 600; }
+
+/* Telugu at 16 px or more (Home: see its three sizes above) */
+.brand-te { font-size: 18px; }
+.demo-chip, .demo-chip-dot, .judge .demo-chip .en { font-size: 16px; }
+.nav-tab [lang="te"], .nav-tab .en { font-size: 16px; }
+.safety-notice, .safety-notice [lang="te"], .safety-notice [lang="en"] { font-size: 16px; }
+.convo { --fs-xs: 16px; --fs-sm: 16px; }
+.convo .stage-now, .voice-note-te { font-size: 16px; }
+.bubble.farmer .src, .bubble.farmer .src [lang="te"], .bubble.farmer .edit-btn, .bubble.farmer .edit-btn [lang="te"] { font-size: 16px; }
+.convo .r-status, .convo .r-status [lang="te"], .convo .label-kind, .convo .mpeda-box, .convo .source, .convo .medicine-list .flag,
+.convo .tech-list h3 .te, .convo .reading small, .convo .later-dated [lang="te"] { font-size: 16px; }
+.convo .label-kind { text-transform: none; letter-spacing: 0; }
+.demo-sheet .te, .demo-sheet [lang="te"], .demo-note .te, .demo-hint .te, .demo-status-label .te, .demo-sheet .badge { font-size: 16px; }
+.demo-layer.judge .te-pair .te, .demo-layer.judge [lang="te"] { font-size: 16px !important; }
+.row-mini button, .row-mini button [lang="te"] { font-size: 16px; }
+.convo .error-banner, .convo .error-banner [lang="te"] { font-size: 16px; }
+.type-row .link-btn, .type-row .link-btn [lang="te"] { font-size: 16px; }
+.judge .topbar, .judge .footer { --fs-sm: 16px; }

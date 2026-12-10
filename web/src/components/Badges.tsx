@@ -1,19 +1,26 @@
 import type { AppConfig } from "../../../shared/types.ts";
 
+/** The speech and AI brain status, in the Demo control. Telugu in Telugu mode, English in Judge view. */
 export function ProviderBadges({ config, sarvamDown = false }: { config: AppConfig | null; sarvamDown?: boolean }) {
   if (!config) return null;
+  const badge = (on: boolean, te: string, en: string) => (
+    <span className={`badge ${on ? "badge-on" : "badge-off"}`}>
+      <span lang="te">{te}</span>
+      <span className="en">{en}</span>
+    </span>
+  );
   return (
     <div className="badges" aria-label="Speech provider">
-      {config.speechProvider === "sarvam" && !sarvamDown && <span className="badge badge-on">Sarvam</span>}
+      {config.speechProvider === "sarvam" && !sarvamDown && badge(true, "సర్వం వాయిస్", "Sarvam")}
       {config.speechProvider === "sarvam" && sarvamDown && (
         <>
-          <span className="badge badge-off">Sarvam unavailable</span>
-          <span className="badge badge-on">Browser speech</span>
+          {badge(false, "సర్వం అందుబాటులో లేదు", "Sarvam unavailable")}
+          {badge(true, "బ్రౌజర్ వాయిస్", "Browser speech")}
         </>
       )}
-      {config.speechProvider !== "sarvam" && <span className="badge badge-on">Browser speech</span>}
-      {!config.sarvamKeySet && <span className="badge badge-off">Sarvam: key not set</span>}
-      {config.brainKeySet ? <span className="badge badge-on">AI brain: {config.brainModel}</span> : <span className="badge badge-off">AI brain: key not set</span>}
+      {config.speechProvider !== "sarvam" && badge(true, "బ్రౌజర్ వాయిస్", "Browser speech")}
+      {!config.sarvamKeySet && badge(false, "సర్వం: కీ లేదు", "Sarvam: key not set")}
+      {config.brainKeySet ? badge(true, "ఏఐ సహాయం ఆన్", `AI brain: ${config.brainModel}`) : badge(false, "ఏఐ: కీ లేదు", "AI brain: key not set")}
     </div>
   );
 }

@@ -1,0 +1,186 @@
+// The December redesign of Home and the conversation: two tabs, three action cards, one Demo control in the top bar,
+// one accent colour, the bundled Telugu typeface, 48 px targets, chat bubbles, Telugu only in Telugu mode.
+// Rendered from the real components (see web/test/tsx-loader.mjs) and read from the real stylesheets.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { register } from "node:module";
+import { createElement as h } from "react";
+import { renderToString } from "react-dom/server";
+import type { AppConfig, Concern, PondOverview } from "../../../shared/types.ts";
+import type { Session } from "../../../shared/engine/conversation.ts";
+
+register(new URL("../../test/tsx-loader.mjs", import.meta.url));
+const { Home } = await import("./Home.tsx");
+const { TurnView } = await import("./Conversation.tsx");
+const { DemoSheet } = await import("../components/DemoControl.tsx");
+
+const plain = (html: string) => html.replace(/<!-- -->/g, "").replace(/&#x27;/g, "'");
+const noop = () => {};
+const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
+const theme = read("../theme.css");
+const app = read("../App.tsx");
+
+const pond = (n: number, lastDo: number | null): PondOverview => ({
+  id: `pond-${n}`, number: n, nameEn: `Pond ${n}`, nameTe: `చెరువు ${n}`, sideEn: "East", sideTe: "తూర్పు", cropDay: 40, isSample: true,
+  lastDo: lastDo === null ? null : { value: lastDo, unit: "mg/L", takenAt: "2026-11-30T04:00:00.000Z" }, lastFeed: null, lastConcern: null, openConcerns: 0,
+} as unknown as PondOverview);
+const config = (over: Partial<AppConfig> = {}): AppConfig => ({ speechProvider: "browser", sarvamKeySet: false, today: "2026-11-30", dayOffset: 0, recorder: false, ...over });
+const homeProps = (over: Record<string, unknown> = {}) => ({
+  config: config(), ponds: [pond(1, 5.1), pond(2, 2.8)], followups: [] as Concern[], selectedPondId: null,
+  onMic: noop, onAfterCall: noop, onChecklist: noop, openTasks: 0, onFollowUp: noop, ...over,
+});
+const home = (over: Record<string, unknown> = {}) => plain(renderToString(h(Home, homeProps(over))));
+const sheet = (over: Partial<AppConfig> = {}, sarvamDown = false) =>
+  plain(renderToString(h(DemoSheet, { config: config(over), sarvamDown, busy: false, onPrevDay: noop, onNextDay: noop, onResetDemo: noop, onClose: noop })));
+
+/** The HTML with every English gloss removed (Telugu mode hides class="en"). */
+const teluguView = (html: string) => {
+  let out = html;
+  // remove <span class="en ...">…</span>, innermost first
+  for (let i = 0; i < 6; i++) out = out.replace(/<span class="en[^"]*"[^>]*>(?:(?!<span)[\s\S])*?<\/span>/g, "");
+  return out.replace(/<[^>]+>/g, " ");
+};
+
+test("the top bar: the brand, then the Judge switch next to one Demo chip; no sample note or status badges in the page", () => {
+  const bar = app.slice(app.indexOf('<header className="topbar">'), app.indexOf("</header>"));
+  assert.ok(bar.indexOf("<JudgeToggle on={judge} onChange={setJudge} />") < bar.indexOf("<DemoControl"), "Judge, then Demo");
+  assert.doesNotMatch(app, /sample-banner|ProviderBadges/);
+  assert.doesNotMatch(app, /onResetDemo=\{resetDemo\}\s*onNextDay|<Home[^>]*onResetDemo/);
+});
+
+test("Demo control: the sample note, the date with its arrows, Reset and the status badges are all in it", () => {
+  const html = sheet();
+  assert.match(html, /role="dialog" aria-label="Demo controls"/);
+  for (const part of ["Sample data: these ponds and records are illustrative", 'aria-label="Demo date"', "Reset demo", "Browser speech", "Sarvam: key not set", "AI brain: key not set"]) {
+    assert.ok(html.includes(part), part);
+  }
+  // the arrows: back disabled at the real today, forward enabled; a day ahead, back is enabled
+  assert.match(html, /class="date-arrow" disabled=""[^>]*aria-label="Back one day/);
+  assert.doesNotMatch(html, /aria-label="Forward one day"[^>]*disabled/);
+  assert.doesNotMatch(sheet({ today: "2026-12-01", dayOffset: 1 }), /class="date-arrow" disabled=""[^>]*aria-label="Back one day/);
+  // Sarvam down shows here too
+  assert.match(sheet({ speechProvider: "sarvam", sarvamKeySet: true }, true), /Sarvam unavailable/);
+});
+
+test("Home: three action cards; Ask is offered only with the AI brain; the technician card opens the intro, or goes back to one in progress", () => {
+  const off = home();
+  assert.match(off, /<button type="button" class="action-card" disabled=""[^>]*>.*?Ask about my ponds/);
+  assert.match(off, /Only when the AI brain is on/);
+  assert.doesNotMatch(home({ onAsk: noop }), /class="action-card" disabled=""/);
+  // Home has no hooks of its own, so it can be called directly and its card handlers read
+  const calls: string[] = [];
+  const cards = (over: Record<string, unknown>) => {
+    const out: { props: Record<string, unknown> }[] = [];
+    const walk = (el: unknown) => {
+      if (Array.isArray(el)) el.forEach(walk);
+      else if (el && typeof el === "object" && "props" in el) {
+        const e = el as { type: unknown; props: Record<string, unknown> };
+        if (typeof e.type === "function" && (e.type as { name: string }).name === "ActionCard") out.push(e);
+        walk(e.props.children);
+      }
+    };
+    walk(Home(homeProps({ onMic: () => calls.push("mic"), onAfterCall: () => calls.push("intro"), onAsk: () => calls.push("ask"), ...over })));
+    return out;
+  };
+  for (const c of cards({})) (c.props.onClick as () => void)();
+  assert.deepEqual(calls, ["mic", "ask", "intro"], "Report = the mic; Ask; the technician card = the After the call intro");
+  calls.length = 0;
+  (cards({ afterCallInProgress: true })[2].props.onClick as () => void)();
+  assert.deepEqual(calls, ["mic"], "an After the call conversation in progress: back to it, as the mic does");
+  assert.match(app, /afterCallInProgress=\{nav\.inProgress\(navState\) && navState\.convo\?\.mode === "aftercall"\}/);
+});
+
+test("Home, Today: one line per pond with its crop day and its latest oxygen, coloured by the MPEDA rule", () => {
+  const html = home();
+  const today = html.slice(html.indexOf('aria-label="Today"'), html.indexOf('aria-label="Needs attention"'));
+  // Telugu mode reads "ఆక్సిజన్", Judge view "DO"
+  assert.match(today, /class="today-do ok"[^>]*>.*?<span lang="te">ఆక్సిజన్<\/span><span class="en">DO<\/span> 5\.1 <small>mg\/L<\/small>/);
+  assert.match(today, /class="today-do low"[^>]*>.*?<span lang="te">ఆక్సిజన్<\/span><span class="en">DO<\/span> 2\.8 <small>mg\/L<\/small>/);
+  assert.match(today, /పంట రోజు 40/);
+  // the checklist card, only once the chosen pond has open tasks
+  assert.doesNotMatch(today, /checklist-card/);
+  assert.match(home({ selectedPondId: "pond-1", openTasks: 2 }), /class="checklist-card"/);
+});
+
+test("Telugu only in Telugu mode: every English word on Home and in a farmer's bubble is a gloss the Telugu view hides", () => {
+  assert.match(theme, /\.app-root:not\(\.judge\) :is\(\.topbar, \.bottom-nav, \.home, \.convo, \.footer\) \.en,\s*\.app-root:not\(\.judge\) \.footer \[lang="en"\],\s*\.demo-layer:not\(\.judge\) \.en \{ display: none !important; \}/);
+  const due = { id: 1, pondId: "pond-2", openedAt: "2026-11-28T09:00:00.000Z", status: "open", symptoms: [], summaryEn: "Off-feed", summaryTe: "మేత తినడం లేదు", closedAt: null, isSample: false } as Concern;
+  for (const html of [home(), home({ followups: [due] }), home({ onAsk: noop, selectedPondId: "pond-1", openTasks: 2 })]) {
+    // left after hiding the glosses: Telugu, digits, and the unit mg/L
+    const words = teluguView(html).match(/[A-Za-z][A-Za-z/]*/g) ?? [];
+    assert.deepEqual([...new Set(words)].filter((w) => w !== "mg/L"), [], "no English left in Telugu mode");
+  }
+  const turn = { id: 3, who: "farmer" as const, text: "అవును", source: "typed" as const, before: { step: "confirm_pond" } as unknown as Session, gloss: "Yes" };
+  const bubble = plain(renderToString(h(TurnView, { turn, judge: false, editable: true, editing: null, onEdit: noop, onCancelEdit: noop, onSubmitEdit: noop })));
+  assert.deepEqual(teluguView(bubble).match(/[A-Za-z]+/g) ?? [], [], "the farmer's bubble and its Edit button are Telugu");
+  assert.match(bubble, /సరిచేయండి/);
+});
+
+test("one accent colour, the bundled Telugu typeface (no font from the internet)", () => {
+  assert.match(theme, /--accent: #0e7c86;/);
+  assert.match(theme, /--brand: var\(--accent\);\s*--brand-2: var\(--accent\);/);
+  assert.match(theme, /--listen: var\(--accent\);/, "listening uses the accent too");
+  assert.match(theme, /font-family: "Noto Sans Telugu Variable",/);
+  const main = read("../main.tsx");
+  assert.match(main, /import "@fontsource-variable\/noto-sans-telugu\/wght\.css";\s*import "\.\/styles\.css";\s*import "\.\/theme\.css";/);
+  const pkg = JSON.parse(read("../../package.json"));
+  assert.ok(pkg.dependencies["@fontsource-variable/noto-sans-telugu"], "the font is a dependency, built into dist");
+  const sources = [read("../../index.html"), read("../styles.css"), theme, ...readdirSync(new URL("..", import.meta.url), { recursive: true })
+    .filter((f) => /\.(tsx|ts|css)$/.test(String(f)) && !/\.test\.ts$/.test(String(f)))
+    .map((f) => read(`../${String(f).replace(/\\/g, "/")}`))];
+  for (const src of sources) assert.doesNotMatch(src, /fonts\.googleapis|fonts\.gstatic/);
+});
+
+test("touch targets: every control added or restyled is at least 48 px", () => {
+  const rule = (sel: string) => {
+    const at = theme.indexOf(`${sel} {`);
+    assert.ok(at >= 0, sel);
+    return theme.slice(at, theme.indexOf("}", at));
+  };
+  const px = (body: string, prop: string) => Number(new RegExp(`(?:^|[\\s;{])${prop}: (\\d+)px`).exec(body)?.[1] ?? 0);
+  for (const sel of [".judge-toggle", ".demo-chip", ".action-card", ".checklist-card", ".nav-tab", ".bubble.farmer .edit-btn", ".row-mini button", ".type-row input", '.type-row button[type="submit"]', ".big-btn", ".demo-phrase", ".link-btn, .link-btn.small", ".safety-strip > summary"]) {
+    assert.ok(px(rule(sel), "min-height") >= 48, `${sel} min-height`);
+  }
+  for (const sel of [".sheet-close", ".demo-sheet .date-arrow", ".dock .mic-mid"]) {
+    const body = rule(sel);
+    assert.ok(px(body, "height") >= 48 && px(body, "width") >= 48, `${sel} size`);
+  }
+  assert.ok(px(rule(".today-pond"), "min-height") >= 48);
+});
+
+test("Home: three text sizes only (22, 18 and 16 px), so no Telugu below 16 px", () => {
+  assert.match(theme, /\.home \{ --fs-xs: 16px; --fs-sm: 16px; --fs-md: 18px; --fs-lg: 22px; --fs-xl: 22px; \}\n/);
+  // every font size the redesign sets for Home is one of the three
+  const homeRules = theme.slice(theme.indexOf("   Home: greeting"), theme.indexOf("   Conversation: a chat."));
+  const sizes = new Set((homeRules.match(/font-size: ([^;!]+)/g) ?? []).map((x) => x.replace("font-size: ", "").trim()));
+  for (const s of sizes) assert.ok(["var(--fs-lg)", "var(--fs-md)", "var(--fs-sm)", "0", "inherit"].includes(s), s);
+});
+
+test("the conversation is a chat: the assistant on the left with its mark, the farmer on the right in the accent colour", () => {
+  const css = read("../styles.css");
+  assert.match(css, /\.bubble\.app \{ align-self: flex-start;/);
+  assert.match(css, /\.bubble\.farmer \{ align-self: flex-end;/);
+  assert.match(theme, /\.bubble\.app::before \{\s*content: "ఆ"; position: absolute; left: -40px;/);
+  assert.match(theme, /\.bubble\.farmer \{ background: var\(--accent\); color: #fff;/);
+  // the reworded mark and the AI panels are still there, for Judge view
+  const conversation = read("./Conversation.tsx");
+  assert.match(conversation, /<RewordMark l=\{currentQ\} judge=\{judge\} \/>/);
+  assert.match(conversation, /<RewordMark l=\{l\} judge=\{!!props\.judge\} \/>/);
+  assert.match(conversation, /\{judge && <BrainPanel /);
+  assert.match(conversation, /<NaturalVoicePanel/);
+});
+
+test("Judge view: a free-text answer kept in the farmer's own words is tagged so, not 'not understood by the app'", async () => {
+  const { wordsKept } = await import("./Conversation.tsx");
+  const farmer = (step: string, gloss: string) => ({ who: "farmer", gloss, before: { step } }) as any;
+  const app = (ids: string[]) => ({ who: "app", lines: ids.map((id) => ({ id })) }) as any;
+  // "since last night" at the since-when question: the app went on to the next question
+  assert.equal(wordsKept(farmer("ask_since", "not understood by the app"), app(["heardOk", "qFeed"])), true);
+  // the same words where the app asked again: still "not understood"
+  assert.equal(wordsKept(farmer("ask_since", "not understood by the app"), app(["not_understood"])), false);
+  assert.equal(wordsKept(farmer("ask_pond", "not understood by the app"), app(["qSince"])), false, "a pond answer is never kept as words");
+  assert.equal(wordsKept(farmer("ask_since", "understood: number 2"), app(["qFeed"])), false, "an understood answer keeps its gloss");
+  const src = readFileSync(new URL("./Conversation.tsx", import.meta.url), "utf8");
+  assert.match(src, /saved in the farmer's own words/);
+});

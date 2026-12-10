@@ -3,12 +3,13 @@ import { MPEDA_RULE } from "../mpedaRule.ts";
 import { useJudge } from "../judge.ts";
 import type { BrainExplained } from "../../../shared/brain/explain.ts";
 
-/** Small switch in the header. */
+/** Small switch in the header. It shows "Judge"; its full name, read by screen readers, is "Judge view (English labels)". */
 export function JudgeToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={on} className={`judge-toggle ${on ? "on" : ""}`} onClick={() => onChange(!on)}>
       <span className="judge-knob" aria-hidden />
-      <span>Judge view (English labels)</span>
+      <span className="judge-short" aria-hidden>Judge</span>
+      <span className="sr-only">Judge view (English labels)</span>
     </button>
   );
 }

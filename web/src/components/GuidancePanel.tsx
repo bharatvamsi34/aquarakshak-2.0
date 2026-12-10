@@ -2,7 +2,7 @@ import type { Guidance } from "../../../shared/engine/guidance.ts";
 import type { Line } from "../../../shared/speech/lines.ts";
 import { MPEDA_RULE } from "../mpedaRule.ts";
 import { useJudge } from "../judge.ts";
-import { timeEn } from "../format.ts";
+import { timeEn, timeTe } from "../format.ts";
 import { READING_SOURCE } from "../../../shared/engine/aftercall.ts";
 import { L, line } from "../../../shared/speech/lines.ts";
 
@@ -19,7 +19,10 @@ export function GuidancePanel({ g, showReported = true }: { g: Pick<Guidance, "r
     <section className="guidance" aria-label="Guidance">
       {g.doLow && low && (
         <div className="urgent-banner" role="alert">
-          <span className="label-kind">AquaRakshak urgent label</span>
+          <span className="label-kind">
+            <span lang="te">ఆక్వారక్షక్ హెచ్చరిక</span>
+            <span className="en">AquaRakshak urgent label</span>
+          </span>
           <strong lang="te">ఆక్సిజన్ తక్కువ: వెంటనే చర్య తీసుకోండి</strong>
           <span className="en">Low oxygen: act now</span>
           <span className="en">
@@ -53,8 +56,8 @@ export function GuidancePanel({ g, showReported = true }: { g: Pick<Guidance, "r
             {g.measured.map((r, i) => (
               <li key={i} className={`reading reading-${r.status}`}>
                 <span className="r-main">
-                  {r.param === "do" ? "DO" : r.param === "ph" ? "pH" : r.param} <b>{r.value}</b> {r.unit === "pH" ? "" : r.unit}
-                  <small> · {timeEn(r.takenAt)}</small>
+                  {judge ? (r.param === "do" ? "DO" : r.param === "ph" ? "pH" : r.param) : r.param === "do" ? "ఆక్సిజన్" : r.param === "ph" ? "పీహెచ్" : r.param} <b>{r.value}</b> {r.unit === "pH" ? "" : r.unit}
+                  <small> · {judge ? timeEn(r.takenAt) : timeTe(r.takenAt)}</small>
                 </span>
                 {r.status === "low" && (
                   <span className="r-status">
@@ -77,10 +80,16 @@ export function GuidancePanel({ g, showReported = true }: { g: Pick<Guidance, "r
         )}
         {g.measured.some((r) => r.param === "do") && (
           <div className="mpeda-box" aria-label="MPEDA recommendation">
-            <span className="label-kind">MPEDA recommendation</span>
+            <span className="label-kind">
+              <span lang="te">ఎంపెడా సిఫారసు</span>
+              <span className="en">MPEDA recommendation</span>
+            </span>
             <span lang="te">{MPEDA_RULE.te}</span>
             <span className="en">{MPEDA_RULE.en}</span>
-            <a href={MPEDA_RULE.source.url} target="_blank" rel="noreferrer">{MPEDA_RULE.source.label}</a>
+            <a href={MPEDA_RULE.source.url} target="_blank" rel="noreferrer">
+              <span lang="te">మూలం: ఎంపెడా మంచి నిర్వహణ పద్ధతులు</span>
+              <span className="en">{MPEDA_RULE.source.label}</span>
+            </a>
           </div>
         )}
       </div>
