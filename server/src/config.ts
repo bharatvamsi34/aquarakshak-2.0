@@ -28,10 +28,16 @@ export interface ServerConfig {
   brainTimeoutMs: number;
   /** Stage three, natural voice: the model may reword a few fixed questions. On by default when the key is set. */
   brainNaturalVoice: boolean;
+  /** Brain v2 (one AI call per answer, the app asks only what is missing) or the old flow, while the key is set. */
+  brainFlow: "v1" | "v2";
+  /** Brain v2: one turn call that takes longer is abandoned, and the keyword parser decides. */
+  brainTurnTimeoutMs: number;
 }
 
 export const DEFAULT_OPENAI_MODEL = "gpt-6-luna";
 export const BRAIN_TIMEOUT_MS = 6_000;
+/** Brain v2 shows "thinking" for at most 4 seconds. */
+export const BRAIN_TURN_TIMEOUT_MS = 4_000;
 
 const intEnv = (v: string | undefined, def: number) => {
   const n = Number((v ?? "").trim());
@@ -60,5 +66,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] 
     brainDailyCap: intEnv(env.BRAIN_DAILY_CAP, DEFAULT_BRAIN_DAILY_CAP),
     brainTimeoutMs: BRAIN_TIMEOUT_MS,
     brainNaturalVoice: !/^(0|false|off|no)$/i.test(env.BRAIN_NATURAL_VOICE?.trim() ?? ""),
+    brainFlow: /^v1$/i.test(env.BRAIN_FLOW?.trim() ?? "") ? "v1" : "v2",
+    brainTurnTimeoutMs: BRAIN_TURN_TIMEOUT_MS,
   };
 }

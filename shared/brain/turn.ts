@@ -1,0 +1,325 @@
+// Brain v2: one AI call on every farmer answer. The model reads the farmer's words with the conversation so far
+// and that pond's records, and returns every fact it finds as data, plus one short Telugu linking sentence.
+// It never writes a sentence with a number, a medicine, a dose or a disease name in it: values are data here,
+// and every sentence that carries a value is built by code (speech/lines.ts). Every fact is checked below against
+// the farmer's own words and this farmer's ponds before the engine may use it; a fact that fails is dropped, and
+// the keyword parser decides instead. The linking sentence passes the same kind of checks as the natural-voice
+// lines, or it is not spoken.
+
+import type { Param, Unit } from "../types.ts";
+import { UNITS_FOR } from "../safety.ts";
+import { scanNumbers } from "../nlu/numbers.ts";
+import { normalize } from "../nlu/text.ts";
+import { detectSinceDays, type PondRef } from "../nlu/understand.ts";
+import { CARDINALS, INTENT_WORDS, MEDICINE_WORDS, ORDINALS, SIDES } from "../nlu/lexicon.ts";
+import { PARAMS, SYMPTOM_CODES, UNITS } from "./understanding.ts";
+import { FARM_ENGLISH } from "./reword.ts";
+
+// ---------- what the model returns ----------
+
+/** What the farmer's words are, at the open mic on Home (item 7). Elsewhere it is only a hint. */
+export type TurnKind = "problem" | "daily" | "question" | "technician" | "none";
+export const TURN_KINDS: TurnKind[] = ["problem", "daily", "question", "technician", "none"];
+
+/** When a reading was taken, as the farmer said it (item 9). */
+export type TimeOfDay = "early_morning" | "morning" | "afternoon" | "evening" | "night";
+export const TIMES: TimeOfDay[] = ["early_morning", "morning", "afternoon", "evening", "night"];
+
+export interface TurnReading {
+  param: Param | null;
+  value: number;
+  unit: Unit | null;
+  time: TimeOfDay | null;
+  /** "yesterday evening": the day before the demo date. */
+  yesterday: boolean;
+}
+
+/** The kind of answer a question about the ponds needs (item 6). Code computes it from the records. */
+export type QuestionKind = "latest" | "trend" | "compare" | "records";
+export const QUESTION_KINDS: QuestionKind[] = ["latest", "trend", "compare", "records"];
+
+export interface TurnQuestion {
+  kind: QuestionKind;
+  param: Param | null;
+  ponds: string[];
+  /** Record ids the model pointed at (r:12, f:3, ...). Code resolves them from this visitor's own records. */
+  recordIds: string[];
+}
+
+export interface Turn {
+  kind: TurnKind;
+  pond: string | null;
+  symptoms: string[];
+  sinceDays: number | null;
+  feedKg: number | null;
+  /** Feed left over in the check tray. */
+  feedLeft: boolean | null;
+  tested: boolean | null;
+  readings: TurnReading[];
+  yesNo: "yes" | "no" | null;
+  question: TurnQuestion | null;
+  /** One short Telugu sentence that responds to what the farmer just said, spoken before the next question. */
+  linkTe: string | null;
+  linkEn: string | null;
+}
+
+const KEYS = ["kind", "pond", "symptoms", "sinceDays", "feedKg", "feedLeft", "tested", "readings", "yesNo", "question", "linkTe", "linkEn"] as const;
+
+/** The strict JSON schema the model must follow (OpenAI structured outputs). */
+export const TURN_SCHEMA = {
+  name: "farmer_turn",
+  schema: {
+    type: "object",
+    additionalProperties: false,
+    required: [...KEYS],
+    properties: {
+      kind: { type: "string", enum: TURN_KINDS },
+      pond: { type: ["string", "null"] },
+      symptoms: { type: "array", items: { type: "string", enum: SYMPTOM_CODES } },
+      sinceDays: { type: ["number", "null"] },
+      feedKg: { type: ["number", "null"] },
+      feedLeft: { type: ["boolean", "null"] },
+      tested: { type: ["boolean", "null"] },
+      readings: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["param", "value", "unit", "time", "yesterday"],
+          properties: {
+            param: { type: ["string", "null"], enum: [...PARAMS, null] },
+            value: { type: "number" },
+            unit: { type: ["string", "null"], enum: [...UNITS, null] },
+            time: { type: ["string", "null"], enum: [...TIMES, null] },
+            yesterday: { type: "boolean" },
+          },
+        },
+      },
+      yesNo: { type: ["string", "null"], enum: ["yes", "no", null] },
+      question: {
+        type: ["object", "null"],
+        additionalProperties: false,
+        required: ["kind", "param", "ponds", "recordIds"],
+        properties: {
+          kind: { type: "string", enum: QUESTION_KINDS },
+          param: { type: ["string", "null"], enum: [...PARAMS, null] },
+          ponds: { type: "array", items: { type: "string" } },
+          recordIds: { type: "array", items: { type: "string" } },
+        },
+      },
+      linkTe: { type: ["string", "null"] },
+      linkEn: { type: ["string", "null"] },
+    },
+  },
+};
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const strOrNull = (v: unknown) => v === null || typeof v === "string";
+const numOrNull = (v: unknown) => v === null || (typeof v === "number" && Number.isFinite(v));
+const boolOrNull = (v: unknown) => v === null || typeof v === "boolean";
+
+/** Strict shape check: exactly these keys, these types, our own enums. Anything else is null (the parser is used). */
+export function parseTurn(raw: unknown): Turn | null {
+  if (!isObj(raw)) return null;
+  if (Object.keys(raw).length !== KEYS.length || !KEYS.every((k) => Object.hasOwn(raw, k))) return null;
+  const o = raw;
+  if (typeof o.kind !== "string" || !TURN_KINDS.includes(o.kind as TurnKind)) return null;
+  if (!strOrNull(o.pond) || !strOrNull(o.yesNo) || !strOrNull(o.linkTe) || !strOrNull(o.linkEn)) return null;
+  if (o.yesNo !== null && o.yesNo !== "yes" && o.yesNo !== "no") return null;
+  if (!numOrNull(o.sinceDays) || !numOrNull(o.feedKg) || !boolOrNull(o.feedLeft) || !boolOrNull(o.tested)) return null;
+  if (!Array.isArray(o.symptoms) || !o.symptoms.every((x) => typeof x === "string" && SYMPTOM_CODES.includes(x))) return null;
+  if (!Array.isArray(o.readings) || o.readings.length > 6) return null;
+  const readings: TurnReading[] = [];
+  for (const r of o.readings) {
+    if (!isObj(r) || Object.keys(r).length !== 5) return null;
+    if (r.param !== null && !PARAMS.includes(r.param as Param)) return null;
+    if (typeof r.value !== "number" || !Number.isFinite(r.value)) return null;
+    if (r.unit !== null && !UNITS.includes(r.unit as Unit)) return null;
+    if (r.time !== null && !TIMES.includes(r.time as TimeOfDay)) return null;
+    if (typeof r.yesterday !== "boolean") return null;
+    readings.push({ param: r.param as Param | null, value: r.value, unit: r.unit as Unit | null, time: r.time as TimeOfDay | null, yesterday: r.yesterday });
+  }
+  let question: TurnQuestion | null = null;
+  if (o.question !== null) {
+    const q = o.question;
+    if (!isObj(q) || Object.keys(q).length !== 4) return null;
+    if (typeof q.kind !== "string" || !QUESTION_KINDS.includes(q.kind as QuestionKind)) return null;
+    if (q.param !== null && !PARAMS.includes(q.param as Param)) return null;
+    if (!Array.isArray(q.ponds) || !q.ponds.every((x) => typeof x === "string")) return null;
+    if (!Array.isArray(q.recordIds) || !q.recordIds.every((x) => typeof x === "string")) return null;
+    question = { kind: q.kind as QuestionKind, param: q.param as Param | null, ponds: [...new Set(q.ponds as string[])].slice(0, 4), recordIds: (q.recordIds as string[]).slice(0, 30) };
+  }
+  return {
+    kind: o.kind as TurnKind,
+    pond: o.pond as string | null,
+    symptoms: [...new Set(o.symptoms as string[])],
+    sinceDays: o.sinceDays as number | null,
+    feedKg: o.feedKg as number | null,
+    feedLeft: o.feedLeft as boolean | null,
+    tested: o.tested as boolean | null,
+    readings,
+    yesNo: o.yesNo as Turn["yesNo"],
+    question,
+    linkTe: o.linkTe as string | null,
+    linkEn: o.linkEn as string | null,
+  };
+}
+
+// ---------- the checks code makes before anything is used ----------
+
+/** Why code dropped a fact, or decided something itself. Shown in Judge view. */
+export type TurnRule =
+  | "bad_shape" | "pond_unknown" | "number_not_said" | "time_not_said" | "time_in_future" | "unit_not_valid"
+  | "since_not_said" | "link_failed" | "question_pond_unknown";
+
+export const TURN_RULE_EN: Record<TurnRule, string> = {
+  bad_shape: "The AI answer was not in the expected form, so the keyword parser was used",
+  pond_unknown: "The AI named a pond that is not one of this farmer's ponds, so it was ignored",
+  number_not_said: "The AI gave a number the farmer did not say, so it was dropped",
+  time_not_said: "The AI gave a time of day the farmer did not say, so the reading is taken as measured now",
+  time_in_future: "The time of day given is later than now, so the reading is taken as measured now",
+  unit_not_valid: "The AI gave a unit that does not fit that reading, so it was dropped",
+  since_not_said: "The AI gave a 'since when' the farmer did not say, so the farmer's own words are kept instead",
+  link_failed: "The AI's linking sentence failed a check, so it is not spoken",
+  question_pond_unknown: "The AI named a pond in the question that is not one of this farmer's, so it was ignored",
+};
+
+/** Telugu and English words for each time of day. A time is kept only if the farmer said one of these. */
+export const TIME_WORDS: Record<TimeOfDay, string[]> = {
+  early_morning: ["తెల్లవారుజామున", "తెల్లవారుజాము", "తెల్లవారి", "తెల్లారి", "వేకువ", "early morning", "dawn"],
+  morning: ["ఉదయం", "పొద్దున", "పొద్దున్న", "ప్రొద్దున", "పొద్దున్నే", "morning"],
+  afternoon: ["మధ్యాహ్నం", "మధ్యాన్నం", "afternoon", "noon"],
+  evening: ["సాయంత్రం", "సాయంకాలం", "సాయంత్రమే", "evening"],
+  night: ["రాత్రి", "రాత్రికి", "night"],
+};
+export const YESTERDAY_WORDS = ["నిన్న", "నిన్నటి", "yesterday"];
+
+/** The clock time each time of day is saved at, in India time (written in DECISIONS.md). */
+export const TIME_CLOCK: Record<TimeOfDay, string> = { early_morning: "05:00", morning: "07:00", afternoon: "13:00", evening: "18:00", night: "21:00" };
+
+const has = (norm: string, words: string[]) => words.some((w) => norm.includes(normalize(w)));
+
+/** The moment a reading said to be taken at `time` (today or yesterday, India time), as an ISO string. */
+export function timeToIso(time: TimeOfDay, yesterday: boolean, today: string): string {
+  const day = new Date(`${today}T00:00:00.000Z`);
+  if (yesterday) day.setUTCDate(day.getUTCDate() - 1);
+  const ymd = day.toISOString().slice(0, 10);
+  return new Date(`${ymd}T${TIME_CLOCK[time]}:00.000+05:30`).toISOString();
+}
+
+export interface CheckedReading extends TurnReading {
+  /** When it was taken: the farmer's time of day if checked, else null (measured now). */
+  takenAt: string | null;
+}
+
+export interface CheckedTurn extends Omit<Turn, "readings" | "linkTe" | "linkEn"> {
+  readings: CheckedReading[];
+  link: { te: string; en: string } | null;
+}
+
+/**
+ * Every check on one turn before the engine may use it:
+ *  - the pond must be one of this farmer's ponds (and the ponds in a question too);
+ *  - every number (feed, since, each reading) must be one the farmer actually said, as our own number reader finds it;
+ *  - a unit must fit its reading; a time of day must be a time word the farmer said, and not later than now;
+ *  - the linking sentence must pass checkLink.
+ * A failed fact becomes null (or is dropped from its list), and `notes` says why.
+ */
+export function checkTurn(t: Turn, text: string, ponds: PondRef[], ctx: { now: string; today: string }, notes: TurnRule[]): CheckedTurn {
+  const said = scanNumbers(text).numbers.map((n) => n.value);
+  const norm = normalize(text);
+  const saidNumber = (v: number) => said.some((n) => n === v);
+  let pond = t.pond;
+  if (pond !== null && !ponds.some((p) => p.id === pond)) {
+    notes.push("pond_unknown");
+    pond = null;
+  }
+  let feedKg = t.feedKg;
+  if (feedKg !== null && !saidNumber(feedKg)) {
+    notes.push("number_not_said");
+    feedKg = null;
+  }
+  let sinceDays = t.sinceDays;
+  if (sinceDays !== null && !(saidNumber(sinceDays) || detectSinceDays(text) === sinceDays)) {
+    notes.push("since_not_said");
+    sinceDays = null;
+  }
+  const readings: CheckedReading[] = [];
+  for (const r of t.readings) {
+    if (!saidNumber(r.value)) {
+      notes.push("number_not_said");
+      continue;
+    }
+    let unit = r.unit;
+    if (unit !== null && r.param && !UNITS_FOR[r.param].includes(unit)) {
+      notes.push("unit_not_valid");
+      unit = null;
+    }
+    let time = r.time;
+    let yesterday = r.yesterday;
+    if (time !== null && !has(norm, TIME_WORDS[time])) {
+      notes.push("time_not_said");
+      time = null;
+    }
+    if (yesterday && !has(norm, YESTERDAY_WORDS)) yesterday = false;
+    let takenAt = time ? timeToIso(time, yesterday, ctx.today) : null;
+    if (takenAt && takenAt > ctx.now) {
+      notes.push("time_in_future");
+      takenAt = null;
+      time = null;
+    }
+    readings.push({ ...r, unit, time, yesterday: time ? yesterday : false, takenAt });
+  }
+  let question = t.question;
+  if (question) {
+    const known = question.ponds.filter((id) => ponds.some((p) => p.id === id));
+    if (known.length !== question.ponds.length) notes.push("question_pond_unknown");
+    question = { ...question, ponds: known };
+  }
+  let link: CheckedTurn["link"] = null;
+  if (t.linkTe && t.linkTe.trim()) {
+    const fail = checkLink(t.linkTe);
+    if (fail) notes.push("link_failed");
+    else link = { te: t.linkTe.trim(), en: (t.linkEn ?? "").trim() };
+  }
+  const { linkTe: _te, linkEn: _en, ...rest } = t;
+  return { ...rest, pond, feedKg, sinceDays, readings, question, link };
+}
+
+// ---------- the linking sentence ----------
+
+export const MAX_LINK_WORDS = 14;
+export const MAX_LINK_SENTENCES = 2;
+
+export type LinkFail = "empty" | "too_long" | "too_many_sentences" | "not_telugu" | "number" | "pond" | "medicine" | "health" | "question";
+
+const MEDICINE = [...INTENT_WORDS.medical, ...MEDICINE_WORDS].map((w) => w.toLowerCase());
+const NUMBER_WORDS = Object.values(CARDINALS).flat().concat(Object.values(ORDINALS).flat()).map((w) => w.toLowerCase());
+/**
+ * Words a linking sentence may never use: the verdict is code's alone, so the AI never says the pond is healthy,
+ * safe, fine, dangerous or urgent, and never says what something means.
+ */
+export const VERDICT_WORDS = [
+  "ఆరోగ్య", "ఆరోగ్యంగా", "ఆరోగ్యం", "సురక్షిత", "ప్రమాద", "అత్యవసర", "భయం", "బాగానే", "బాగుంది", "బాగున్నాయి", "పర్వాలేదు", "ఫరవాలేదు",
+  "సమస్య లేదు", "నార్మల్", "normal", "healthy", "safe", "danger", "urgent", "fine",
+];
+
+/** Every check on one linking sentence. Null: it passes. It acknowledges; it never asks, judges or names a value. */
+export function checkLink(te: string): LinkFail | null {
+  const text = te.trim();
+  if (!text) return "empty";
+  const sentences = text.split(/[.?!।]+/).map((s) => s.trim()).filter(Boolean);
+  if (sentences.length > MAX_LINK_SENTENCES) return "too_many_sentences";
+  if (text.split(/\s+/).filter(Boolean).length > MAX_LINK_WORDS) return "too_long";
+  if (/[0-9౦-౯]/.test(text)) return "number";
+  if (/[^ఀ-౿\sA-Za-z.,!'’‘“”-]/u.test(text.replace(/‌|‍/g, ""))) return text.includes("?") ? "question" : "not_telugu";
+  for (const w of text.match(/[A-Za-z]+/g) ?? []) if (!FARM_ENGLISH.includes(w.toLowerCase())) return "not_telugu";
+  const norm = normalize(text);
+  const toks = norm.split(" ");
+  if (scanNumbers(text).numbers.length || toks.some((t) => NUMBER_WORDS.some((n) => t === n || t.startsWith(n)))) return "number";
+  if (Object.values(SIDES).flat().some((s) => toks.some((t) => t === s.toLowerCase() || t.startsWith(s.toLowerCase())))) return "pond";
+  if (toks.some((t) => MEDICINE.some((m) => t === m || (m.length > 2 && !m.includes(" ") && t.startsWith(m))))) return "medicine";
+  if (MEDICINE.some((m) => m.includes(" ") && norm.includes(m))) return "medicine";
+  if (VERDICT_WORDS.some((w) => norm.includes(normalize(w)))) return "health";
+  return null;
+}

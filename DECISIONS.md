@@ -40,3 +40,25 @@ The plan is in BRAIN_V2_PLAN.md.
     back only if it was started on the same demo date and is not finished or mid-save.
   - It comes back paused on Home; the mic or Resume repeats the question.
   - It is forgotten on finish, on "Back to Home" and on Reset demo.
+
+### Stage 2: the turn contract
+- **One call, `POST /api/brain/turn`.** It sends the farmer's words, the last 10 lines of the conversation, what the
+  app still needs, and the pond list. Once the pond is known, it also sends that one pond's last 12 readings, 5 feed
+  entries and 5 problems.
+  - At the Home mic and in Ask, the farmer may ask about any pond, so this visitor's records on every pond go by id.
+    Technician steps go only as "(a step)" or "(a medicine step)", never their words.
+- **Time limit: 4 seconds** on the server, with `fast` (no reasoning) on.
+  - A failure, a wrong shape or a timeout means the keyword parser decides; nothing is spoken from the model.
+- **The model returns only data.** Every number must be one our own number reader finds in the farmer's words.
+  - A time of day must be a time word the farmer said, and not later than now.
+  - A "since when" must be a said number or a day word.
+- **Time of day saved at a fixed clock (India time):** early morning 05:00, morning 07:00, afternoon 13:00,
+  evening 18:00, night 21:00. "Yesterday" moves it back one day.
+- **The linking sentence must only acknowledge.**
+  - Telugu (plus a few farm English words), at most 14 words and 2 sentences.
+  - No question mark, no number or number word, no pond side, no medicine word.
+  - No verdict word (healthy, safe, fine, danger, urgent, normal, and their Telugu).
+  - Any failure: it is not spoken. The fixed question still is.
+- **Question records:** when the model names a reading and ponds, code fetches every reading of that kind on those
+  ponds itself. The model's record ids are used only for the other questions, and only if they are this visitor's.
+- **`BRAIN_FLOW=v1`** turns the route off (503) and `/api/config` reports `brainFlow: "v1"`. With no key it is null.

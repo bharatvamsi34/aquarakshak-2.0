@@ -69,6 +69,8 @@ export interface AppConfig {
   brainModel?: string | null;
   /** Natural voice (stage three) is on: the key is set and BRAIN_NATURAL_VOICE is not turned off. */
   brainNaturalVoice?: boolean;
+  /** Which flow runs while the key is set: "v2" (brain v2, the default) or "v1" (the old flow). Null with no key. */
+  brainFlow?: "v1" | "v2" | null;
 }
 
 export interface DiaryItem {

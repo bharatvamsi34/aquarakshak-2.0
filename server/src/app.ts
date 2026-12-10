@@ -20,6 +20,7 @@ import { BrainError, openAiClient, type BrainClient } from "./brain/client.ts";
 import { STEP_QUESTION, understand } from "./brain/understand.ts";
 import { answerQuestion, findIncident, incidentCandidates } from "./brain/memory.ts";
 import { reword } from "./brain/reword.ts";
+import { NEEDS, readTurn, TURN_MODES, type Need, type TurnInput, type TurnMode } from "./brain/turn.ts";
 import { canReword } from "../../shared/brain/reword.ts";
 import type { Step } from "../../shared/engine/conversation.ts";
 
@@ -104,6 +105,7 @@ export function createApp(deps: AppDeps) {
       brainKeySet: Boolean(brain),
       brainModel: brain ? config.openaiModel : null,
       brainNaturalVoice: Boolean(brain) && config.brainNaturalVoice,
+      brainFlow: brain ? config.brainFlow : null,
     };
     res.json(body);
   });
@@ -326,6 +328,28 @@ export function createApp(deps: AppDeps) {
     const ponds = repo.listPonds(db, v.id, v.clock.today());
     const out = await brainCall(() => answerQuestion(client, db, v.id, ponds, v.clock.today(), text, askedPondId, config.brainTimeoutMs));
     res.json({ result: out.result, dropped: out.dropped });
+  });
+
+  // Brain v2: one call per farmer answer. Every fact comes back as data and is checked by the engine against the
+  // farmer's words; the records sent are this visitor's own (the known pond's, or by id for a question).
+  app.post("/api/brain/turn", async (req, res) => {
+    const client = brainOn();
+    if (config.brainFlow !== "v2") throw new HttpError(503, "AI brain: brain v2 is off");
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const text = brainText(body.text);
+    if (typeof body.mode !== "string" || !TURN_MODES.includes(body.mode as TurnMode)) throw new HttpError(400, "mode is invalid");
+    const v = visitorOf(res);
+    const pondId = typeof body.pondId === "string" && body.pondId ? pondOr404(v, body.pondId).id : null;
+    const history = (Array.isArray(body.history) ? body.history : [])
+      .slice(-10)
+      .filter((h): h is { who: string; text: string } => !!h && typeof h === "object" && typeof (h as { text?: unknown }).text === "string")
+      .map((h) => ({ who: h.who === "app" ? ("app" as const) : ("farmer" as const), text: h.text.slice(0, MAX_BRAIN_CHARS) }));
+    const need = (Array.isArray(body.need) ? body.need : []).filter((n): n is Need => typeof n === "string" && (NEEDS as readonly string[]).includes(n));
+    const input: TurnInput = { mode: body.mode as TurnMode, text, history, need, pondId };
+    brainSpend(req, v);
+    const today = v.clock.today();
+    const ponds = repo.listPonds(db, v.id, today);
+    res.json(await brainCall(() => readTurn(client, db, v.id, ponds, today, input, config.brainTurnTimeoutMs)));
   });
 
   // ---- Pre-recorded Telugu clips ----
