@@ -26,6 +26,8 @@ export interface HomeProps {
   convoInProgress?: boolean;
   /** that conversation is an After the call one: "What the technician said" goes back to it too */
   afterCallInProgress?: boolean;
+  /** "Start a new one": the paused conversation is discarded without saving, and a new one starts */
+  onStartNew?: () => void;
 }
 
 const istDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
@@ -48,7 +50,20 @@ export function Home(p: HomeProps) {
 
       <section className="mic-zone">
         {p.convoInProgress && (
-          <Te te="మాట్లాడుతున్న సంభాషణ ఆగి ఉంది. మైక్ నొక్కితే అక్కడే కొనసాగుతుంది." en="A conversation is paused. Tap the mic to continue it where you left off." className="convo-paused" />
+          <div className="convo-paused" role="group" aria-label="A conversation is paused">
+            <Te te="మాట్లాడుతున్న సంభాషణ ఆగి ఉంది." en="A conversation is paused." />
+            <div className="convo-paused-choices">
+              <button type="button" className="primary-btn" onClick={p.onMic}>
+                <span lang="te">కొనసాగించండి</span> <span className="en">Continue it</span>
+              </button>
+              {p.onStartNew && (
+                <button type="button" className="secondary-btn" onClick={p.onStartNew}>
+                  <span lang="te">కొత్తది మొదలుపెట్టండి</span> <span className="en">Start a new one</span>
+                </button>
+              )}
+            </div>
+            {p.onStartNew && <Te te="కొత్తది మొదలుపెడితే ఆగిన సంభాషణ సేవ్ కాదు." en="Starting a new one discards the paused one; nothing from it is saved." className="convo-paused-note" />}
+          </div>
         )}
         <button type="button" className="mic-big" onClick={p.onMic} aria-label={p.convoInProgress ? "Continue the conversation" : "Tap and speak"}>
           <MicIcon size={40} />

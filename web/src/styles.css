@@ -164,6 +164,11 @@ input { font: inherit; color: inherit; }
   padding: calc(var(--sp-2) + var(--nudge)) var(--sp-3) calc(var(--sp-2) - var(--nudge));
 }
 .convo-paused :is(.te, .en) { font-size: var(--fs-body); font-weight: 600; color: var(--accent-ink); }
+.convo-paused-choices { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+.convo-paused-choices button { flex: 1 1 10rem; min-height: 48px; }
+.convo-paused-choices button :is([lang="te"], .en) { font-size: var(--fs-body); color: inherit; }
+.convo-paused .convo-paused-note :is(.te, .en) { font-size: var(--fs-note); font-weight: 400; }
+.convo-paused-note { margin-top: var(--sp-1); }
 
 .actions { display: grid; gap: var(--sp-2); }
 .action-card {

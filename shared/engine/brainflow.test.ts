@@ -670,3 +670,17 @@ test("round 3, item 9: the Judge tag of 'ఆపు' is 'stop', and of the other 
   assert.equal(glossFarmer("అంతే", ponds), "that's all");
   assert.equal(glossFarmer("మళ్ళీ చెప్పండి", ponds).includes("not understood"), false);
 });
+
+test("round 3, item 5: 'ఆపు' while the app looks up a past incident stops the conversation; nothing is saved", () => {
+  const c = ctxOf({ brain: true });
+  const r1 = step(start(c, { mode: "emergency" }).session, heard("రెండో చెరువులో మేత తినడం లేదు", T({ kind: "problem", pond: "pond-2", symptoms: ["off_feed"] })), c);
+  assert.equal(r1.session.step, "recalling");
+  const r2 = step(r1.session, heard("ఆపు"), c);
+  assert.equal(r2.session.step, "done");
+  assert.equal(r2.session.outcome, "cancelled");
+  assert.equal(r2.effect, null);
+  // the lookup's answer arriving later changes nothing
+  const r3 = step(r2.session, { type: "incident_result", incident: null }, c);
+  assert.equal(r3.session.step, "done");
+  assert.equal(r3.say.length, 0);
+});

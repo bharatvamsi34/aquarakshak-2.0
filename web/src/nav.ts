@@ -51,6 +51,9 @@ export const open = (n: Nav, c: Convo): Nav => ({ view: { name: "conversation" }
 export const mic = (n: Nav, key: number, pondId: string | null, open_ = false): Nav =>
   inProgress(n) ? go(n, { name: "conversation" }) : open(n, { key, mode: open_ ? "home" : "emergency", pondId, listenFirst: false });
 
+/** "Start a new one" beside a paused conversation: the paused one is discarded, never saved, and a new one opens. */
+export const startNew = (n: Nav, key: number, pondId: string | null, open_ = false): Nav => mic(discard(n), key, pondId, open_);
+
 /** After a page reload: the unfinished conversation is kept, paused, and Home shows; the mic goes back to it. */
 export const restored = (n: Nav, c: Convo): Nav => (n.convo ? n : { view: n.view, convo: c, convoDone: false });
 

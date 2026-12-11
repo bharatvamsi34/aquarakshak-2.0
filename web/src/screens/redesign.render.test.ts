@@ -214,3 +214,48 @@ test("Judge view (round 3, item 9): an answer the app used is never tagged 'not 
   const src = readFileSync(new URL("./Conversation.tsx", import.meta.url), "utf8");
   assert.match(src, /props\.used \? "used by the app"/);
 });
+
+test("Home (round 3, item 4): a paused conversation offers two choices, continue it or start a new one; a new one discards it unsaved", async () => {
+  const calls: string[] = [];
+  const html = home({ convoInProgress: true, onStartNew: noop });
+  assert.match(html, /A conversation is paused\./);
+  assert.match(html, /Continue it/);
+  assert.match(html, /Start a new one/);
+  assert.match(html, /nothing from it is saved/);
+  assert.doesNotMatch(home(), /Start a new one/, "nothing paused: no choices");
+  // the two buttons call the mic (continue) and start-new
+  const found: { onClick: () => void; label: string }[] = [];
+  const walk = (el: unknown): void => {
+    if (Array.isArray(el)) el.forEach(walk);
+    else if (el && typeof el === "object" && "props" in el) {
+      const e = el as { type: unknown; props: Record<string, unknown> };
+      if (e.type === "button" && typeof e.props.onClick === "function" && String(e.props.className).match(/primary-btn|secondary-btn/)) found.push({ onClick: e.props.onClick as () => void, label: String(e.props.className) });
+      walk(e.props.children);
+    }
+  };
+  walk(Home(homeProps({ convoInProgress: true, onMic: () => calls.push("continue"), onStartNew: () => calls.push("new") }) as never));
+  found.forEach((b) => b.onClick());
+  assert.deepEqual(calls, ["continue", "new"]);
+  // start new: the paused one is discarded (not saved), and a new conversation opens
+  const nav = await import("../nav.ts");
+  const paused = { ...nav.initialNav({ name: "home" }), convo: { key: 1, mode: "emergency" as const, pondId: "pond-1", listenFirst: false } };
+  const n = nav.startNew(paused, 2, null, true);
+  assert.equal(n.convo?.key, 2);
+  assert.equal(n.convo?.mode, "home");
+  assert.deepEqual(n.view, { name: "conversation" });
+  assert.match(app, /onStartNew=\{\(\) => \{[\s\S]*?clearConvo\(\);[\s\S]*?nav\.startNew\(/, "its saved copy is cleared; nothing is sent to the server");
+});
+
+test("conversation (round 3, item 10): the guidance card's next steps are shown in the card only, not again as chat lines", async () => {
+  const { cardLineIds } = await import("./Conversation.tsx");
+  const { L, line } = await import("../../../shared/speech/lines.ts");
+  const ids = cardLineIds([line(L.stepCheckTray), line(L.stepTech)]);
+  const turn = { id: 1, who: "app", lines: [L.heardOk, L.nextHead, L.stepCheckTray, L.stepTech, L.qSave].map(line) } as any;
+  const bubble = plain(renderToString(h(TurnView, { turn, judge: false, editable: false, editing: null, onEdit: noop, onCancelEdit: noop, onSubmitEdit: noop, hideIds: ids })));
+  assert.doesNotMatch(bubble, /What to check or do next|check tray|qualified aquaculture/);
+  assert.match(bubble, /Okay\./);
+  assert.match(bubble, /Shall I save/);
+  assert.equal(cardLineIds(null).size, 0, "no card shown: every line stays in the chat");
+  const src = read("./Conversation.tsx");
+  assert.match(src, /const inCard = cardLineIds\(guidanceShown \?/);
+});

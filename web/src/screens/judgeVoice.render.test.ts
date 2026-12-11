@@ -62,7 +62,7 @@ test("3. Judge view: the step's sample answers in the panel just under the quest
   assert.match(dock, /Choose a sample answer to continue/);
   // the mic is never switched off for Judge view: tapping only stops a listen in progress, so the answers cannot cross
   assert.doesNotMatch(conversation, /setDemo\(true\)[^\n]*judge|judge[^\n]*setDemo\(true\)/);
-  assert.match(readFileSync(new URL("../conversation/useConversation.ts", import.meta.url), "utf8"), /const demoSay = \(text: string, en\?: string\) => \{\s*if \(saving\.current\) return;\s*unpause\(\);\s*interrupt\(\);/);
+  assert.match(readFileSync(new URL("../conversation/useConversation.ts", import.meta.url), "utf8"), /const demoSay = \(text: string, en\?: string\) => \{\s*if \(blocked\(text\)\) return;\s*unpause\(\);\s*interrupt\(\);/);
   // no second block of sample sentences anywhere (Telugu mode has none)
   assert.doesNotMatch(conversation, /c\.demo && !judge/);
 });

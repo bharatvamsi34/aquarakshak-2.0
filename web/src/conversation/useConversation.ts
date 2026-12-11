@@ -10,6 +10,8 @@ import type { BrainHow, BrainUse } from "../../../shared/brain/explain.ts";
 import type { ListenFailure, Recognizer, Speaker } from "../speech/types.ts";
 import { glossFarmer } from "../../../shared/nlu/gloss.ts";
 import { ScreenAwake } from "../wakeLock.ts";
+import { speakLimitMs, speakWithin } from "./speakLimit.ts";
+import { detectIntent } from "../../../shared/nlu/understand.ts";
 
 export type Source = "mic" | "demo" | "typed" | "edited" | "button";
 
@@ -86,6 +88,8 @@ export function useConversation(o: ConversationOptions) {
   const pausedRef = useRef(!!o.restore);
   /** How many speak() calls are playing now. The microphone never opens while this is above zero (item 11). */
   const speakingNow = useRef(0);
+  /** True while the app looks something up (a past incident, the records): unlike a save, "stop" may end it. */
+  const lookingUp = useRef(false);
   /** The farmer's last words that said something (not a plain yes or no), which a reworded question may acknowledge. */
   const lastFarmer = useRef("");
 
@@ -166,12 +170,14 @@ export function useConversation(o: ConversationOptions) {
     // the AI brain looks something up: the screen shows "understanding", taps wait, and any miss means "nothing found"
     if (effect.type === "find_incident" || effect.type === "ask_records") {
       saving.current = true;
+      lookingUp.current = true;
       setStatus("understanding");
       try {
         if (effect.type === "find_incident") return { type: "incident_result", incident: await api.recall(effect.payload) };
         return { type: "ask_result", result: await api.ask(effect.payload) };
       } finally {
         saving.current = false;
+        lookingUp.current = false;
         setStatus("idle");
       }
     }
@@ -291,9 +297,11 @@ export function useConversation(o: ConversationOptions) {
         void lookup.finally(() => (pending = false));
         await speak(r.say);
         saving.current = true;
+        lookingUp.current = true;
         if (pending) setStatus("understanding");
         const incident = await lookup;
         saving.current = false;
+        lookingUp.current = false;
         setStatus((st) => (st === "understanding" ? "idle" : st));
         return apply({ type: "incident_result", incident }, null, undefined, turn === turnSeq.current ? turn : ++turnSeq.current);
       }
@@ -374,7 +382,9 @@ export function useConversation(o: ConversationOptions) {
     speakingNow.current++;
     setStatus("speaking");
     try {
-      await opts.current.speaker.speak(lines);
+      // a voice that does not start or finish in time for the lines' length is stopped: the lines are on screen,
+      // and the conversation goes on (to listening), never stuck on "speaking"
+      await speakWithin(() => opts.current.speaker.speak(lines), () => opts.current.speaker.stop(), speakLimitMs(lines));
     } finally {
       speakingNow.current = Math.max(0, speakingNow.current - 1);
     }
@@ -509,15 +519,18 @@ export function useConversation(o: ConversationOptions) {
     void apply({ type: "tap", value }, { text: te, source: "button", gloss: en });
   };
 
+  /** "ఆపు" is always taken, even while the app looks something up (never while a confirmed save is running). */
+  const blocked = (text: string) => saving.current && !(lookingUp.current && detectIntent(text) === "cancel");
+
   const demoSay = (text: string, en?: string) => {
-    if (saving.current) return;
+    if (blocked(text)) return;
     unpause();
     interrupt();
     setUsed((u) => (u.includes(text) ? u : [...u, text]));
     void apply({ type: "heard", text }, { text, source: "demo", gloss: en });
   };
   const typed = (text: string) => {
-    if (!text.trim() || saving.current) return;
+    if (!text.trim() || blocked(text)) return;
     unpause();
     interrupt();
     void apply({ type: "heard", text: text.trim() }, { text: text.trim(), source: "typed" });

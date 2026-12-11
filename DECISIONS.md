@@ -238,3 +238,22 @@ Stages 3 and 4 are one commit: the daily entry, the Home mic and the answers liv
   the app went on to use (the AI read it, or the app moved on) is tagged "used by the app". It keeps "not understood"
   only when the app's reply asks again (not understood, not heard, unclear number, impossible value, need a clear yes,
   medicine refused).
+
+### Group 3: a paused conversation, speech that never ends, the next steps shown once
+- **Paused conversation on Home (item 4).** The paused note now has two buttons: "Continue it" (the mic, as before) and
+  "Start a new one". Starting a new one stops the paused one's voice and microphone, clears its copy kept for a page
+  reload, and opens a new conversation the way the mic does. Nothing from the paused one is sent to the server: a save
+  happens only after a clear yes inside a conversation. A one-line note under the buttons says so. The big mic still
+  continues the paused one.
+- **Speech never stays on "speaking" (item 5).** Every reply is spoken with a time limit for its length: 6 seconds to
+  start, plus 120 ms per spoken Telugu character (slower than every voice in use), at most 90 seconds. At the limit the
+  voice is stopped and the conversation goes on as if it had finished: the lines are already on screen, and a reply that
+  asks something goes on to listening. One limit covers both "never started" and "never finished", because the voices
+  give no reliable start signal. "ఆపు": the mic tap already interrupts speaking, and typed or sample "ఆపు" was already
+  taken while speaking or while the AI reads an answer. The one gap was the past-incident and records lookups, when taps
+  waited: "ఆపు" (typed or tapped) is now taken then too, and stops the conversation with nothing saved. A save already
+  confirmed is never interrupted.
+- **Next steps shown once (item 10).** When the guidance card shows (at "shall I save?" and after), its "What to check
+  or do next" heading and steps are drawn only in the card, not also as chat lines. They are still spoken. Before the
+  card shows (for example in a follow-up that has no card), the lines stay in the chat. In an urgent reply the warning
+  line itself stays in the chat; its steps are in the card, in the urgent colour.

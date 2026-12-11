@@ -172,6 +172,8 @@ export function step(s: Session, input: Input, ctx: Ctx): Reply {
     if (s.step !== "asking") return out(s, ctx, []);
     return stepOld(s, input, ctx);
   }
+  // "ఆపు" while the app looks something up stops the conversation; nothing is saved (testing, round 3, item 5)
+  if ((s.step === "recalling" || s.step === "asking") && input.type === "heard" && detectIntent(input.text) === "cancel") return out({ ...s, step: "done", outcome: "cancelled" }, ctx, [line(L.cancelled)]);
   if (s.step === "saving" || s.step === "recalling" || s.step === "asking") return out(s, ctx, []);
   if (input.type === "nothing_heard") return retry(s, ctx, line(L.notHeard));
   if (input.type === "tap") return onTap(s, input.value, ctx);

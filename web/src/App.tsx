@@ -243,6 +243,14 @@ export function App() {
           convoInProgress={nav.inProgress(navState)}
           afterCallInProgress={nav.inProgress(navState) && navState.convo?.mode === "aftercall"}
           onMic={() => setNav((n) => nav.mic(n, Date.now(), selectedPondId, !!config?.brainKeySet && config?.brainFlow === "v2"))}
+          onStartNew={() => {
+            // the paused conversation is discarded without saving: its voice and mic stop, its saved copy is cleared
+            convoSpeech?.pause();
+            recognizer.abort();
+            speaker?.stop();
+            clearConvo();
+            setNav((n) => nav.startNew(n, Date.now(), selectedPondId, !!config?.brainKeySet && config?.brainFlow === "v2"));
+          }}
           onAfterCall={() => setScreen({ name: "afterIntro", pondId: selectedPondId })}
           onChecklist={() => openConversation("checklist", { pondId: selectedPondId, checklist: openTasks, listenFirst: false })}
           onAsk={config?.brainKeySet ? () => openConversation("ask", { pondId: selectedPondId, listenFirst: false }) : undefined}

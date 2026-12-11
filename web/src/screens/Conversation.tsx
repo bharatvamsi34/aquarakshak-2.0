@@ -192,6 +192,10 @@ export function Conversation(p: ConversationProps) {
   // The question is shown once: in the chat while it is being spoken (the panel shows only "speaking"), then in the
   // panel, where it is answered.
   const showCard = !!currentQ && !done && !speaking;
+  // The guidance card: once it shows, its "what to do next" steps are shown there only, not again as chat lines
+  // (they are still spoken) (testing, round 3, item 10).
+  const guidanceShown = !!s?.guidance && (s.step === "ask_save" || s.step === "saving" || s.step === "save_retry" || done);
+  const inCard = cardLineIds(guidanceShown ? s?.guidance?.next ?? [] : null);
   // Judge view: the voice stays Telugu, so the sample answers for this step are always offered (under the question),
   // tapped answers are labelled as tapped exactly as in demo mode, and the mic stays on. Telugu mode: no samples.
   const judgePhrases = judgeSamples(s?.step, judge, done, c.used, c.reply?.buttons ?? []);
@@ -277,6 +281,7 @@ export function Conversation(p: ConversationProps) {
                 judge={judge}
                 wordsKept={wordsKept(t, c.turns[i + 1])}
                 used={usedAnswer(t, c.turns[i + 1])}
+                hideIds={inCard}
                 hideLast={showCard && t.id === lastApp?.id}
                 editable={t.id === lastFarmerId && !done && c.status !== "saving"}
                 editing={editing}
@@ -294,7 +299,7 @@ export function Conversation(p: ConversationProps) {
               </div>
             )}
             {c.interim && <div className="bubble farmer interim">{c.interim}…</div>}
-            {s?.guidance && (s.step === "ask_save" || s.step === "saving" || s.step === "save_retry" || done) && (
+            {guidanceShown && s?.guidance && (
               <GuidancePanel g={s.guidance} showReported={mode === "emergency"} />
             )}
             {done && pond && (mode === "aftercall" || mode === "checklist") && <TechChecklist pondId={pond.id} refreshKey={c.turns.length} />}
@@ -436,6 +441,12 @@ export function wordsKept(t: Turn, next: Turn | undefined): boolean {
   return t.who === "farmer" && t.gloss === NOT_UNDERSTOOD && WORDS_KEPT_STEPS.includes(t.before.step) && next?.who === "app" && !isRetry(next.lines);
 }
 
+/** The ids of the chat lines the guidance card shows instead: its "what to do next" heading and steps. None when no
+ *  card is shown. */
+export function cardLineIds(next: readonly Line[] | null): ReadonlySet<string> {
+  return new Set(next ? ["next_head", ...next.map((l) => l.id)] : []);
+}
+
 /** The app's lines that ask again because an answer could not be used. */
 const ASKED_AGAIN = new Set(["not_understood", "not_heard", "ambiguous", "impossible", "need_clear_yes", "medical_refusal"]);
 
@@ -511,6 +522,8 @@ export function TurnView(props: {
   wordsKept?: boolean;
   /** the app used the answer (see usedAnswer): its gloss never says "not understood" */
   used?: boolean;
+  /** lines shown in the guidance card instead (cardLineIds): not drawn again in the chat */
+  hideIds?: ReadonlySet<string>;
   /** Judge view: a tapped sample answer is two lines (English, Telugu) with a small "Tapped" tag, no Edit */
   judge?: boolean;
   /** the last line is the current question, shown in the card instead */
@@ -524,7 +537,8 @@ export function TurnView(props: {
   const t = props.turn;
   const judge = !!props.judge;
   if (t.who === "app") {
-    const lines = props.hideLast ? t.lines.slice(0, -1) : t.lines;
+    const shown = props.hideLast ? t.lines.slice(0, -1) : t.lines;
+    const lines = props.hideIds?.size ? shown.filter((l) => !props.hideIds!.has(l.id)) : shown;
     if (lines.length === 0) return null;
     // consecutive past-incident lines become one recall card; every other line stays a line
     const groups: (Line | Line[])[] = [];
