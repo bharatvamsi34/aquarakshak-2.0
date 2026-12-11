@@ -186,3 +186,13 @@ Stages 3 and 4 are one commit: the daily entry, the Home mic and the answers liv
 - If the farmer says "no" to one piece, the old "say that step again" follows, and the remaining pieces wait until
   it is saved. "That's all" at that point ends After the call, and the remaining pieces are not saved: nothing is
   saved without a clear yes.
+
+### Group 4: the screen
+- **Judge panel, brain v2.** The natural-voice line is not shown, because natural voice is off in v2. The old
+  "AI understood" line is filled only by the old per-step call. In v2 it is left out, and "What the AI found"
+  shows the facts instead, so "nothing it could use" never appears beside found facts.
+- **ppm shown as mg/L.** An oxygen reading saved as ppm is shown and spoken as mg/L (the same number). This covers
+  Home, the pond card, the diary, the guidance card and the answers to questions. The reading saved in the database
+  is not changed. MPEDA's own wording ("4 ppm (ppm = mg/L)", "4–6 ppm") is kept, because it quotes the cited source.
+  Read-backs in the old flow (no key), where the farmer chose ppm, are unchanged.
+- **No step counter and no progress bar** in any mode. The flow's title tag and the pond stay at the top.

@@ -7,13 +7,14 @@ import { dateEn, dateTe, timeEn, timeTe } from "../format.ts";
 import { isLaterDated, LaterDated } from "../components/LaterDated.tsx";
 import { TechChecklist } from "../components/TechChecklist.tsx";
 import { MEDICINE_FLAG, READING_SOURCE, TECH_LABEL } from "../../../shared/engine/aftercall.ts";
-import { paramTe } from "../../../shared/speech/lines.ts";
+import { paramTe, shownUnit } from "../../../shared/speech/lines.ts";
 import type { Param } from "../../../shared/types.ts";
 import { BackButton } from "../components/BackButton.tsx";
 import { AlertIcon, ChevronRightIcon, ReplyIcon } from "../components/Icons.tsx";
 
 const PARAM_SHORT: Record<string, string> = { do: "DO", ph: "pH", temp: "Temp", salinity: "Salinity", ammonia: "Ammonia" };
-const unitShow = (u: string) => (u === "pH" ? "" : ` ${u}`);
+// old oxygen readings saved as ppm are shown as mg/L (the same number)
+const unitShow = (u: string, param?: string) => (u === "pH" ? "" : ` ${param ? shownUnit(param, u as Unit) : u}`);
 const istDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 type Pair = { te: string; en: string; tone?: string | null };
@@ -139,7 +140,7 @@ export function Entry({ item, onSummary }: { item: DiaryItem; onSummary: (diaryI
         <span className={`te-pair reading-line ${st}`}>
           <span className="te" lang="te">
             {paramTe(r.param as Param)} {r.value}
-            {unitShow(r.unit as Unit)} <small>· {timeTe(item.at)}</small>
+            {unitShow(r.unit as Unit, r.param)} <small>· {timeTe(item.at)}</small>
           </span>
           <span className="reading-note" lang="te">
             {st === "low" ? "4 కంటే తక్కువ: ప్రమాదం" : st === "ok" ? "4 కంటే తక్కువ కాదు" : "సూచన విలువ సెట్ చేయలేదు"}
@@ -147,7 +148,7 @@ export function Entry({ item, onSummary }: { item: DiaryItem; onSummary: (diaryI
           </span>
           <span className="en">
             {PARAM_SHORT[r.param] ?? r.param} {r.value}
-            {unitShow(r.unit as Unit)} · {timeEn(item.at)}:{" "}
+            {unitShow(r.unit as Unit, r.param)} · {timeEn(item.at)}:{" "}
             {st === "low" ? "Below 4 mg/L (MPEDA)" : st === "ok" ? "Not below 4 mg/L" : "Reference not yet configured"}
             {d.source === "farmer" ? ` · ${READING_SOURCE.en}` : ""}
           </span>
@@ -199,8 +200,8 @@ export function Entry({ item, onSummary }: { item: DiaryItem; onSummary: (diaryI
             <p className="entry-label" lang="te">మీరు చెప్పింది</p>
             <p className="en">Reported: {(rep?.symptoms ?? []).map((c) => SYMPTOMS.find((s) => s.code === c)?.en).filter(Boolean).join(", ") || "—"}</p>
             {rep?.text && <p className="farmer-words" lang="te">“{rep.text}”</p>}
-            <p lang="te">కొలతలు: {readings.length ? readings.map((r) => `${paramTe(r.param)} ${r.value}${unitShow(r.unit)}`).join(", ") : "లేవు"}</p>
-            <p className="en">Measured: {readings.length ? readings.map((r) => `${PARAM_SHORT[r.param]} ${r.value}${unitShow(r.unit)}`).join(", ") : "nothing"}</p>
+            <p lang="te">కొలతలు: {readings.length ? readings.map((r) => `${paramTe(r.param)} ${r.value}${unitShow(r.unit, r.param)}`).join(", ") : "లేవు"}</p>
+            <p className="en">Measured: {readings.length ? readings.map((r) => `${PARAM_SHORT[r.param]} ${r.value}${unitShow(r.unit, r.param)}`).join(", ") : "nothing"}</p>
             <p className="entry-label" lang="te">ఇచ్చిన సూచనలు</p>
             <p className="en">Next steps given:</p>
             <ol>
@@ -238,7 +239,7 @@ export function Entry({ item, onSummary }: { item: DiaryItem; onSummary: (diaryI
           </span>
           <span className="en">
             Follow-up · {timeEn(item.at)}: feeding {improved === true ? "improved" : improved === false ? "not improved" : "not said"}
-            {readings.length ? ` · ${readings.map((r) => `${PARAM_SHORT[r.param]} ${r.value}${unitShow(r.unit)}`).join(", ")}` : ""}
+            {readings.length ? ` · ${readings.map((r) => `${PARAM_SHORT[r.param]} ${r.value}${unitShow(r.unit, r.param)}`).join(", ")}` : ""}
             {d.closed ? " · concern closed" : " · concern still open"}
           </span>
         </span>

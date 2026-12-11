@@ -1,3 +1,4 @@
+import { shownUnit } from "../../../shared/speech/lines.ts";
 import type { PondOverview } from "../../../shared/types.ts";
 import { doStatus } from "../../../shared/safety.ts";
 import { dateEn, dateTe, dayIso } from "../format.ts";
@@ -50,7 +51,7 @@ export function PondCard({ pond, today = null, onOpen }: { pond: PondOverview; t
         </div>
         <div className={state ? `do-${state}` : ""}>
           {label("చివరి ఆక్సిజన్", "Last DO")}
-          <dd>{d ? <>{d.value} <small>{d.unit}</small></> : <span className="muted">—</span>}</dd>
+          <dd>{d ? <>{d.value} <small>{shownUnit("do", d.unit)}</small></> : <span className="muted">—</span>}</dd>
         </div>
         <div>
           {label("చివరి మేత", "Last feed")}

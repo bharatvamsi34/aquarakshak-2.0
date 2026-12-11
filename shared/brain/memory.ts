@@ -11,7 +11,7 @@ import { MEDICINE_FLAG } from "../engine/aftercall.ts";
 import { detectIntent, type PondRef } from "../nlu/understand.ts";
 import {
   composed, dateEn, digitParts, kgPart, line, L, PARAM_EN, paramPart, paramTe, plain, pondPart, quantityParts, recordHead, relDayEn, relDayParts,
-  relDayTeShow, unitParts, unitShow, type Line, type Part, type PondName,
+  relDayTeShow, unitParts, shownUnit, unitShow, type Line, type Part, type PondName,
 } from "../speech/lines.ts";
 
 // ---------- what the server sends back ----------
@@ -72,7 +72,8 @@ export function recordLine(r: AskRecord, today: string): Line {
   const dayEn = `${relDayEn(r.at, today)} (${dateEn(r.at)})`;
   switch (r.kind) {
     case "reading":
-      return composed("ask_reading", `${dayEn}: ${PARAM_EN[r.param]} ${r.value} ${unitShow(r.unit)}`, [...day, paramPart(r.param), ...digitParts(r.value), ...unitParts(r.unit)], `${dayTe}: ${paramTe(r.param)} ${r.value} ${unitShow(r.unit)}`);
+      const u = shownUnit(r.param, r.unit);
+      return composed("ask_reading", `${dayEn}: ${PARAM_EN[r.param]} ${r.value} ${unitShow(u)}`, [...day, paramPart(r.param), ...digitParts(r.value), ...unitParts(u)], `${dayTe}: ${paramTe(r.param)} ${r.value} ${unitShow(u)}`);
     case "feed":
       return composed("ask_feed", `${dayEn}: feed ${r.qtyKg} kg`, [...day, { te: "మేత" }, ...quantityParts(r.qtyKg), kgPart()], `${dayTe}: మేత ${r.qtyKg} కేజీలు`);
     case "concern":

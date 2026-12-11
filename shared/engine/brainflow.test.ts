@@ -535,3 +535,18 @@ test("item 10: the technician's words at the Home mic are split the same way onc
   assert.equal(r.session.tech?.text, steps[0]);
   assert.deepEqual(r.session.v2?.techQueue, [steps[1]]);
 });
+
+// ---------- fixes from testing, group 4 ----------
+
+test("item 13: old oxygen readings saved as ppm are said and shown as mg/L (the same number)", () => {
+  const recs: AskRecord[] = [
+    { id: "r:1", pondId: "pond-2", at: "2026-12-10T01:00:00.000Z", kind: "reading", param: "do", value: 4.9, unit: "ppm" },
+    { id: "r:2", pondId: "pond-2", at: "2026-12-11T01:00:00.000Z", kind: "reading", param: "do", value: 4.2, unit: "ppm" },
+  ];
+  const ask = start(ctx, { mode: "ask" });
+  for (const kind of ["latest", "trend"] as const) {
+    const r = step(ask.session, heard("రెండో చెరువులో ఆక్సిజన్", T({ kind: "question", question: { kind, param: "do", ponds: ["pond-2"], recordIds: [] } }, recs)), ctx);
+    assert.doesNotMatch(`${te(r)} ${en(r)}`, /ppm/, kind);
+    assert.match(en(r), /4\.2 mg\/L/, kind);
+  }
+});

@@ -95,6 +95,8 @@ export function unitParts(u: Unit): Part[] {
   return u === "pH" ? [] : [clip(UNIT_CLIP[u], UNIT_TE[u])];
 }
 export const unitShow = (u: Unit) => (u === "pH" ? "" : u);
+/** Old oxygen readings saved as ppm are shown and said as mg/L: for oxygen the number is the same (testing, item 13). */
+export const shownUnit = (param: Param | string, u: Unit): Unit => (param === "do" && u === "ppm" ? "mg/L" : u);
 const KG = clip("unit_kg", "కేజీలు");
 /** The recorded "కేజీలు", for sentences built elsewhere. */
 export const kgPart = (): Part => KG;
@@ -302,9 +304,9 @@ export function recall(d: RecallData, today: string): Line[] {
   const dox = d.lastDo
     ? composed(
         "recall_do",
-        `Last DO: ${d.lastDo.value} ${unitShow(d.lastDo.unit)}, ${relDayEn(d.lastDo.takenAt, today)} (${dateEn(d.lastDo.takenAt)}).`,
-        [LAST_DO, ...relDayParts(d.lastDo.takenAt, today), ...digitParts(d.lastDo.value), ...unitParts(d.lastDo.unit)],
-        `చివరి ఆక్సిజన్ (DO): ${relDayTeShow(d.lastDo.takenAt, today)}, ${d.lastDo.value} ${unitShow(d.lastDo.unit)}.`,
+        `Last DO: ${d.lastDo.value} ${unitShow(shownUnit("do", d.lastDo.unit))}, ${relDayEn(d.lastDo.takenAt, today)} (${dateEn(d.lastDo.takenAt)}).`,
+        [LAST_DO, ...relDayParts(d.lastDo.takenAt, today), ...digitParts(d.lastDo.value), ...unitParts(shownUnit("do", d.lastDo.unit))],
+        `చివరి ఆక్సిజన్ (DO): ${relDayTeShow(d.lastDo.takenAt, today)}, ${d.lastDo.value} ${unitShow(shownUnit("do", d.lastDo.unit))}.`,
       )
     : composed("recall_do", "Last DO: no record.", [LAST_DO, line("record_none").parts[0]], "చివరి ఆక్సిజన్: రికార్డు లేదు.");
   const concern = d.lastConcern

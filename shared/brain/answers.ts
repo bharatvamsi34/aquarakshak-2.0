@@ -9,7 +9,7 @@ import type { TurnQuestion } from "./turn.ts";
 import { askAnswer, type AskRecord } from "./memory.ts";
 import { composed, dateEn, digitParts, paramPart, paramTe, PARAM_EN, pondPart, relDayEn, relDayParts, relDayTeShow, unitParts, unitShow, type Line, type PondName } from "../speech/lines.ts";
 import { V, compareLower, compareSame } from "../speech/linesV2.ts";
-import { L, line } from "../speech/lines.ts";
+import { L, line, shownUnit } from "../speech/lines.ts";
 import { doStatus } from "../safety.ts";
 
 type ReadingRec = Extract<AskRecord, { kind: "reading" }>;
@@ -70,7 +70,8 @@ export function answerLines(q: TurnQuestion, records: AskRecord[], text: string,
   const mine = (id: string) => ctx.ponds.find((p) => p.id === id) ?? null;
   const asked = q.ponds.map(mine).filter((p): p is NonNullable<typeof p> => !!p);
   const recs = records.filter((r) => mine(r.pondId) && (!asked.length || asked.some((p) => p.id === r.pondId)));
-  const readings = recs.filter(isReading);
+  // old oxygen readings saved as ppm are said and shown as mg/L (the same number)
+  const readings = recs.filter(isReading).map((r) => ({ ...r, unit: shownUnit(r.param, r.unit) }));
   if (q.param && q.kind !== "records") {
     const param = q.param;
     const ponds = q.kind === "compare" ? (asked.length >= 2 ? asked : ctx.ponds) : asked;

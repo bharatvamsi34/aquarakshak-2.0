@@ -1,3 +1,4 @@
+import { shownUnit } from "../../../shared/speech/lines.ts";
 import type { ReactNode } from "react";
 import type { AppConfig, Concern, PondOverview } from "../../../shared/types.ts";
 import { doStatus } from "../../../shared/safety.ts";
@@ -181,7 +182,7 @@ function TodayPond({ pond }: { pond: PondOverview }) {
         <span className={`today-do ${state ?? ""}`}>
           <span className="dot" aria-hidden />
           <span lang="te">ఆక్సిజన్</span>
-          <span className="en">DO</span> {d.value} <small>{d.unit}</small>
+          <span className="en">DO</span> {d.value} <small>{shownUnit("do", d.unit)}</small>
         </span>
       ) : (
         <span className="today-do none">

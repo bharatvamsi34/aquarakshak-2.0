@@ -122,11 +122,9 @@ test("7. the conversation fills the screen: the pond and progress fixed at the t
   assert.match(conversation, /new ResizeObserver\(/);
 });
 
-test("8. the progress: one line with the step (Judge view: 'Step N of 7 · name' in English) and a thin seven-part bar", () => {
-  assert.match(conversation, /`Step \$\{stage \+ 1\} of \$\{STAGES\.length\} · \$\{stageEn\(STAGES\[stage\]\.en\)\}`/);
-  assert.match(conversation, /<span className="stage-now">/);
-  assert.match(css, /\.stages li > \* \{ display: none; \}/);
-  assert.match(css, /\.stages li\.now \{ background: var\(--accent\); \}/);
+test("8. no step counter and no progress bar in any mode (testing, item 14)", () => {
+  assert.doesNotMatch(conversation, /Step \$\{|STAGES|stage-now|className="stages"/);
+  assert.doesNotMatch(css, /\.stage-now|\.stages/);
 });
 
 test("9. no large empty gaps between messages: one gap on the spacing scale", () => {
@@ -158,4 +156,15 @@ test("10. a concern reported on the same day shows only the hint, no Check in no
   // a concern from an earlier day: Check in now in both
   assert.match(home(true, concern("2026-11-28T09:00:00.000Z")), /Check in now/);
   assert.match(home(false, concern("2026-11-28T09:00:00.000Z")), /Check in now/);
+});
+
+test("Judge view, brain v2: no natural voice line (testing, item 12)", () => {
+  assert.match(conversation, /\{p\.brain && !c\.v2 && \(\s*<NaturalVoicePanel/);
+});
+
+test("old oxygen readings saved as ppm are shown as mg/L on Home, the pond card, the diary and the guidance (testing, item 13)", () => {
+  for (const f of ["../screens/Home.tsx", "../components/PondCard.tsx", "../components/GuidancePanel.tsx", "../screens/Diary.tsx"]) {
+    const src = readFileSync(new URL(f, import.meta.url), "utf8");
+    assert.match(src, /shownUnit\(/, f);
+  }
 });

@@ -14,44 +14,6 @@ import { useJudge } from "../judge.ts";
 import { TechChecklist } from "../components/TechChecklist.tsx";
 import type { ListenFailure, Recognizer, Speaker, VoiceMode } from "../speech/types.ts";
 
-const STAGES = [
-  { te: "చెప్పండి", en: "Report" },
-  { te: "రికార్డు", en: "Recall" },
-  { te: "ప్రశ్నలు", en: "Investigate" },
-  { te: "కొలత", en: "Measure" },
-  { te: "సూచన", en: "Guide" },
-  { te: "సేవ్", en: "Save" },
-  { te: "ఫాలో-అప్", en: "Follow up" },
-];
-
-/** Judge view: the step's English name in the chip ("Investigate" shown as "Ask", as in the README). */
-const stageEn = (en: string) => (en === "Investigate" ? "Ask" : en);
-
-function stageOf(step: Step, saved: boolean): number {
-  if (saved) return 6;
-  switch (step) {
-    case "report": case "confirm_pond": case "ask_pond": return 0;
-    case "home": return 0;
-    case "ask_since": case "v2_history": case "recalling": return 1;
-    case "ask_feed_left": return 2;
-    case "daily_confirm": return 4;
-    case "ask_feed": case "confirm_feed": case "ask_tested": case "fu_feeding": case "fu_measured": return 2;
-    case "ask_reading": case "ask_param": case "ask_unit": case "confirm_reading": case "ask_more": return 3;
-    case "ask_save": return 4;
-    case "saving": case "save_retry": case "done": return 5;
-    default: return 0;
-  }
-}
-
-const MODE_STAGE: Record<Exclude<Mode, "emergency">, { te: string; en: string }> = {
-  followup: STAGES[6],
-  aftercall: { te: "టెక్నీషియన్ చెప్పింది", en: "After the technician call" },
-  checklist: { te: "చెక్‌లిస్ట్", en: "Checklist" },
-  ask: { te: "చెరువుల గురించి అడగండి", en: "Ask about my ponds" },
-  daily: { te: "ఈ రోజు వివరాలు", en: "Today's entry" },
-  home: { te: "చెప్పండి", en: "Listening" },
-};
-
 /** Each flow's own title and colour tag at the top of the conversation (item 13). */
 export const MODE_TITLE: Record<Mode, { te: string; en: string }> = {
   emergency: { te: "సమస్య చెప్పండి", en: "Report a problem" },
@@ -217,7 +179,6 @@ export function Conversation(p: ConversationProps) {
 
   const s = c.reply?.session;
   const pond = p.ponds.find((x) => x.id === (s?.pondId ?? s?.candidatePondId));
-  const stage = s ? stageOf(s.step, s.outcome === "saved") : 0;
   // the mode shown is the conversation's own: the Home mic (brain v2) becomes a report, a daily entry, a question
   const mode: Mode = s?.mode ?? p.mode;
   const lastFarmerId = [...c.turns].reverse().find((t) => t.who === "farmer")?.id;
@@ -243,28 +204,19 @@ export function Conversation(p: ConversationProps) {
     toEnd(true);
   }, [c.turns.length, c.reply?.buttons.length, c.interim, speaking, done]);
 
-  const stageTe = mode === "emergency" ? `${stage + 1}/${STAGES.length} · ${STAGES[stage].te}` : MODE_STAGE[mode].te;
-  const stageNowEn =
-    mode === "emergency" ? `Step ${stage + 1} of ${STAGES.length} · ${stageEn(STAGES[stage].en)}` : mode === "followup" ? `Step ${STAGES.length} of ${STAGES.length} · Follow up` : MODE_STAGE[mode].en;
   const thinking = c.status === "understanding" || (micState === "thinking" && c.status === "listening");
   const statusTe = c.paused ? "ఆపాను. కొనసాగించడానికి ప్లే నొక్కండి." : thinking ? "అర్థం చేసుకుంటున్నాను…" : c.status === "listening" ? "వింటున్నాను… మాట్లాడండి" : speaking ? "చెబుతున్నాను…" : c.status === "saving" ? "సేవ్ చేస్తున్నాను…" : "మైక్ నొక్కి మాట్లాడండి";
   const statusEn = c.paused ? "Paused. Tap play to go on." : thinking ? "Understanding what you said…" : c.status === "listening" ? "Listening… tap stop when done" : speaking ? "Speaking…" : c.status === "saving" ? "Saving…" : "Tap the mic and speak Telugu";
 
   return (
     <main className="screen convo">
-      {/* fixed at the top of the chat: the pond, the step, the progress */}
+      {/* fixed at the top of the chat: the flow and the pond (no step counter or progress bar: testing, item 14) */}
       <div className="convo-head">
         <div className="convo-tags">
           <span className={`mode-tag ${mode}`}>
             <span lang="te">{MODE_TITLE[mode].te}</span>
             <span className="en">{MODE_TITLE[mode].en}</span>
           </span>
-          {mode === "emergency" && (
-            <span className="stage-now">
-              <span lang="te">{stageTe}</span>
-              <span className="en">{stageNowEn}</span>
-            </span>
-          )}
         </div>
         <div className="convo-pond">
           <span className="convo-pond-name">
@@ -279,18 +231,6 @@ export function Conversation(p: ConversationProps) {
             )}
           </span>
         </div>
-        <ol className="stages" aria-label={mode === "emergency" ? `Step ${stage + 1} of ${STAGES.length}` : "Steps"}>
-          {(mode === "emergency" ? STAGES : [MODE_STAGE[mode]]).map((st, i) => (
-            <li
-              key={st.en}
-              className={mode === "followup" || mode !== "emergency" ? "now" : i < stage ? "past" : i === stage ? "now" : ""}
-              aria-current={(mode === "emergency" ? i === stage : true) ? "step" : undefined}
-            >
-              <span lang="te">{st.te}</span>
-              <span className="en">{st.en}</span>
-            </li>
-          ))}
-        </ol>
       </div>
 
       <div className="convo-scroll" ref={scrollRef} onScroll={(e) => {
@@ -303,7 +243,7 @@ export function Conversation(p: ConversationProps) {
             <div className="convo-info">
               <BrainPanel info={c.brainUse ? explainBrain(c.brainUse, p.ponds, p.brainModel ?? null) : null} />
               {c.v2 && <TurnFacts trace={c.turnTrace} ponds={p.ponds} />}
-              {p.brain && (
+              {p.brain && !c.v2 && (
                 <NaturalVoicePanel
                   on={!!p.naturalVoice}
                   voice={p.speaker.speaksFreeText?.() ?? false}

@@ -4,7 +4,7 @@ import { MPEDA_RULE } from "../mpedaRule.ts";
 import { useJudge } from "../judge.ts";
 import { timeEn, timeTe } from "../format.ts";
 import { READING_SOURCE } from "../../../shared/engine/aftercall.ts";
-import { L, line } from "../../../shared/speech/lines.ts";
+import { L, line, shownUnit } from "../../../shared/speech/lines.ts";
 import { AlertIcon, CheckIcon } from "./Icons.tsx";
 
 type Pair = Pick<Line, "te" | "en" | "tone">;
@@ -28,11 +28,11 @@ export function GuidancePanel({ g, showReported = true }: { g: Pick<Guidance, "r
           <strong lang="te">ఆక్సిజన్ తక్కువ: వెంటనే చర్య తీసుకోండి</strong>
           <span className="en">Low oxygen: act now</span>
           <span className="en">
-            Your reading {low.value} {low.unit} is below MPEDA's 4 ppm, so AquaRakshak marks it urgent.
+            Your reading {low.value} {shownUnit(low.param, low.unit)} is below MPEDA's 4 ppm, so AquaRakshak marks it urgent.
           </span>
           {judge && (
             <span className="rule-fired">
-              Rule fired: the one verified rule (MPEDA, dissolved oxygen). Why: the confirmed reading {low.value} {low.unit} is below 4 ppm (ppm = mg/L).
+              Rule fired: the one verified rule (MPEDA, dissolved oxygen). Why: the confirmed reading {low.value} {shownUnit(low.param, low.unit)} is below 4 ppm (ppm = mg/L).
             </span>
           )}
         </div>
@@ -59,7 +59,7 @@ export function GuidancePanel({ g, showReported = true }: { g: Pick<Guidance, "r
             {g.measured.map((r, i) => (
               <li key={i} className={`reading reading-${r.status}`}>
                 <span className="r-main">
-                  {judge ? (r.param === "do" ? "DO" : r.param === "ph" ? "pH" : r.param) : r.param === "do" ? "ఆక్సిజన్" : r.param === "ph" ? "పీహెచ్" : r.param} <b>{r.value}</b> {r.unit === "pH" ? "" : r.unit}
+                  {judge ? (r.param === "do" ? "DO" : r.param === "ph" ? "pH" : r.param) : r.param === "do" ? "ఆక్సిజన్" : r.param === "ph" ? "పీహెచ్" : r.param} <b>{r.value}</b> {r.unit === "pH" ? "" : shownUnit(r.param, r.unit)}
                   <small> · {judge ? timeEn(r.takenAt) : timeTe(r.takenAt)}</small>
                 </span>
                 {r.status === "low" && (
