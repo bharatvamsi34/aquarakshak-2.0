@@ -550,3 +550,76 @@ test("item 13: old oxygen readings saved as ppm are said and shown as mg/L (the 
     assert.match(en(r), /4\.2 mg\/L/, kind);
   }
 });
+
+// ---------- fixes from testing, third round ----------
+
+const R1 = "ఒకటో చెరువులో రొయ్యలు గట్టు దగ్గరకు వస్తున్నాయి, కొన్ని చనిపోయాయి. ఇప్పుడే ఆక్సిజన్ రెండు ఎనిమిది వచ్చింది";
+
+test("round 3, item 1: an unclear reading in a longer sentence keeps the pond and the signs; only the reading is asked again, then read back", () => {
+  const c = ctxOf({ brain: true });
+  const rs = run(start(c, { mode: "home" }), [
+    heard(R1, T({ kind: "problem", pond: "pond-1", symptoms: ["at_edge", "mortality"], tested: true, readings: [{ param: "do", value: 28, unit: null, time: null, yesterday: false }] })),
+    heard("రెండు పాయింట్ ఎనిమిది", T({ readings: [{ param: null as never, value: 2.8, unit: null, time: null, yesterday: false }] })),
+  ], c);
+  const r = rs[1];
+  assert.equal(r.say[0].id, "ambiguous", "the 'say it with point' line");
+  assert.equal(r.say.length, 1, "only the reading is asked again");
+  assert.equal(r.session.step, "ask_reading");
+  assert.equal(r.session.mode, "emergency", "not reset to the opening question");
+  assert.equal(r.session.pondId, "pond-1", "the pond is kept");
+  for (const sign of ["at_edge", "mortality"]) assert.ok(r.session.report?.symptoms.includes(sign), `the sign ${sign} is kept`);
+  assert.equal(r.session.report?.text, R1, "the farmer's words, exactly as said");
+  assert.equal(r.effect, null, "the history line waits for the reading");
+  const b = rs[2];
+  assert.equal(b.session.step, "confirm_reading", "'two point eight' is that oxygen reading, read back");
+  assert.match(en(b), /Pond 1 East: Oxygen \(DO\) 2\.8 mg\/L/);
+  // confirmed below 4: the urgent warning
+  const u = step(b.session, heard("అవును"), c);
+  assert.equal(u.say[0].id, "do_low");
+});
+
+test("round 3, item 1: the same with no AI answer; a bare number then is the oxygen reading; still unclear asks once more", () => {
+  const rs = run(start(ctx, { mode: "home" }), [heard(R1), heard("రెండు ఎనిమిది"), heard("రెండు పాయింట్ ఎనిమిది")]);
+  assert.equal(rs[1].session.pondId, "pond-1");
+  assert.ok(rs[1].session.report?.symptoms.includes("at_edge"));
+  assert.equal(rs[1].session.step, "ask_reading");
+  assert.equal(rs[2].session.step, "ask_reading", "still unclear: asked again");
+  assert.equal(rs[2].say.filter((l) => l.id === "ambiguous").length, 1, "the line once, not twice");
+  assert.equal(rs[3].session.step, "confirm_reading");
+  assert.match(en(rs[3]), /Oxygen \(DO\) 2\.8 mg\/L/);
+});
+
+test("round 3, item 1: 'later' instead of the reading moves on; nothing is guessed", () => {
+  const rs = run(start(ctx, { mode: "home" }), [heard(R1), tap("skip")]);
+  assert.equal(rs[2].session.readings.length, 0);
+  assert.notEqual(rs[2].session.step, "ask_reading");
+});
+
+const R2 = "రొయ్యలు మేత సరిగా తినడం లేదు, రెండు రోజుల నుంచి. నిన్న ఇరవై ఐదు కేజీలు వేశాను, సగం ట్రేలో మిగిలింది.";
+
+test("round 3, item 2: 'since when' comes from the since phrase: two days, not yesterday", async () => {
+  const { detectSinceDays, detectSincePhrase } = await import("../nlu/understand.ts");
+  assert.equal(detectSincePhrase(R2), 2);
+  assert.equal(detectSinceDays(R2), 2);
+  assert.equal(detectSinceDays("నిన్నటి నుంచి"), 1, "a since phrase with yesterday");
+  assert.equal(detectSinceDays("మొన్న"), 2, "no since phrase: as before");
+  // the AI said yesterday: the since phrase wins
+  const r = step(start(ctx, { mode: "home" }).session, heard(R2, T({ kind: "problem", symptoms: ["off_feed", "leftover_feed"], sinceDays: 1, feedKg: 25, feedLeft: true })), ctx);
+  assert.equal(r.session.since?.days, 2);
+  assert.ok(r.turnTrace?.rules.includes("since_from_phrase"));
+  // no AI answer: code reads the since phrase too
+  const p = step(start(ctx, { mode: "home" }).session, heard(R2), ctx);
+  assert.equal(p.session.since?.days, 2);
+});
+
+test("round 3, item 3: in the daily entry, 'oxygen not measured' said along the way is not asked again", () => {
+  const words = "ఒకటో చెరువులో ఈ రోజు ముప్పై కేజీలు మేత వేశాను, ఆక్సిజన్ ఇంకా కొలవలేదు";
+  const withAi = step(start(ctx, { mode: "home" }).session, heard(words, T({ kind: "daily", pond: "pond-1", feedKg: 30, tested: false })), ctx);
+  assert.equal(withAi.session.mode, "daily");
+  assert.equal(withAi.session.step, "daily_confirm", "straight to the read-back");
+  assert.doesNotMatch(en(withAi), /measure|oxygen today/i);
+  // no AI answer: the keyword reader asks the feed (as before), and then not the reading
+  const rs = run(start(ctx, { mode: "daily" }), [heard(words), heard("ముప్పై కేజీలు")]);
+  assert.equal(last(rs).session.step, "daily_confirm");
+  assert.doesNotMatch(all(rs), /oxygen today/i);
+});

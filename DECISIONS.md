@@ -200,3 +200,25 @@ Stages 3 and 4 are one commit: the daily entry, the Home mic and the answers liv
 ### From the live runs of this round
 - The follow-up read a reading back with the old line ("measured now (7:00 am)"), which ignored the time of day the
   farmer gave. A reading said along the way is now read back with the brain v2 line ("this morning").
+
+## Fixes from testing (third round)
+
+### Group 1: an unclear reading in a longer sentence, "since when", the daily entry
+- **An unclear reading keeps everything else (item 1).** When a reading is said as two bare digits ("ఆక్సిజన్ రెండు
+  ఎనిమిది"), the pond, the signs, the farmer's words and every other fact in the sentence are kept. The AI's own
+  value for that reading is dropped (code never guesses 2.8 or 28). The app holds a "reading to say again" and asks for it
+  with the existing "say it with point" line before anything else: before the pond question, the history line and every
+  other question. A bare number said next ("రెండు పాయింట్ ఎనిమిది") is taken as that same reading (oxygen, if oxygen
+  was named) and read back as usual; nothing is saved without a clear yes. If it is unclear again, the same line is said
+  once more (not twice in one reply). "Later", a skip or a plain no drops the reading and moves on. Since the farmer said
+  a reading was taken, "did you test?" is not asked. On a read-back ("no, రెండు ఎనిమిది") the old "not clear" retry is
+  kept, as nothing else is lost there.
+- **"Since when" from the since phrase (item 2).** Code splits the sentence at punctuation and reads "since" from the part
+  carrying నుంచి / నుండి (and their joined spellings, "since"). Only when no part has one does it fall back to the whole
+  sentence, as before. When the AI's value differs from the phrase's, the phrase wins (new Judge note
+  `since_from_phrase`). With no "since" from the AI, code takes the phrase itself. This reader is shared, so the no-key
+  flow's "since when" answer also reads the phrase first: a bug fix, not a change of behaviour for any sentence without
+  both a since phrase and another day word.
+- **The daily entry does not ask for oxygen already said to be not measured (item 3).** "ఆక్సిజన్ ఇంకా కొలవలేదు" (or
+  the AI's tested = no with no reading) marks the reading as asked. A new word list (`NOT_MEASURED`) covers the spoken
+  forms, so it works with no AI answer too. In a problem report the same words set "tested: no".

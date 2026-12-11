@@ -196,7 +196,27 @@ export function sinceEnglish(text: string): string {
 }
 
 /** "since when" answer → days, when the words say it plainly. The farmer's own words are always kept too. */
+/** The words that mark a "since when" phrase ("రెండు రోజుల నుంచి"). */
+const SINCE_MARKS = ["నుంచి", "నుండి", "నుంచే", "నుండే", "నుంచీ", "నుండీ", "రోజుల్నుంచి", "రోజులనుంచి", "రోజులనుండి", "పొద్దున్నుంచి", "నిన్నటినుంచి", "నిన్నటి నుంచి", "since", "for the last", "for the past"];
+
+/**
+ * "Since when", from the phrase that says it ("రెండు రోజుల నుంచి"), not from another part of the sentence
+ * ("నిన్న ఇరవై ఐదు కేజీలు వేశాను" is when the feed was given). Null when no part of the sentence carries a since word.
+ */
+export function detectSincePhrase(text: string): number | null {
+  for (const part of text.split(/[,.;!?।\n]+/)) {
+    if (!hasAny(normalize(part), SINCE_MARKS)) continue;
+    const d = sinceIn(part);
+    if (d !== null) return d;
+  }
+  return null;
+}
+
 export function detectSinceDays(text: string): number | null {
+  return detectSincePhrase(text) ?? sinceIn(text);
+}
+
+function sinceIn(text: string): number | null {
   const norm = normalize(text);
   if (hasAny(norm, ["ఈ రోజు", "ఈరోజు", "ఇవాళ", "ఇవ్వాళ", "today", "ఉదయం నుంచి", "పొద్దున్నుంచి", "this morning"])) return 0;
   if (hasAny(norm, ["మొన్న", "day before yesterday"])) return 2;
@@ -219,4 +239,13 @@ export const CANNOT_MEASURE = [
 ];
 export function detectCannotMeasure(text: string): boolean {
   return hasAny(normalize(text), CANNOT_MEASURE);
+}
+
+/** "Oxygen was not measured" (today, so far): the reading is not asked for again in the daily entry. */
+export const NOT_MEASURED = [
+  "కొలవలేదు", "కొలవలేదండి", "కొలవ లేదు", "కొలవలేదు ఇంకా", "కొలిచి చూడలేదు", "టెస్ట్ చేయలేదు", "టెస్ట్ చెయ్యలేదు", "పరీక్ష చేయలేదు",
+  "పరీక్ష చెయ్యలేదు", "చెక్ చేయలేదు", "చెక్ చెయ్యలేదు", "not measured", "not tested", "didn't measure", "did not measure", "haven't measured",
+];
+export function detectNotMeasured(text: string): boolean {
+  return hasAny(normalize(text), NOT_MEASURED);
 }

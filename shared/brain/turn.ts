@@ -10,7 +10,7 @@ import type { Param, Unit } from "../types.ts";
 import { UNITS_FOR } from "../safety.ts";
 import { scanNumbers } from "../nlu/numbers.ts";
 import { normalize } from "../nlu/text.ts";
-import { detectSinceDays, type PondRef } from "../nlu/understand.ts";
+import { detectSinceDays, detectSincePhrase, type PondRef } from "../nlu/understand.ts";
 import { CARDINALS, INTENT_WORDS, MEDICINE_WORDS, ORDINALS, SIDES } from "../nlu/lexicon.ts";
 import { PARAMS, SYMPTOM_CODES, UNITS } from "./understanding.ts";
 import { FARM_ENGLISH } from "./reword.ts";
@@ -179,7 +179,7 @@ export function parseTurn(raw: unknown): Turn | null {
 /** Why code dropped a fact, or decided something itself. Shown in Judge view. */
 export type TurnRule =
   | "bad_shape" | "pond_unknown" | "number_not_said" | "time_not_said" | "time_in_future" | "unit_not_valid"
-  | "since_not_said" | "link_failed" | "link_not_said" | "question_pond_unknown" | "steps_not_exact";
+  | "since_not_said" | "since_from_phrase" | "link_failed" | "link_not_said" | "question_pond_unknown" | "steps_not_exact";
 
 export const TURN_RULE_EN: Record<TurnRule, string> = {
   bad_shape: "The AI answer was not in the expected form, so the keyword parser was used",
@@ -189,6 +189,7 @@ export const TURN_RULE_EN: Record<TurnRule, string> = {
   time_in_future: "The time of day given is later than now, so the reading is taken as measured now",
   unit_not_valid: "The AI gave a unit that does not fit that reading, so it was dropped",
   since_not_said: "The AI gave a 'since when' the farmer did not say, so the farmer's own words are kept instead",
+  since_from_phrase: "The AI's 'since when' was not the one in the farmer's 'since' phrase (నుంచి), so the phrase is used",
   link_failed: "The AI's linking sentence failed a check, so it is not spoken",
   link_not_said: "The AI's linking sentence named something the farmer did not say, so it is not spoken",
   question_pond_unknown: "The AI named a pond in the question that is not one of this farmer's, so it was ignored",
@@ -251,7 +252,12 @@ export function checkTurn(t: Turn, text: string, ponds: PondRef[], ctx: { now: s
     feedKg = null;
   }
   let sinceDays = t.sinceDays;
-  if (sinceDays !== null && !(saidNumber(sinceDays) || detectSinceDays(text) === sinceDays)) {
+  // the farmer's own "since" phrase ("రెండు రోజుల నుంచి") wins over any other day in the sentence (testing, item 2)
+  const phrase = detectSincePhrase(text);
+  if (sinceDays !== null && phrase !== null && sinceDays !== phrase) {
+    notes.push("since_from_phrase");
+    sinceDays = phrase;
+  } else if (sinceDays !== null && !(saidNumber(sinceDays) || detectSinceDays(text) === sinceDays)) {
     notes.push("since_not_said");
     sinceDays = null;
   }

@@ -73,7 +73,7 @@ Return JSON:
 - kind: what the latest words are: "problem" (something is wrong at a pond), "daily" (a routine entry: feed given, a reading, with no problem), "question" (asks about the ponds' past records), "technician" (repeats what the technician advised), "none" (only answers the app's question, or none of these).
 - pond: the id of the pond the farmer's words name (ordinal, number with a pond word, or side). Never guess it from the records. Else null.
 - symptoms: codes for problems the farmer reports: ${symptomList}. Empty if none.
-- sinceDays: days since the problem started, only if the farmer says it (today 0, yesterday 1, day before yesterday 2, "three days" 3). Else null.
+- sinceDays: days since the problem started, only if the farmer says it (today 0, yesterday 1, day before yesterday 2, "three days" 3). Else null. Take it from the phrase with "నుంచి" / "నుండి" ("రెండు రోజుల నుంచి" is 2), never from another part of the sentence ("నిన్న ఇరవై ఐదు కేజీలు వేశాను" says when the feed was given, not when the problem started).
 - feedKg: the feed amount in kg the farmer says was given, exactly as said. Else null.
 - feedLeft: true if the farmer says feed was left over in the check tray or the prawns did not eat it; false if the farmer says the tray was empty or they ate it all. Else null.
 - tested: true if the farmer says they tested or measured the water; false if the farmer says they did not. Else null.

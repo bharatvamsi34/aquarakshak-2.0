@@ -102,6 +102,8 @@ export interface V2State {
   techSteps?: string[] | null;
   /** The pieces of the technician's advice still to read back and save, one at a time (item 10). */
   techQueue?: string[];
+  /** A reading said so it could be read two ways ("రెండు ఎనిమిది"): asked again, with "point", before anything else. */
+  redo?: { param: Param | null } | null;
 }
 
 export interface ChecklistItem {

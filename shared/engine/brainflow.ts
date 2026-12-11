@@ -7,7 +7,7 @@
 
 import type { Concern, Param, Unit } from "../types.ts";
 import { doStatus, isPossible } from "../safety.ts";
-import { detectCannotMeasure, detectFeeding, detectFeedKg, detectIntent, detectParam, detectPond, detectReadings, detectSinceDays, detectSymptoms, yesNo, type YesNo } from "../nlu/understand.ts";
+import { detectCannotMeasure, detectFeeding, detectFeedKg, detectIntent, detectNotMeasured, detectParam, detectPond, detectReadings, detectSinceDays, detectSincePhrase, detectSymptoms, yesNo, type YesNo } from "../nlu/understand.ts";
 import { SYMPTOMS } from "../nlu/lexicon.ts";
 import { normalize } from "../nlu/text.ts";
 import { checkSteps, checkTurn, parseTurn, TIME_WORDS, YESTERDAY_WORDS, timeToIso, type CheckedTurn, type TimeOfDay, type TurnRule } from "../brain/turn.ts";
@@ -116,7 +116,7 @@ export function prompt(s: Session, ctx: Ctx): Line[] {
     case "ask_feed": return [s.mode === "daily" ? V.qFeedToday() : line(L.qFeed)];
     case "ask_feed_left": return [V.qFeedLeft()];
     case "ask_tested": return [line(L.qTested)];
-    case "ask_reading": return [s.mode === "daily" ? V.qReadingToday() : V.qReadingWhen()];
+    case "ask_reading": return v.redo ? [line(L.ambiguous)] : [s.mode === "daily" ? V.qReadingToday() : V.qReadingWhen()];
     case "ask_param": return [line(L.qParam)];
     case "confirm_feed":
     case "confirm_reading": {
@@ -308,6 +308,9 @@ function absorb(s: Session, text: string, facts: CheckedTurn | null, ctx: Ctx, h
     if (!n.report) n = { ...n, report: { text, symptoms } };
     else if (symptoms.some((c) => !n.report!.symptoms.includes(c))) n = { ...n, report: { ...n.report, symptoms: SYMPTOMS.map((x) => x.code).filter((c) => n.report!.symptoms.includes(c) || symptoms.includes(c)) } };
     if (!n.since && facts?.sinceDays != null) n = { ...n, since: { text, days: facts.sinceDays } };
+    // no "since" from the AI: the farmer's own since phrase ("రెండు రోజుల నుంచి"), read by code
+    const phrase = !n.since ? detectSincePhrase(text) : null;
+    if (phrase !== null) n = { ...n, since: { text, days: phrase } };
     if (v.feedLeft === null && facts?.feedLeft != null) v = { ...v, feedLeft: facts.feedLeft };
     if (v.feedLeft === null && n.report?.symptoms.includes("leftover_feed")) v = { ...v, feedLeft: true };
   }
@@ -347,6 +350,10 @@ function takeSide(s: Session, text: string, facts: CheckedTurn | null): Session 
     n = { ...n, tested: n.readings.length ? n.tested : false };
     v = { ...v, asked: [...new Set([...v.asked, "tested", "reading"])] };
   }
+  // "oxygen not measured yet": in the daily entry, "did you measure oxygen today?" is not asked (testing, item 3)
+  const noReading = (facts?.tested === false && !facts.readings.length) || detectNotMeasured(text);
+  if (n.mode === "daily" && noReading && !v.daily.readings.length && !v.asked.includes("reading")) v = { ...v, asked: [...v.asked, "reading"] };
+  if (n.mode === "emergency" && n.tested === null && noReading && !n.readings.length) n = { ...n, tested: false };
   if (n.mode === "emergency") {
     if (!n.since && facts?.sinceDays != null) n = { ...n, since: { text, days: facts.sinceDays } };
     if (v.feedLeft === null && facts?.feedLeft != null) v = { ...v, feedLeft: facts.feedLeft };
@@ -377,7 +384,7 @@ function onHeard(s0: Session, text: string, intent: ReturnType<typeof detectInte
 
   const skip = intent === "skip" || !text;
   const h = skip ? { readings: [], noParam: null, ambiguous: false, impossible: false } : readingsIn(text, facts, s0, ctx);
-  if (h.ambiguous) return retry(s0, ctx, line(L.ambiguous));
+  if (h.ambiguous) return KEEP_ON_UNCLEAR.includes(s0.step) ? unclearReading(s0, text, facts, ctx) : retry(s0, ctx, line(L.ambiguous));
   // every fact in this answer goes into the checklist, whatever question was open (item 3)
   const s = skip ? s0 : takeSide(s0, text, facts);
   // "the meter is broken": the reading is skipped, never asked for (item 4)
@@ -442,6 +449,21 @@ function onHeard(s0: Session, text: string, intent: ReturnType<typeof detectInte
       return next(gotKg || s.mode === "daily" || aboutElse ? a : { ...a, feed: { text, kg: null } }, ctx);
     }
     case "ask_reading": {
+      const redo = v2of(s).redo;
+      if (redo) {
+        // the reading said again with "point": a bare number is that same reading (oxygen, if oxygen was said)
+        const clear = withV2(s, { redo: null, asked: [...new Set([...v2of(s).asked, "reading"])] });
+        if (skip || (!h.readings.length && h.noParam === null && yn() === "no")) return next(clear, ctx);
+        if (!h.readings.length && h.noParam !== null && redo.param) {
+          if (!isPossible(redo.param, h.noParam)) return retry(s, ctx, line(L.impossible));
+          const c = readingConfirm(redo.param, h.noParam, null, null, false, ctx);
+          const v = v2of(clear);
+          return next(s.mode === "daily" ? withV2(clear, { daily: { ...v.daily, readings: [...v.daily.readings, c] } }) : withV2(clear, { confirms: [...v.confirms, c] }), ctx);
+        }
+        if (h.readings.length) return next(absorb(clear, text, facts, ctx, h), ctx);
+        if (h.noParam !== null) return goto({ ...clear, pending: { param: null, value: h.noParam, unit: null } }, ctx, "ask_param");
+        return retry(s, ctx, line(L.notUnderstood));
+      }
       if (skip) return next(withV2(s, { asked: [...v2of(s).asked, "reading"] }), ctx);
       if (h.impossible && !h.readings.length) return retry(s, ctx, line(L.impossible));
       if (h.noParam !== null && !h.readings.length) return goto({ ...s, pending: { param: null, value: h.noParam, unit: null } }, ctx, "ask_param");
@@ -577,6 +599,8 @@ function fromRecords(s: Session, ctx: Ctx): { s: Session; say: Line[] } {
 function next(s0: Session, ctx: Ctx, before: Line[] = []): Reply {
   let s = s0;
   const v = v2of(s);
+  // 0. a reading that was not clear: asked again before anything else (testing, item 1)
+  if (v.redo) return goto(s, ctx, "ask_reading", before);
   // 1. a number waiting to be read back
   if (v.confirms.length) {
     if (!s.pondId) return askPond(s, ctx, before);
@@ -728,8 +752,32 @@ function fromHome(s: Session, text: string, facts: CheckedTurn | null, records: 
   const mode: Mode = kind === "daily" ? "daily" : "emergency";
   const n: Session = { ...s, mode, step: "report" };
   const h = readingsIn(text, facts, n, ctx);
-  if (h.ambiguous) return retry(n, ctx, line(L.ambiguous));
-  return next(absorb(n, text, facts, ctx, h), ctx);
+  if (h.ambiguous) return unclearReading(n, text, facts, ctx);
+  return next(takeSide(absorb(n, text, facts, ctx, h), text, facts), ctx);
+}
+
+/** Where an unclear reading inside a longer answer keeps everything else that was said (testing, item 1). */
+const KEEP_ON_UNCLEAR: Step[] = ["report", "ask_pond", "ask_since", "ask_feed", "ask_feed_left", "ask_tested", "ask_reading", "v2_history"];
+
+/**
+ * A reading said so it could be read two ways ("ఆక్సిజన్ రెండు ఎనిమిది": 2.8 or 28). Nothing else is lost: the pond,
+ * the signs and every other fact in the sentence are kept, and only the reading is asked for again, with "point",
+ * before the history line and every other question. Code never guesses which number was meant.
+ */
+function unclearReading(s: Session, text: string, facts: CheckedTurn | null, ctx: Ctx): Reply {
+  // asked again and still unclear: the same "say it with point" line, once
+  if (v2of(s).redo) return out({ ...s, failures: s.failures + 1 }, ctx, prompt(s, ctx));
+  const hit = detectReadings(text).find((x) => x.value.kind === "ambiguous" && x.value.reason === "split_digits");
+  const rest = facts ? { ...facts, readings: [] } : null;
+  const none: Heard = { readings: [], noParam: null, ambiguous: false, impossible: false };
+  let n = takeSide(absorb(s, text, rest, ctx, none), text, rest);
+  if (s.step === "ask_pond" && !n.pondId) {
+    const pm = detectPond(text, ctx.ponds, true);
+    if (pm.kind === "one") n = withV2({ ...n, pondId: pm.id, candidatePondId: pm.id }, { pondSure: true });
+  }
+  // a reading was taken, so "did you test?" is answered
+  n = withV2({ ...n, tested: true, failures: 0 }, { redo: { param: hit?.param ?? null } });
+  return next(n, ctx);
 }
 
 // ---------- After the call, with brain v2: the advice in steps (item 10) ----------
