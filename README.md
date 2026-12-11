@@ -123,7 +123,8 @@ Every flow speaks first, then listens, and never listens while it speaks. A **pa
 Two more conversations come from these:
 
 - the **next-day follow-up** for an open problem ("are they eating well now?", any new reading, "did the advice
-  help?");
+  help?"). A concern closes only when feeding has improved and a confirmed oxygen reading is 4 or more. "Improved"
+  with no oxygen reading is saved, but the concern stays open and under Needs attention for the next day;
 - the **checklist**, which walks through the technician's steps.
 
 ## The three verdict levels

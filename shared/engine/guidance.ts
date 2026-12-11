@@ -43,6 +43,15 @@ export function assess(r: ConfirmedReading): AssessedReading {
   return { ...r, status: "no_reference" };
 }
 
+/**
+ * A follow-up closes its concern only when feeding has improved AND a confirmed oxygen reading says DO is not low
+ * (4 mg/L or more, MPEDA). "Improved" with no oxygen reading keeps the concern open, to be asked again the next day.
+ * Used by the conversation (what is said) and by the server (what is saved), so the two always agree.
+ */
+export function followupCloses(feedingImproved: boolean | null, g: Pick<Guidance, "doAssessed" | "doLow">): boolean {
+  return feedingImproved === true && g.doAssessed && !g.doLow;
+}
+
 export function buildGuidance(g: GuidanceInput): Guidance {
   const reported: Line[] = [];
   for (const code of g.symptoms) {

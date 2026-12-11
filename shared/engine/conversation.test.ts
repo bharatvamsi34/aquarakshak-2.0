@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { start, step, type Ctx, type Input, type Reply, type Session } from "./conversation.ts";
-import { buildGuidance } from "./guidance.ts";
+import { buildGuidance, followupCloses } from "./guidance.ts";
 import { doStatus, FORBIDDEN_GUIDANCE_WORDS } from "../safety.ts";
 import type { PondOverview } from "../types.ts";
 
@@ -234,6 +234,39 @@ test("follow-up: asks about feeding and readings, then saves to the same pond", 
   assert.equal(eff?.type === "save_followup" && eff.payload.feedingImproved, true);
   const done = step(last(rs).session, { type: "save_result", ok: true }, ctx);
   assert.match(said(done), /ముగించాను/);
+});
+
+test("follow-up: improved but no oxygen reading is saved, the concern stays open, and the app says it will check again tomorrow", () => {
+  const concern = { id: 9, pondId: "pond-2", openedAt: "2026-11-27T13:00:00.000Z", status: "open" as const, symptoms: ["off_feed"], summaryEn: "Prawns off-feed.", summaryTe: "రొయ్యలు మేత తినడం లేదు.", closedAt: null, isSample: false };
+  const rs = run([heard("బాగా తింటున్నాయి"), heard("లేదు"), heard("అవును")], start(ctx, { mode: "followup", concern }));
+  const eff = last(rs).effect;
+  assert.equal(eff?.type, "save_followup", said(last(rs)));
+  assert.equal(eff?.type === "save_followup" && eff.payload.feedingImproved, true);
+  assert.deepEqual(eff?.type === "save_followup" && eff.payload.readings, []);
+  const done = step(last(rs).session, { type: "save_result", ok: true }, ctx);
+  assert.equal(done.session.outcome, "saved");
+  assert.match(said(done), /Oxygen was not measured, so the concern stays open\. I will check again tomorrow\./);
+  assert.match(said(done), /ఆక్సిజన్ కొలవలేదు/);
+  assert.doesNotMatch(said(done), /ముగించాను|closed/);
+});
+
+test("follow-up: a concern closes only when feeding improved and a confirmed oxygen reading is 4 or more", () => {
+  const concern = { id: 9, pondId: "pond-2", openedAt: "2026-11-27T13:00:00.000Z", status: "open" as const, symptoms: ["off_feed"], summaryEn: "Prawns off-feed.", summaryTe: "రొయ్యలు మేత తినడం లేదు.", closedAt: null, isSample: false };
+  const finish = (answers: string[]) => {
+    const rs = run(answers.map(heard), start(ctx, { mode: "followup", concern }));
+    assert.equal(last(rs).effect?.type, "save_followup", said(last(rs)));
+    return said(step(last(rs).session, { type: "save_result", ok: true }, ctx));
+  };
+  // improved + oxygen 4.0 confirmed: closed
+  assert.match(finish(["అవును", "అవును", "ఆక్సిజన్ నాలుగు", "mg/L", "అవును", "లేదు", "అవును"]), /This concern is now closed/);
+  // not improved + oxygen 5.2: open, the usual line
+  assert.match(finish(["లేదు", "అవును", "ఆక్సిజన్ 5.2", "mg/L", "అవును", "లేదు", "అవును"]), /The concern stays open; I will ask again tomorrow/);
+  // the rule itself
+  assert.equal(followupCloses(true, { doAssessed: true, doLow: false }), true);
+  assert.equal(followupCloses(true, { doAssessed: false, doLow: false }), false, "improved, no oxygen reading");
+  assert.equal(followupCloses(true, { doAssessed: true, doLow: true }), false, "improved, oxygen below 4");
+  assert.equal(followupCloses(false, { doAssessed: true, doLow: false }), false, "not improved");
+  assert.equal(followupCloses(null, { doAssessed: true, doLow: false }), false, "feeding not known");
 });
 
 test("save failure keeps the data and offers a retry", () => {

@@ -296,3 +296,14 @@ Stages 3 and 4 are one commit: the daily entry, the Home mic and the answers liv
 - **Urgent from today's saved reading (item 5).** When the verdict is urgent because of an oxygen reading already saved
   in the last three hours, the existing "today's oxygen is already in the records" line with its value is said first,
   then the warning. It was computed before, but dropped on the urgent path.
+
+## Final fix: when a follow-up closes a concern
+
+- **The rule, in one place** (`followupCloses` in `shared/engine/guidance.ts`): a concern closes only when feeding has
+  improved **and** a confirmed oxygen reading is 4 mg/L or more, with none below 4. The conversation (what is said)
+  and the server (what is saved) both use it, so they cannot disagree.
+- **Improved, but oxygen not measured:** the follow-up is saved, the concern stays open, and the app says "Saved.
+  Oxygen was not measured, so the concern stays open. I will check again tomorrow." The concern stays under Needs
+  attention, so Home does not show "all clear", and it is asked about again the next day.
+- A pH reading alone does not close a concern: only oxygen has a verified reference.
+- The new line has no recorded clip, like the other new lines: a laptop with no Telugu voice shows it on screen.

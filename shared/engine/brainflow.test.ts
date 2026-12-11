@@ -819,3 +819,32 @@ test("round 4, item 5: an urgent verdict from a reading saved today says 'today'
   assert.equal(r.session.step, "ask_save");
   assert.equal(r.session.v2?.verdict, "urgent");
 });
+
+test("final fix: in the brain v2 follow-up, 'improved' with no oxygen reading stays open; improved with oxygen 4 or more closes", () => {
+  const first = start(ctx, { mode: "followup", concern: CONCERN });
+  // eating well, not measured, save
+  const open = run(first, [
+    heard("బాగా తింటున్నాయి", T({ yesNo: "yes" })),
+    heard("లేదు, కొలవలేదు", T({ yesNo: "no" })),
+    heard("అవును"),
+  ]);
+  const eff = last(open).effect;
+  assert.equal(eff?.type, "save_followup", en(last(open)));
+  if (eff?.type === "save_followup") {
+    assert.equal(eff.payload.feedingImproved, true);
+    assert.deepEqual(eff.payload.readings, []);
+  }
+  const openDone = step(last(open).session, { type: "save_result", ok: true }, ctx);
+  assert.match(en(openDone), /Oxygen was not measured, so the concern stays open\. I will check again tomorrow\./);
+  assert.doesNotMatch(en(openDone), /closed/);
+  // eating well and oxygen 5.2 confirmed: closed
+  const closed = run(first, [
+    heard("బాగా తింటున్నాయి", T({ yesNo: "yes" })),
+    heard("ఆక్సిజన్ 5.2", T({ readings: [{ param: "do", value: 5.2, unit: null, time: null, yesterday: false }] })),
+    heard("అవును"),
+    heard("లేదు", T({ yesNo: "no" })),
+    heard("అవును"),
+  ]);
+  assert.equal(last(closed).effect?.type, "save_followup", en(last(closed)));
+  assert.match(en(step(last(closed).session, { type: "save_result", ok: true }, ctx)), /This concern is now closed/);
+});

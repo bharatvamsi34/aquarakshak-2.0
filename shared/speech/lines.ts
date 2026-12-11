@@ -370,6 +370,19 @@ export function cannotListen(): Line {
 }
 
 /** A Telugu+English pair that is not spoken from a clip (farmer's own words, sample text). */
+/**
+ * Follow-up saved when feeding improved but oxygen was not measured: the concern stays open and is asked again
+ * tomorrow. A new line with no recorded clip (a laptop with no Telugu voice shows it on screen).
+ */
+export function fuOpenNoDo(): Line {
+  return plain(
+    "fu_open_no_do",
+    "సేవ్ అయింది. ఆక్సిజన్ కొలవలేదు, కాబట్టి సమస్య ఇంకా తెరిచే ఉంది. రేపు మళ్ళీ అడుగుతాను.",
+    "Saved. Oxygen was not measured, so the concern stays open. I will check again tomorrow.",
+    "ok",
+  );
+}
+
 export function plain(id: string, te: string, en: string, tone?: Line["tone"]): Line {
   return { id, te, en, parts: [{ te }], tone };
 }

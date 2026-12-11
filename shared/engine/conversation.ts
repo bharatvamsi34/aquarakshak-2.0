@@ -8,8 +8,8 @@ import { SYMPTOMS } from "../nlu/lexicon.ts";
 import { normalize } from "../nlu/text.ts";
 import { checkUnderstood, combineYesNo, parseUnderstood, type RuleCode, type Understood } from "../brain/understanding.ts";
 import { askAnswer, M, recallIncident, type AskResult, type Incident } from "../brain/memory.ts";
-import { L, PARAM_EN, checklistAsk, techReadback, confirmFeed, confirmPond, confirmReading, followupIntro, heardReading, line, paramTe, plain, recall, whichPond, type Line } from "../speech/lines.ts";
-import { buildGuidance, type ConfirmedReading, type Guidance } from "./guidance.ts";
+import { L, PARAM_EN, checklistAsk, techReadback, confirmFeed, confirmPond, confirmReading, followupIntro, fuOpenNoDo, heardReading, line, paramTe, plain, recall, whichPond, type Line } from "../speech/lines.ts";
+import { buildGuidance, followupCloses, type ConfirmedReading, type Guidance } from "./guidance.ts";
 import { classifyTechStep, type TechStepKind } from "./aftercall.ts";
 
 export type Step =
@@ -367,8 +367,10 @@ export function step(s: Session, input: Input, ctx: Ctx): Reply {
     if (!input.ok) return goto(s, ctx, "save_retry");
     const done: Session = { ...s, step: "done", savedId: input.id ?? null, outcome: "saved", failures: 0 };
     if (s.mode === "followup") {
-      const closed = s.feedingImproved === true && !(s.guidance?.doLow ?? false);
-      return reply(done, ctx, [line(closed ? L.fuClosed : L.fuOpen)]);
+      const g = s.guidance ?? { doAssessed: false, doLow: false };
+      if (followupCloses(s.feedingImproved, g)) return reply(done, ctx, [line(L.fuClosed)]);
+      // improved, but oxygen was not measured: saved, still open, asked again tomorrow (never "closed" or all clear)
+      return reply(done, ctx, [s.feedingImproved === true && !g.doAssessed ? fuOpenNoDo() : line(L.fuOpen)]);
     }
     return reply(done, ctx, [line(L.saved), line(L.summaryReady)]);
   }

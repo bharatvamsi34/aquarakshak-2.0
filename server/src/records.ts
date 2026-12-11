@@ -5,7 +5,7 @@ import { inTransaction } from "./db.ts";
 import type { Clock } from "./clock.ts";
 import { HttpError } from "./errors.ts";
 import { getConcern, getPond } from "./repo.ts";
-import { buildGuidance, type ConfirmedReading, type Guidance } from "../../shared/engine/guidance.ts";
+import { buildGuidance, followupCloses, type ConfirmedReading, type Guidance } from "../../shared/engine/guidance.ts";
 import type { DailyPayload, FollowupPayload, SessionPayload } from "../../shared/engine/conversation.ts";
 import { SYMPTOMS } from "../../shared/nlu/lexicon.ts";
 import type { Line } from "../../shared/speech/lines.ts";
@@ -122,7 +122,7 @@ export function saveFollowup(db: Db, v: string, clock: Clock, p: FollowupPayload
   if (concern.pondId !== p.pondId) throw new HttpError(400, "concern belongs to another pond");
   if (concern.status !== "open") throw new HttpError(409, "concern is already closed");
   const guidance = buildGuidance({ reportText: null, symptoms: [], sinceText: null, feedKg: null, feedText: null, readings: p.readings });
-  const close = p.feedingImproved === true && !guidance.doLow;
+  const close = followupCloses(p.feedingImproved, guidance);
   const at = clock.nowIso();
 
   return inTransaction(db, () => {

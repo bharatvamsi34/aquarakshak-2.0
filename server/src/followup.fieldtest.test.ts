@@ -186,3 +186,48 @@ test("the diary links the follow-up and its concern both ways, with both dates",
   const other = items.find((i) => i.kind === "concern" && (i.data as { id: number }).id !== concern.id);
   if (other) assert.equal((other.data as { followups?: unknown[] }).followups, undefined);
 });
+
+// ---- improved, but no oxygen reading: the concern stays open until a confirmed reading of 4 or more ----
+
+test("follow-up: improved with no oxygen reading is saved but keeps the concern open and under Needs attention the next day", async () => {
+  const concern = await reportTodayAndAdvance();
+  const c = await ctx();
+  // the whole conversation: eating well, not measured, save
+  let r = start(c, { mode: "followup", concern });
+  for (const t of ["మేత బాగా తింటున్నాయి", "లేదు", "అవును"]) r = step(r.session, heard(t), c);
+  assert.equal(r.effect?.type, "save_followup", said(r));
+  const payload = r.effect?.type === "save_followup" ? r.effect.payload : null;
+  assert.equal(payload?.feedingImproved, true);
+  assert.deepEqual(payload?.readings, []);
+  const saved = await post<{ id: number; closed: boolean }>(`/api/concerns/${concern.id}/followups`, payload);
+  assert.equal(saved.closed, false, "not closed without an oxygen reading");
+  const done = step(r.session, { type: "save_result", ok: true, id: saved.id }, c);
+  assert.match(said(done), /Oxygen was not measured, so the concern stays open\. I will check again tomorrow\./);
+  assert.doesNotMatch(said(done), /closed/);
+  // saved in the diary as a follow-up that left the concern open
+  const { items } = await get<{ items: DiaryItem[] }>("/api/ponds/pond-2/diary");
+  assert.ok(items.some((i) => i.kind === "followup"), "the follow-up is saved");
+  const co = items.find((i) => i.kind === "concern" && (i.data as { id: number }).id === concern.id)!;
+  assert.equal((co.data as { followups: Array<{ closed: boolean }> }).followups[0].closed, false);
+  // still under Needs attention today, so Home does not show "all clear", and again the next day
+  assert.ok((await get<Concern[]>("/api/followups")).some((x) => x.id === concern.id && x.status === "open"));
+  await post("/api/demo/next-day");
+  assert.ok((await get<Concern[]>("/api/followups")).some((x) => x.id === concern.id), "asked again the next day");
+});
+
+test("follow-up: the concern closes only when feeding improved and a confirmed oxygen reading is 4 or more", async () => {
+  const concern = await reportTodayAndAdvance();
+  const c = await ctx();
+  const send = (feedingImproved: boolean | null, readings: unknown[]) =>
+    post<{ closed: boolean }>(`/api/concerns/${concern.id}/followups`, { pondId: "pond-2", concernId: concern.id, feedingImproved, readings });
+  const doAt = (value: number) => [{ param: "do", value, unit: "mg/L", takenAt: c.now }];
+  assert.equal((await send(true, [])).closed, false, "improved, no reading");
+  assert.equal((await send(true, [{ param: "ph", value: 7.8, unit: "pH", takenAt: c.now }])).closed, false, "improved, pH only");
+  assert.equal((await send(true, doAt(3.2))).closed, false, "improved, oxygen below 4");
+  assert.equal((await send(false, doAt(5.2))).closed, false, "not improved, oxygen fine");
+  assert.equal((await send(null, doAt(5.2))).closed, false, "feeding not known");
+  assert.ok((await get<Concern[]>("/api/followups")).some((x) => x.id === concern.id), "still open after all of these");
+  // improved + oxygen 4.0 confirmed: closed, and gone from Needs attention
+  assert.equal((await send(true, doAt(4))).closed, true);
+  assert.ok(!(await get<Concern[]>("/api/followups")).some((x) => x.id === concern.id));
+});
