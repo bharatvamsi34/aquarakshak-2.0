@@ -547,3 +547,351 @@ where the model says "yesterday" is covered by a test.
   `if (saving.current) return;`), so "ఆపు" works during a lookup.
 
 Deleted: none.
+
+# Round 4 of testing fixes
+
+Commit 29d1b9b. All 498 tests pass (83 new) and both typechecks are clean. The choices are in DECISIONS.md, under
+"Fixes from testing (fourth round)".
+
+## Why the Judge sample lost its reading (item 1)
+
+Before the fix, a live run of the sample "రెండో చెరువులో రొయ్యలు చనిపోతున్నాయి, ఆక్సిజన్ 2.8" went like this:
+
+```
+FARMER: రెండో చెరువులో రొయ్యలు చనిపోతున్నాయి, ఆక్సిజన్ 2.8
+        [AI, 2174 ms: kind="problem", pond="pond-2", symptoms=["mortality"], linkTe="అయ్యో, రొయ్యలు చనిపోతున్నాయని చెప్పారు."]
+APP:    అయ్యో, రొయ్యలు చనిపోతున్నాయని చెప్పారు.
+        [past-incident lookup: none, 1562 ms]
+APP:    ఎప్పటి నుంచి?
+        (Since when?)
+```
+
+The model left the reading out. Whenever there was an AI answer, the engine used only the AI's readings, so it asked
+the next missing fact. Typed "ఆక్సిజన్ 2.8 వచ్చింది" worked only because the model did not miss it there.
+
+The fix is in `checkTurn`: a reading the farmer named plainly that the AI left out is taken by code's own number
+reader, and it is still read back. The same applies to a feed amount said with "kg". The sample text is unchanged.
+
+The model is not consistent: in the two runs after the fix, it gave the reading itself. The case where it misses is
+covered by tests: `brainflow.test.ts` (round 4, item 1), and the new `judgeSamples.flow.test.ts`, which taps every
+sample with an AI answer that missed every fact.
+
+## Item 1 in the app: tapping the sample in Judge view (dev app, real key)
+
+```
+APP:    చెప్పండి. చెరువులో సమస్య, ఈ రోజు వివరాలు, లేదా ఏదైనా ప్రశ్న.
+        (Go ahead: a problem at a pond, today's entry, or any question.)
+TAPPED: Pond 2: prawns dying, oxygen 2.8 (urgent) — రెండో చెరువులో రొయ్యలు చనిపోతున్నాయి, ఆక్సిజన్ 2.8
+        [Judge: Kind problem; Pond 2 West; Signs mortality; Reading do 2.8, measured now (read back)]
+APP:    అయ్యో, రొయ్యలు చనిపోతున్నాయని చెప్పారు.
+        (I'm sorry, you said the prawns are dying.)
+APP:    రెండో చెరువు (పడమర): ఆక్సిజన్ 2.8 mg/L, ఇప్పుడే కొలిచారు. సరేనా?
+        (Pond 2 West: Oxygen (DO) 2.8 mg/L, measured now. Correct?)
+TAPPED: Yes — అవును
+APP:    హెచ్చరిక: ఆక్సిజన్ నాలుగు కంటే తక్కువ ఉంది. ఇది రొయ్యలకు ప్రమాదం.
+        (Warning: oxygen is below 4 mg/L. This is dangerous for prawns.)
+APP:    ఈ వివరాలు చెరువు డైరీలో సేవ్ చేయనా?
+        (Shall I save these details to the pond diary?)
+        [card: "Low oxygen: act now"; DO 2.8 mg/L, urgent; the three urgent steps]
+```
+
+## Live runs with the real key (typed answers, the real server and model)
+
+These were run through the live script, which types the farmer's answers and drives the same engine as the browser.
+Item 5's first run was repeated because the script's answer to "how much feed today?" was wrong, so the reading was
+never saved; the second run is shown.
+
+```
+model gpt-6-luna, flow v2, demo date 2026-12-11, now 2026-12-11T10:53:37.233Z
+
+=== Round 4, item 1: the Judge sample 'Pond 2: prawns dying, oxygen 2.8 (urgent)' (Home) (mode: home) ===
+APP:    చెప్పండి. చెరువులో సమస్య, ఈ రోజు వివరాలు, లేదా ఏదైనా ప్రశ్న.
+        (Go ahead: a problem at a pond, today's entry, or any question.)
+FARMER: రెండో చెరువులో రొయ్యలు చనిపోతున్నాయి, ఆక్సిజన్ 2.8
+        [AI, 3230 ms: kind="problem", pond="pond-2", symptoms=["mortality"], readings=[{"param":"do","value":2.8,"unit":null,"time":null,"yesterday":false}], linkTe="అయ్యో, రొయ్యలు చనిపోతున్నాయి; ఆక్సిజన్ కూడా చెప్పారు."]
+        [code: The AI's linking sentence failed a check, so it is not spoken]
+APP:    రెండో చెరువు (పడమర): ఆక్సిజన్ 2.8 mg/L, ఇప్పుడే కొలిచారు. సరేనా?
+        (Pond 2 West: Oxygen (DO) 2.8 mg/L, measured now. Correct?)
+FARMER: అవును
+        [no AI call: clear_yes_no]
+APP:    హెచ్చరిక: ఆక్సిజన్ నాలుగు కంటే తక్కువ ఉంది. ఇది రొయ్యలకు ప్రమాదం.
+        (Warning: oxygen is below 4 mg/L. This is dangerous for prawns.)
+APP:    ఏరేటర్లు సరిగ్గా నడుస్తున్నాయో వెంటనే చూడండి.
+        (Check right now that the aerators are running properly.)
+APP:    కొద్దిసేపట్లో ఆక్సిజన్ మళ్ళీ కొలవండి.
+        (Measure oxygen again shortly.)
+APP:    వెంటనే అర్హత ఉన్న ఆక్వా టెక్నీషియన్‌కు ఫోన్ చేయండి.
+        (Call a qualified aquaculture technician now.)
+APP:    ఈ వివరాలు చెరువు డైరీలో సేవ్ చేయనా?
+        (Shall I save these details to the pond diary?)
+FARMER: అవును
+        [no AI call: clear_yes_no]
+APP:    సేవ్ చేస్తున్నాను.
+        (Saving.)
+        [saved: save_session → HTTP 201; payload {"pondId":"pond-2","report":{"text":"రెండో చెరువులో రొయ్యలు చనిపోతున్నాయి, ఆక్సిజన్ 2.8","symptoms":["mortality"]},"since":null,"feed":null,"tested":true,"readings":[{"param":"do","value":2.8,"unit":"mg/L","takenAt":"2026-12-11T10:53:40.489Z"}],"feedLeft":null}]
+APP:    సేవ్ అయింది. ఈ సమస్య గురించి రేపు మళ్ళీ అడుగుతాను.
+        (Saved. I will check on this concern with you tomorrow.)
+APP:    టెక్నీషియన్‌కు చూపించడానికి సారాంశం సిద్ధంగా ఉంది.
+        (A summary for your technician is ready below.)
+--- ended at step "done", outcome saved, verdict urgent
+
+=== Round 4, item 2: prawns dying, no reading yet (Home, typed) (mode: home) ===
+APP:    చెప్పండి. చెరువులో సమస్య, ఈ రోజు వివరాలు, లేదా ఏదైనా ప్రశ్న.
+        (Go ahead: a problem at a pond, today's entry, or any question.)
+FARMER: రెండో చెరువులో రొయ్యలు చనిపోతున్నాయి
+        [AI, 2814 ms: kind="problem", pond="pond-2", symptoms=["mortality"], linkTe="రొయ్యలు చనిపోతున్నాయని అర్థమైంది."]
+APP:    రొయ్యలు చనిపోతున్నాయని అర్థమైంది.
+        (I understand that prawns are dying.)
+APP:    దయచేసి ఇప్పుడే ఆక్సిజన్ కొలవండి. కొలిచాక విలువ చెప్పండి. లేకపోతే తర్వాత అనండి.
+        (Please measure oxygen now and tell me the value, or say 'later'.)
+FARMER: ఆక్సిజన్ మూడు పాయింట్ ఒకటి
+        [AI, 2061 ms: kind="none", tested=true, readings=[{"param":"do","value":3.1,"unit":null,"time":null,"yesterday":false}], linkTe="ఆక్సిజన్ విలువ చెప్పారు, అర్థమైంది."]
+APP:    ఆక్సిజన్ విలువ చెప్పారు, అర్థమైంది.
+        (You shared the oxygen reading; understood.)
+APP:    రెండో చెరువు (పడమర): ఆక్సిజన్ 3.1 mg/L, ఇప్పుడే కొలిచారు. సరేనా?
+        (Pond 2 West: Oxygen (DO) 3.1 mg/L, measured now. Correct?)
+FARMER: అవును
+        [no AI call: clear_yes_no]
+APP:    హెచ్చరిక: ఆక్సిజన్ నాలుగు కంటే తక్కువ ఉంది. ఇది రొయ్యలకు ప్రమాదం.
+        (Warning: oxygen is below 4 mg/L. This is dangerous for prawns.)
+APP:    ఏరేటర్లు సరిగ్గా నడుస్తున్నాయో వెంటనే చూడండి.
+        (Check right now that the aerators are running properly.)
+APP:    కొద్దిసేపట్లో ఆక్సిజన్ మళ్ళీ కొలవండి.
+        (Measure oxygen again shortly.)
+APP:    వెంటనే అర్హత ఉన్న ఆక్వా టెక్నీషియన్‌కు ఫోన్ చేయండి.
+        (Call a qualified aquaculture technician now.)
+APP:    ఈ వివరాలు చెరువు డైరీలో సేవ్ చేయనా?
+        (Shall I save these details to the pond diary?)
+FARMER: అవును
+        [no AI call: clear_yes_no]
+APP:    సేవ్ చేస్తున్నాను.
+        (Saving.)
+        [saved: save_session → HTTP 201; payload {"pondId":"pond-2","report":{"text":"రెండో చెరువులో రొయ్యలు చనిపోతున్నాయి","symptoms":["mortality"]},"since":null,"feed":null,"tested":true,"readings":[{"param":"do","value":3.1,"unit":"mg/L","takenAt":"2026-12-11T10:53:45.393Z"}],"feedLeft":null}]
+APP:    సేవ్ అయింది. ఈ సమస్య గురించి రేపు మళ్ళీ అడుగుతాను.
+        (Saved. I will check on this concern with you tomorrow.)
+APP:    టెక్నీషియన్‌కు చూపించడానికి సారాంశం సిద్ధంగా ఉంది.
+        (A summary for your technician is ready below.)
+--- ended at step "done", outcome saved, verdict urgent
+
+=== Round 4, item 2: prawns at the edge, not measured (Home, typed) (mode: home) ===
+APP:    చెప్పండి. చెరువులో సమస్య, ఈ రోజు వివరాలు, లేదా ఏదైనా ప్రశ్న.
+        (Go ahead: a problem at a pond, today's entry, or any question.)
+FARMER: ఒకటో చెరువులో రొయ్యలు గట్టు దగ్గరకు వస్తున్నాయి
+        [AI, 2068 ms: kind="problem", pond="pond-1", symptoms=["at_edge"], linkTe="రొయ్యలు గట్టు దగ్గరకు వస్తున్నాయి, అర్థమైంది."]
+APP:    రొయ్యలు గట్టు దగ్గరకు వస్తున్నాయి, అర్థమైంది.
+        (I understand the prawns are coming near the edge.)
+APP:    దయచేసి ఇప్పుడే ఆక్సిజన్ కొలవండి. కొలిచాక విలువ చెప్పండి. లేకపోతే తర్వాత అనండి.
+        (Please measure oxygen now and tell me the value, or say 'later'.)
+FARMER: ఇంకా కొలవలేదు
+        [AI, 2184 ms: kind="none", tested=false, linkTe="సరే, ఇంకా కొలవలేదని అర్థమైంది."]
+APP:    సరే, ఇంకా కొలవలేదని అర్థమైంది.
+        (Okay, I understand you haven’t measured yet.)
+        [past-incident lookup: incident #2, 1331 ms]
+APP:    మీ మరో చెరువు, రెండో చెరువు (పడమర)లో నలభై రెండు రోజుల క్రితం (30 అక్టోబర్) కూడా ఇలా జరిగింది.
+        (This also happened in your other pond, Pond 2 West, 42 days ago (30 Oct).)
+APP:    అప్పుడు టెక్నీషియన్ ఏం చెప్పారో చదవమంటారా?
+        (Shall I read what the technician said then?)
+FARMER: వద్దు
+        [no AI call: clear_yes_no]
+APP:    సరే.
+        (Okay.)
+APP:    ఎప్పటి నుంచి?
+        (Since when?)
+FARMER: ఈ రోజు పొద్దున్నుంచి
+        [AI, 1677 ms: kind="none", sinceDays=0, linkTe="సరే, అర్థమైంది."]
+APP:    సరే, అర్థమైంది.
+        (Okay, understood.)
+APP:    చివరిసారి ఎంత మేత వేశారు?
+        (How much feed did you give last time?)
+FARMER: తెలియదు
+        [no AI call: intent]
+APP:    ఆక్సిజన్ కొలత లేదు, కాబట్టి అత్యవసరమో కాదో చెప్పలేను. జాగ్రత్తగా గమనించండి.
+        (There is no oxygen reading, so I cannot say whether it is urgent. Keep a close watch.)
+APP:    ఇప్పుడు చేయాల్సినవి:
+        (What to check or do next:)
+APP:    ఆక్సిజన్ ఇంకా కొలవలేదు. వీలైనంత త్వరగా కొలవండి.
+        (Oxygen has not been measured yet. Measure it as soon as you can.)
+APP:    రొయ్యలను, నీటి రంగును గమనించి నోట్ చేయండి.
+        (Watch the prawns and the water colour, and note what you see.)
+APP:    అర్హత ఉన్న ఆక్వా టెక్నీషియన్‌ను సంప్రదించండి.
+        (Contact a qualified aquaculture technician.)
+APP:    ఈ వివరాలు చెరువు డైరీలో సేవ్ చేయనా?
+        (Shall I save these details to the pond diary?)
+FARMER: కాదు
+        [no AI call: clear_yes_no]
+APP:    సరే, సేవ్ చేయలేదు.
+        (Okay, not saved.)
+--- ended at step "done", outcome not_saved, verdict watch
+
+(demo clock moved one day; follow-ups due: pond-2, pond-2)
+
+=== Round 4, item 3a: follow-up, oxygen 5.2, then 'ఇంకేమీ లేదు' (typed) (mode: followup) ===
+APP:    రెండో చెరువు: నిన్న (11 డిసెంబర్) మీరు చెప్పారు: రొయ్యలు చనిపోతున్నాయి
+        (Pond 2 West: yesterday (11 Dec) you reported: Prawns dying)
+APP:    ఇప్పుడు రొయ్యలు మేత బాగా తింటున్నాయా?
+        (Are the prawns eating well now?)
+FARMER: ఇంకా సరిగా తినడం లేదు, ఆక్సిజన్ ఐదు పాయింట్ రెండు వచ్చింది
+        [AI, 2333 ms: kind="problem", symptoms=["off_feed"], tested=true, readings=[{"param":"do","value":5.2,"unit":null,"time":null,"yesterday":false}], linkTe="ఇంకా సరిగా తినడం లేదని, ఆక్సిజన్ కొలిచారని అర్థమైంది."]
+APP:    మేత ఇంకా మెరుగుపడలేదు.
+        (Feeding has not improved yet.)
+APP:    రెండో చెరువు (పడమర): ఆక్సిజన్ 5.2 mg/L, ఇప్పుడే కొలిచారు. సరేనా?
+        (Pond 2 West: Oxygen (DO) 5.2 mg/L, measured now. Correct?)
+FARMER: అవును
+        [no AI call: clear_yes_no]
+APP:    సరే, నమోదు చేశాను.
+        (Okay, noted.)
+APP:    ఇంకా ఏమైనా కొలత ఉందా?
+        (Any other reading?)
+FARMER: ఇంకేమీ లేదు
+        [no AI call: clear_yes_no]
+APP:    కొలతలు:
+        (What was measured:)
+APP:    ఆక్సిజన్: 5.2 mg/L
+        (Oxygen (DO): 5.2 mg/L)
+APP:    ఆక్సిజన్ నాలుగు కంటే తక్కువ లేదు.
+        (Oxygen is not below 4 mg/L.)
+APP:    ఇప్పుడు చేయాల్సినవి:
+        (What to check or do next:)
+APP:    ఈ రాత్రి, తెల్లవారుజామున ఆక్సిజన్ మళ్ళీ కొలవండి.
+        (Measure oxygen again tonight and early in the morning.)
+APP:    రొయ్యలను, నీటి రంగును గమనించి నోట్ చేయండి.
+        (Watch the prawns and the water colour, and note what you see.)
+APP:    అర్హత ఉన్న ఆక్వా టెక్నీషియన్‌ను సంప్రదించండి.
+        (Contact a qualified aquaculture technician.)
+APP:    ఈ ఫాలో-అప్ డైరీలో సేవ్ చేయనా?
+        (Shall I save this follow-up to the diary?)
+FARMER: కాదు
+        [no AI call: clear_yes_no]
+APP:    సరే, సేవ్ చేయలేదు.
+        (Okay, not saved.)
+--- ended at step "done", outcome not_saved, verdict -
+
+=== Round 4, item 3b: follow-up, oxygen 3.2 (typed) (mode: followup) ===
+APP:    రెండో చెరువు: నిన్న (11 డిసెంబర్) మీరు చెప్పారు: రొయ్యలు చనిపోతున్నాయి
+        (Pond 2 West: yesterday (11 Dec) you reported: Prawns dying)
+APP:    ఇప్పుడు రొయ్యలు మేత బాగా తింటున్నాయా?
+        (Are the prawns eating well now?)
+FARMER: ఇంకా సరిగా తినడం లేదు
+        [AI, 1980 ms: kind="problem", symptoms=["off_feed"], linkTe="అయ్యో, మేత సరిగా తినడం లేదు."]
+APP:    మేత ఇంకా మెరుగుపడలేదు.
+        (Feeding has not improved yet.)
+APP:    కొత్తగా ఆక్సిజన్ లేదా పీహెచ్ కొలిచారా?
+        (Have you measured oxygen or pH again?)
+FARMER: ఆక్సిజన్ మూడు పాయింట్ రెండు
+        [AI, 1756 ms: kind="daily", pond="pond-2", tested=true, readings=[{"param":"do","value":3.2,"unit":null,"time":null,"yesterday":false}], linkTe="సరే, ఆక్సిజన్ కొలిచినది అర్థమైంది."]
+APP:    సరే, ఆక్సిజన్ కొలిచినది అర్థమైంది.
+        (Okay, I understand you measured oxygen.)
+APP:    రెండో చెరువు (పడమర): ఆక్సిజన్ 3.2 mg/L, ఇప్పుడే కొలిచారు. సరేనా?
+        (Pond 2 West: Oxygen (DO) 3.2 mg/L, measured now. Correct?)
+FARMER: అవును
+        [no AI call: clear_yes_no]
+APP:    హెచ్చరిక: ఆక్సిజన్ నాలుగు కంటే తక్కువ ఉంది. ఇది రొయ్యలకు ప్రమాదం.
+        (Warning: oxygen is below 4 mg/L. This is dangerous for prawns.)
+APP:    ఏరేటర్లు సరిగ్గా నడుస్తున్నాయో వెంటనే చూడండి.
+        (Check right now that the aerators are running properly.)
+APP:    కొద్దిసేపట్లో ఆక్సిజన్ మళ్ళీ కొలవండి.
+        (Measure oxygen again shortly.)
+APP:    వెంటనే అర్హత ఉన్న ఆక్వా టెక్నీషియన్‌కు ఫోన్ చేయండి.
+        (Call a qualified aquaculture technician now.)
+APP:    ఈ ఫాలో-అప్ డైరీలో సేవ్ చేయనా?
+        (Shall I save this follow-up to the diary?)
+FARMER: అవును
+        [no AI call: clear_yes_no]
+APP:    సేవ్ చేస్తున్నాను.
+        (Saving.)
+        [saved: save_followup → HTTP 201; payload {"pondId":"pond-2","concernId":3,"feedingImproved":false,"readings":[{"param":"do","value":3.2,"unit":"mg/L","takenAt":"2026-12-12T10:53:58.849Z"}]}]
+APP:    సేవ్ అయింది. సమస్య ఇంకా తెరిచే ఉంది. రేపు మళ్ళీ అడుగుతాను.
+        (Saved. The concern stays open; I will ask again tomorrow.)
+--- ended at step "done", outcome saved, verdict urgent
+
+=== Round 4, item 4: a greeting at the Home mic (typed) (mode: home) ===
+APP:    చెప్పండి. చెరువులో సమస్య, ఈ రోజు వివరాలు, లేదా ఏదైనా ప్రశ్న.
+        (Go ahead: a problem at a pond, today's entry, or any question.)
+FARMER: నమస్కారం, నువ్వు ఏం చేయగలవు?
+        [AI, 1940 ms: kind="none", linkTe="నమస్కారం, అర్థమైంది."]
+APP:    నేను చెరువులో సమస్యను నోట్ చేయగలను, ఈ రోజు వివరాలు సేవ్ చేయగలను, లేదా మీ చెరువుల గురించి ప్రశ్నలకు జవాబు చెప్పగలను.
+        (I can note a problem at a pond, save today's entry, or answer questions about your ponds.)
+APP:    చెప్పండి. చెరువులో సమస్య, ఈ రోజు వివరాలు, లేదా ఏదైనా ప్రశ్న.
+        (Go ahead: a problem at a pond, today's entry, or any question.)
+FARMER: ఆపు
+        [no AI call: intent]
+APP:    సరే, ఆపేశాను. ఏమీ సేవ్ చేయలేదు.
+        (Okay, stopped. Nothing was saved.)
+--- ended at step "done", outcome cancelled, verdict -
+=== Round 4, item 5, first: a daily entry saves oxygen 3.2 for Pond 1 (typed) (mode: home) ===
+APP:    చెప్పండి. చెరువులో సమస్య, ఈ రోజు వివరాలు, లేదా ఏదైనా ప్రశ్న.
+        (Go ahead: a problem at a pond, today's entry, or any question.)
+FARMER: ఒకటో చెరువులో ఇప్పుడే ఆక్సిజన్ మూడు పాయింట్ రెండు వచ్చింది
+        [AI, 2140 ms: kind="daily", pond="pond-1", tested=true, readings=[{"param":"do","value":3.2,"unit":null,"time":null,"yesterday":false}], linkTe="సరే, ఆక్సిజన్ కొలిచినట్టు అర్థమైంది."]
+APP:    సరే, ఆక్సిజన్ కొలిచినట్టు అర్థమైంది.
+        (Okay, I understand you measured oxygen.)
+APP:    ఈ రోజు ఎంత మేత వేశారు?
+        (How much feed did you give today?)
+FARMER: తర్వాత
+        [no AI call: intent]
+APP:    ఒకటో చెరువు (తూర్పు): ఆక్సిజన్ 3.2 mg/L, ఇప్పుడే కొలిచారు. ఇది సేవ్ చేయనా?
+        (Pond 1 East: Oxygen (DO) 3.2 mg/L, measured now. Shall I save this?)
+FARMER: అవును
+        [no AI call: clear_yes_no]
+APP:    హెచ్చరిక: ఆక్సిజన్ నాలుగు కంటే తక్కువ ఉంది. ఇది రొయ్యలకు ప్రమాదం.
+        (Warning: oxygen is below 4 mg/L. This is dangerous for prawns.)
+APP:    ఏరేటర్లు సరిగ్గా నడుస్తున్నాయో వెంటనే చూడండి.
+        (Check right now that the aerators are running properly.)
+APP:    కొద్దిసేపట్లో ఆక్సిజన్ మళ్ళీ కొలవండి.
+        (Measure oxygen again shortly.)
+APP:    వెంటనే అర్హత ఉన్న ఆక్వా టెక్నీషియన్‌కు ఫోన్ చేయండి.
+        (Call a qualified aquaculture technician now.)
+APP:    సేవ్ చేస్తున్నాను.
+        (Saving.)
+        [saved: save_daily → HTTP 201; payload {"pondId":"pond-1","feed":null,"readings":[{"param":"do","value":3.2,"unit":"mg/L","takenAt":"2026-12-11T10:54:23.519Z"}]}]
+APP:    సేవ్ అయింది.
+        (Saved.)
+--- ended at step "done", outcome saved, verdict urgent
+
+=== Round 4, item 5: a report on the same pond (typed) (mode: home) ===
+APP:    చెప్పండి. చెరువులో సమస్య, ఈ రోజు వివరాలు, లేదా ఏదైనా ప్రశ్న.
+        (Go ahead: a problem at a pond, today's entry, or any question.)
+FARMER: ఒకటో చెరువులో రొయ్యలు మేత సరిగా తినడం లేదు
+        [AI, 1809 ms: kind="problem", pond="pond-1", symptoms=["off_feed"], linkTe="మేత సరిగా తినడం లేదని అర్థమైంది."]
+APP:    ఈ రోజు ఆక్సిజన్ రికార్డులో ఉంది: 3.2 mg/L.
+        (Today's oxygen is already in the records: 3.2 mg/L (today).)
+APP:    హెచ్చరిక: ఆక్సిజన్ నాలుగు కంటే తక్కువ ఉంది. ఇది రొయ్యలకు ప్రమాదం.
+        (Warning: oxygen is below 4 mg/L. This is dangerous for prawns.)
+APP:    ఏరేటర్లు సరిగ్గా నడుస్తున్నాయో వెంటనే చూడండి.
+        (Check right now that the aerators are running properly.)
+APP:    కొద్దిసేపట్లో ఆక్సిజన్ మళ్ళీ కొలవండి.
+        (Measure oxygen again shortly.)
+APP:    వెంటనే అర్హత ఉన్న ఆక్వా టెక్నీషియన్‌కు ఫోన్ చేయండి.
+        (Call a qualified aquaculture technician now.)
+APP:    ఈ వివరాలు చెరువు డైరీలో సేవ్ చేయనా?
+        (Shall I save these details to the pond diary?)
+FARMER: అవును
+        [no AI call: clear_yes_no]
+APP:    సేవ్ చేస్తున్నాను.
+        (Saving.)
+        [saved: save_session → HTTP 201; payload {"pondId":"pond-1","report":{"text":"ఒకటో చెరువులో రొయ్యలు మేత సరిగా తినడం లేదు","symptoms":["off_feed"]},"since":null,"feed":null,"tested":null,"readings":[],"feedLeft":null}]
+APP:    సేవ్ అయింది. ఈ సమస్య గురించి రేపు మళ్ళీ అడుగుతాను.
+        (Saved. I will check on this concern with you tomorrow.)
+APP:    టెక్నీషియన్‌కు చూపించడానికి సారాంశం సిద్ధంగా ఉంది.
+        (A summary for your technician is ready below.)
+--- ended at step "done", outcome saved, verdict urgent
+```
+
+## Tests added (83)
+
+- `shared/engine/brainflow.test.ts`, 5 tests:
+  - item 1: the sample with an AI answer that misses the reading; the AI's own reading is not doubled; an unclear
+    reading and a kg number are still not taken as readings;
+  - item 2: oxygen asked first, then urgent, or "not measured" and "later";
+  - item 3: urgent in the follow-up (said with the answer, and through the unit question); the three ways of saying no;
+  - item 4: greetings and "what can you do?"; a greeting with a report in it, and a real question;
+  - item 5: today's record line before the warning.
+- New `web/src/conversation/judgeSamples.flow.test.ts`, 78 tests: one per sample at each step in each flow, each run
+  with no AI answer and with an AI answer that missed every fact, plus one check that no sample is left without a case.
+
+## Tests changed (2)
+
+Both changed because of item 2.
+
+- "today's records": the second check now expects the oxygen question first (prawns at the edge, no reading today).
+- "item 4: the meter is broken": the report sign is now water colour, so the old order still reaches "did you test?".
