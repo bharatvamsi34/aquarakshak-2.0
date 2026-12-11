@@ -77,19 +77,19 @@ export function answerLines(q: TurnQuestion, records: AskRecord[], text: string,
     const ponds = q.kind === "compare" ? (asked.length >= 2 ? asked : ctx.ponds) : asked;
     if (!ponds.length) return [V.askWhich()];
     const out: Line[] = [];
+    // the newest reading of each pond answered (for a trend too): the low-oxygen warning looks at these
     const latest: { p: (typeof ponds)[number]; r: ReadingRec }[] = [];
     for (const p of q.kind === "compare" ? ponds : ponds.slice(0, 1)) {
       const rs = readings.filter((r) => r.pondId === p.id && r.param === param);
       if (!rs.length) continue;
+      const r = [...rs].sort((a, b) => (a.at < b.at ? 1 : -1))[0];
+      latest.push({ p, r });
       if (q.kind === "trend") out.push(...trendLines(p, param, rs, ctx.today));
-      else {
-        const r = [...rs].sort((a, b) => (a.at < b.at ? 1 : -1))[0];
-        latest.push({ p, r });
-        out.push(latestLine(p, r, ctx.today));
-      }
+      else out.push(latestLine(p, r, ctx.today));
     }
     if (!out.length) return [V.askNone()];
     if (q.kind === "compare") out.push(...compareEnd(latest, param));
+    out.push(...lowWarning(latest, param));
     return out;
   }
   // the records themselves (past problems, feed, what the technician said): for one pond, as before
@@ -110,6 +110,14 @@ function compareEnd(latest: { p: PondName; r: ReadingRec }[], param: Param): Lin
     const lows = latest.filter((x) => x.r.value === low);
     out.push(lows.length === latest.length ? compareSame() : compareLower(lows[0].p, param, latest.length > 2));
   }
-  if (param === "do" && latest.some((x) => doStatus(x.r.value, x.r.unit) === "low")) out.push(line(L.doLow));
   return out;
+}
+
+/**
+ * The existing low-oxygen warning, when a newest oxygen value answered is below 4 mg/L (decided by safety.ts): for a
+ * comparison, the latest reading and the trend alike (testing, round 3, item 6). Older low values in a trend do not
+ * add it: the "lowest was" line already says them.
+ */
+function lowWarning(latest: { r: ReadingRec }[], param: Param): Line[] {
+  return param === "do" && latest.some((x) => doStatus(x.r.value, x.r.unit) === "low") ? [line(L.doLow)] : [];
 }

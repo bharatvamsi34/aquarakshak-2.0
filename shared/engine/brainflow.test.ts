@@ -623,3 +623,50 @@ test("round 3, item 3: in the daily entry, 'oxygen not measured' said along the 
   assert.equal(last(rs).session.step, "daily_confirm");
   assert.doesNotMatch(all(rs), /oxygen today/i);
 });
+
+test("round 3, item 6: latest and trend answers add the low-oxygen warning when the newest value is below 4", () => {
+  const recs: AskRecord[] = [
+    { id: "r:1", pondId: "pond-2", at: "2026-12-09T01:00:00.000Z", kind: "reading", param: "do", value: 3.2, unit: "mg/L" },
+    { id: "r:2", pondId: "pond-2", at: "2026-12-10T01:00:00.000Z", kind: "reading", param: "do", value: 4.6, unit: "mg/L" },
+    { id: "r:3", pondId: "pond-2", at: "2026-12-11T01:00:00.000Z", kind: "reading", param: "do", value: 3.8, unit: "ppm" },
+  ];
+  const ask = start(ctx, { mode: "ask" }).session;
+  const q = (kind: "latest" | "trend") => T({ kind: "question", question: { kind, param: "do", ponds: ["pond-2"], recordIds: [] } }, recs);
+  for (const kind of ["latest", "trend"] as const) {
+    const r = step(ask, heard("రెండో చెరువు ఆక్సిజన్ ఎంత?", q(kind)), ctx);
+    assert.equal(r.say.filter((l) => l.id === "do_low").length, 1, kind);
+  }
+  // the newest is fine (an older value was low): no warning
+  const fine = recs.slice(0, 2);
+  for (const kind of ["latest", "trend"] as const) {
+    const r = step(ask, heard("రెండో చెరువు ఆక్సిజన్ ఎంత?", T({ kind: "question", question: { kind, param: "do", ponds: ["pond-2"], recordIds: [] } }, fine)), ctx);
+    assert.ok(!r.say.some((l) => l.id === "do_low"), kind);
+  }
+});
+
+test("round 3, item 7: a question is answered directly, with no linking sentence (at the Home mic and in Ask)", () => {
+  const recs: AskRecord[] = [{ id: "r:1", pondId: "pond-2", at: "2026-12-11T01:00:00.000Z", kind: "reading", param: "do", value: 5.2, unit: "mg/L" }];
+  const t = T({ kind: "question", question: { kind: "latest", param: "do", ponds: ["pond-2"], recordIds: [] }, linkTe: "ఆక్సిజన్ గురించి అడిగారు.", linkEn: "You asked about oxygen." }, recs);
+  for (const mode of ["home", "ask"] as const) {
+    const r = step(start(ctx, { mode }).session, heard("రెండో చెరువు ఆక్సిజన్ ఎంత?", t), ctx);
+    assert.equal(r.say[0].id, "v2_ans_latest", mode);
+    assert.ok(!r.say.some((l) => l.id === "v2_link"), mode);
+  }
+});
+
+test("round 3, item 8: in the follow-up, the linking sentence and a fixed acknowledgement are never spoken together", () => {
+  const first = start(ctx, { mode: "followup", concern: CONCERN });
+  const r = step(first.session, heard("ఇప్పుడు బాగానే తింటున్నాయి", T({ yesNo: "yes", linkTe: "సరే, బాగానే తింటున్నాయి.", linkEn: "Okay, they are eating well." })), ctx);
+  assert.ok(r.say.some((l) => l.id === "fu_improved"), "code's own acknowledgement");
+  assert.ok(!r.say.some((l) => l.id === "v2_link"), "not the linking sentence too");
+});
+
+test("round 3, item 9: the Judge tag of 'ఆపు' is 'stop', and of the other steering words their meaning", async () => {
+  const { glossFarmer } = await import("../nlu/gloss.ts");
+  const ponds = ctx.ponds;
+  assert.equal(glossFarmer("ఆపు", ponds), "stop");
+  assert.equal(glossFarmer("ఆపండి", ponds), "stop");
+  assert.equal(glossFarmer("తర్వాత", ponds), "later / skip");
+  assert.equal(glossFarmer("అంతే", ponds), "that's all");
+  assert.equal(glossFarmer("మళ్ళీ చెప్పండి", ponds).includes("not understood"), false);
+});

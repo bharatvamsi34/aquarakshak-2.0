@@ -201,3 +201,16 @@ test("Judge view: a free-text answer kept in the farmer's own words is tagged so
   const src = readFileSync(new URL("./Conversation.tsx", import.meta.url), "utf8");
   assert.match(src, /saved in the farmer's own words/);
 });
+
+test("Judge view (round 3, item 9): an answer the app used is never tagged 'not understood'; one it asked again for still is", async () => {
+  const { usedAnswer } = await import("./Conversation.tsx");
+  const farmer = (step: string, gloss: string) => ({ who: "farmer", gloss, before: { step } }) as any;
+  const app = (ids: string[]) => ({ who: "app", lines: ids.map((id) => ({ id })) }) as any;
+  assert.equal(usedAnswer(farmer("v2_history", "not understood by the app"), app(["ok", "q_feed"])), true, "read by the AI and used");
+  for (const id of ["not_understood", "not_heard", "ambiguous", "need_clear_yes"]) {
+    assert.equal(usedAnswer(farmer("ask_tested", "not understood by the app"), app([id])), false, id);
+  }
+  assert.equal(usedAnswer(farmer("ask_tested", "understood: no"), app(["ok"])), false, "an understood answer keeps its gloss");
+  const src = readFileSync(new URL("./Conversation.tsx", import.meta.url), "utf8");
+  assert.match(src, /props\.used \? "used by the app"/);
+});

@@ -190,7 +190,9 @@ export function step(s: Session, input: Input, ctx: Ctx): Reply {
   const r = onHeard(s, text, intent, facts, records, ctx);
   // the linking sentence answers what the farmer told us: not before asking again, nor after a bare yes or no
   const toldNew = !YES_NO.includes(s.step) || h0(facts);
-  const link = facts?.link && (r.say.length || r.effect?.type === "find_incident") && toldNew && !r.say.some((l) => RETRY_IDS.includes(l.id)) ? [plain("v2_link", facts.link.te, facts.link.en)] : [];
+  // a question is answered directly, with no linking sentence first (testing, round 3, item 7)
+  const question = r.session.mode === "ask" || s.mode === "ask";
+  const link = !question && facts?.link && (r.say.length || r.effect?.type === "find_incident") && toldNew && !r.say.some((l) => RETRY_IDS.includes(l.id)) ? [plain("v2_link", facts.link.te, facts.link.en)] : [];
   // the AI's linking sentence goes first, then code's own lines; never before an urgent warning
   const urgentNow = r.say.some((l) => l.tone === "urgent");
   return { ...r, say: oneAck(urgentNow ? r.say : [...link, ...r.say]), turnTrace: { facts, rules, by: facts ? "model" : "parser" } };
@@ -875,6 +877,9 @@ function stepFollowupV2(s: Session, input: Input, ctx: Ctx): Reply {
 }
 
 /** Where the old flow would ask "have you measured again?", what was already said answers it. */
+/** The follow-up's own acknowledgements of what the farmer said. */
+const FU_ACKS = [...ACKS, "fu_improved", "fu_not_improved", "heard_ok"];
+
 function afterFollowup(r: Reply, ctx: Ctx, link: Line[]): Reply {
   let out = r;
   if (r.session.step === "fu_measured") {
@@ -895,7 +900,10 @@ function afterFollowup(r: Reply, ctx: Ctx, link: Line[]): Reply {
     }
   }
   const urgentNow = out.say.some((l) => l.tone === "urgent");
-  return { ...out, say: oneAck(urgentNow ? out.say : [...link, ...out.say]) };
+  // one acknowledgement only: the AI's linking sentence, or code's own ("Feeding has improved", "Okay, noted"),
+  // never both (testing, round 3, item 8)
+  const codeAck = out.say.some((l) => FU_ACKS.includes(l.id));
+  return { ...out, say: oneAck(urgentNow || codeAck ? out.say : [...link, ...out.say]) };
 }
 
 // ---------- questions ----------

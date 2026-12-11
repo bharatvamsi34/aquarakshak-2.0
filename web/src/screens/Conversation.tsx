@@ -276,6 +276,7 @@ export function Conversation(p: ConversationProps) {
                 turn={t}
                 judge={judge}
                 wordsKept={wordsKept(t, c.turns[i + 1])}
+                used={usedAnswer(t, c.turns[i + 1])}
                 hideLast={showCard && t.id === lastApp?.id}
                 editable={t.id === lastFarmerId && !done && c.status !== "saving"}
                 editing={editing}
@@ -435,6 +436,17 @@ export function wordsKept(t: Turn, next: Turn | undefined): boolean {
   return t.who === "farmer" && t.gloss === NOT_UNDERSTOOD && WORDS_KEPT_STEPS.includes(t.before.step) && next?.who === "app" && !isRetry(next.lines);
 }
 
+/** The app's lines that ask again because an answer could not be used. */
+const ASKED_AGAIN = new Set(["not_understood", "not_heard", "ambiguous", "impossible", "need_clear_yes", "medical_refusal"]);
+
+/**
+ * Judge view: an answer the keyword reader glossed as "not understood", which the app went on to use anyway (read by
+ * the AI, or kept as said). Its tag never says "not understood" then (testing, round 3, item 9).
+ */
+export function usedAnswer(t: Turn, next: Turn | undefined): boolean {
+  return t.who === "farmer" && t.gloss === NOT_UNDERSTOOD && next?.who === "app" && next.lines.length > 0 && !next.lines.some((l) => ASKED_AGAIN.has(l.id));
+}
+
 /** A line of the chat: the Telugu that is spoken and its English (Judge view: English first, the Telugu small under it). */
 function LineView({ l, judge }: { l: Line; judge: boolean }) {
   return (
@@ -497,6 +509,8 @@ export function TurnView(props: {
   turn: Turn;
   /** the answer was kept in the farmer's own words (see wordsKept): its gloss says so */
   wordsKept?: boolean;
+  /** the app used the answer (see usedAnswer): its gloss never says "not understood" */
+  used?: boolean;
   /** Judge view: a tapped sample answer is two lines (English, Telugu) with a small "Tapped" tag, no Edit */
   judge?: boolean;
   /** the last line is the current question, shown in the card instead */
@@ -564,7 +578,7 @@ export function TurnView(props: {
   return (
     <div className={`bubble farmer src-${t.source}`}>
       <span className="said" lang="te">{t.text}</span>
-      <span className="en gloss">{props.wordsKept ? "saved in the farmer's own words" : t.gloss}</span>
+      <span className="en gloss">{props.wordsKept ? "saved in the farmer's own words" : props.used ? "used by the app" : t.gloss}</span>
       <span className="src">
         <span className="src-label">
           {label.icon}

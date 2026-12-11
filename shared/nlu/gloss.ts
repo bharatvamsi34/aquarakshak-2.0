@@ -1,13 +1,23 @@
 // An English gloss for what the farmer said, built only from what the program understood
 // (pond, symptoms, yes/no, numbers, parameter, unit). No translation model, nothing invented.
 
-import { detectFeeding, detectParam, detectPond, detectSymptoms, detectUnit, yesNo, type PondRef } from "./understand.ts";
+import { detectFeeding, detectIntent, detectParam, detectPond, detectSymptoms, detectUnit, yesNo, type PondRef } from "./understand.ts";
 import { scanNumbers } from "./numbers.ts";
 import { SYMPTOMS } from "./lexicon.ts";
 import { PARAM_EN } from "../speech/lines.ts";
+import { normalize } from "./text.ts";
+
+/** "That's all", as the question flow ends on it (brainflow.ts isThatsAll). */
+const THATS_ALL = ["అంతే", "అంతేనండి", "అయిపోయింది", "ఇంకేం లేదు", "thats all", "that is all", "nothing else"];
 
 /** `step`: the question being answered; "fu_feeding" reads "బాగుంది" as "eating well", which it means only there. */
 export function glossFarmer(text: string, ponds: PondRef[], step?: string): string {
+  // the words that steer the conversation are named as such: "ఆపు" is "stop", never "not understood"
+  const intent = detectIntent(text);
+  if (intent === "cancel") return "stop";
+  if (intent === "repeat") return "repeat, please";
+  if (intent === "skip") return "later / skip";
+  if (THATS_ALL.some((w) => ` ${normalize(text)} `.includes(` ${normalize(w)} `))) return "that's all";
   const bits: string[] = [];
   const pm = detectPond(text, ponds);
   if (pm.kind === "one") bits.push(`Pond ${ponds.find((p) => p.id === pm.id)?.number}`);

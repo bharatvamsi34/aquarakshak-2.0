@@ -222,3 +222,19 @@ Stages 3 and 4 are one commit: the daily entry, the Home mic and the answers liv
 - **The daily entry does not ask for oxygen already said to be not measured (item 3).** "ఆక్సిజన్ ఇంకా కొలవలేదు" (or
   the AI's tested = no with no reading) marks the reading as asked. A new word list (`NOT_MEASURED`) covers the spoken
   forms, so it works with no AI answer too. In a problem report the same words set "tested: no".
+
+### Group 2: answers, the question flow, the follow-up, Judge tags
+- **Latest and trend answers warn on low oxygen (item 6).** The existing low-oxygen warning line is added when the
+  newest oxygen value answered (for each pond answered) is below 4 mg/L, decided by `doStatus` in safety.ts, as the
+  comparison does. A trend whose newest value is fine gets no warning even if an older value was low: the "lowest was"
+  line already says that one, and the warning is about now.
+- **No linking sentence in the question flow (item 7).** A question, at the Home mic or in Ask about my ponds, is
+  answered with code's fixed answer lines straight away.
+- **The follow-up speaks one acknowledgement (item 8).** When code's reply already acknowledges what was said ("Feeding
+  has improved", "Okay", "Okay, noted"), the AI's linking sentence is not spoken. Code's line is kept because it is
+  the fixed, checked one.
+- **Judge tags (item 9).** The keyword gloss names the steering words: ఆపు is "stop", మళ్ళీ చెప్పండి "repeat, please",
+  తర్వాత "later / skip", అంతే "that's all". An answer whose keyword gloss is "not understood by the app" but which
+  the app went on to use (the AI read it, or the app moved on) is tagged "used by the app". It keeps "not understood"
+  only when the app's reply asks again (not understood, not heard, unclear number, impossible value, need a clear yes,
+  medicine refused).
