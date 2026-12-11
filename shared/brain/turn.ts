@@ -179,7 +179,7 @@ export function parseTurn(raw: unknown): Turn | null {
 /** Why code dropped a fact, or decided something itself. Shown in Judge view. */
 export type TurnRule =
   | "bad_shape" | "pond_unknown" | "number_not_said" | "time_not_said" | "time_in_future" | "unit_not_valid"
-  | "since_not_said" | "link_failed" | "question_pond_unknown";
+  | "since_not_said" | "link_failed" | "link_not_said" | "question_pond_unknown";
 
 export const TURN_RULE_EN: Record<TurnRule, string> = {
   bad_shape: "The AI answer was not in the expected form, so the keyword parser was used",
@@ -190,6 +190,7 @@ export const TURN_RULE_EN: Record<TurnRule, string> = {
   unit_not_valid: "The AI gave a unit that does not fit that reading, so it was dropped",
   since_not_said: "The AI gave a 'since when' the farmer did not say, so the farmer's own words are kept instead",
   link_failed: "The AI's linking sentence failed a check, so it is not spoken",
+  link_not_said: "The AI's linking sentence named something the farmer did not say, so it is not spoken",
   question_pond_unknown: "The AI named a pond in the question that is not one of this farmer's, so it was ignored",
 };
 
@@ -289,6 +290,7 @@ export function checkTurn(t: Turn, text: string, ponds: PondRef[], ctx: { now: s
   if (t.linkTe && t.linkTe.trim()) {
     const fail = checkLink(t.linkTe);
     if (fail) notes.push("link_failed");
+    else if (!linkGrounded(t.linkTe, text, factTopics({ feedKg, sinceDays, readings }))) notes.push("link_not_said");
     else link = { te: t.linkTe.trim(), en: (t.linkEn ?? "").trim() };
   }
   const { linkTe: _te, linkEn: _en, ...rest } = t;
@@ -331,4 +333,53 @@ export function checkLink(te: string): LinkFail | null {
   if (MEDICINE.some((m) => m.includes(" ") && norm.includes(m))) return "medicine";
   if (VERDICT_WORDS.some((w) => norm.includes(normalize(w)))) return "health";
   return null;
+}
+
+/**
+ * What a linking sentence may talk about: each group is one thing a farmer can say, in the words people use for it.
+ * A sentence that names a thing from a group is spoken only if the farmer's own words name the same thing
+ * (testing, item 7: "అంతా బాగానే ఉంది" became "they ate all the feed").
+ */
+export const LINK_TOPICS: Record<string, string[]> = {
+  feed: ["మేత", "ఫీడ్", "తిన", "తింట", "తిండి", "కేజీ", "కిలో", "feed"],
+  tray: ["ట్రే", "తట్ట", "tray"],
+  left: ["మిగిల", "మిగులు"],
+  oxygen: ["ఆక్సిజన్", "ఆక్సీజన్", "డీఓ", "oxygen"],
+  ph: ["పీహెచ్", "పిహెచ్", "ph"],
+  measure: ["కొలి", "కొల", "టెస్ట్", "పరీక్ష", "మీటర్", "మీటరు", "test", "meter"],
+  death: ["చనిపో", "చచ్చ", "చావు", "మరణ", "dead", "dying"],
+  edge: ["గట్టు", "అంచు", "ఒడ్డు", "edge"],
+  surface: ["పైకి", "పైన", "ఉపరితల", "తేలు", "surface"],
+  colour: ["రంగు", "colour", "color"],
+  smell: ["వాసన", "smell"],
+  swim: ["ఈద", "ఈత", "తిరుగ", "swim"],
+  weak: ["నీరస", "బలహీన", "మెల్ల", "weak"],
+  aerator: ["ఏరేటర్", "ఏరియేటర్", "aerator"],
+  rain: ["వర్ష", "వాన", "rain"],
+  water: ["నీరు", "నీళ్ళు", "నీటి", "water"],
+  when: ["నిన్న", "మొన్న", "రోజు", "రోజుల", "వారం", "ఉదయం", "పొద్దున", "సాయంత్రం", "రాత్రి", "మధ్యాహ్నం", "నుంచి", "నుండి"],
+};
+
+/**
+ * The topics the facts code checked against the farmer's words cover (the numbers: feed, since, readings). Facts
+ * the AI alone vouches for (a sign, the tray, tested) allow nothing: the farmer's own words must name those.
+ */
+export function factTopics(t: Pick<CheckedTurn, "feedKg" | "readings" | "sinceDays">): string[] {
+  const out: string[] = [];
+  if (t.feedKg !== null) out.push("feed");
+  if (t.sinceDays !== null) out.push("when");
+  for (const r of t.readings) out.push("measure", "water", ...(r.param === "do" ? ["oxygen"] : r.param === "ph" ? ["ph"] : []), ...(r.time ? ["when"] : []));
+  return out;
+}
+
+/**
+ * The linking sentence names nothing the farmer did not say: every topic it touches is in the farmer's own words,
+ * or in a number code checked against them.
+ */
+export function linkGrounded(linkTe: string, farmerText: string, allowed: string[] = []): boolean {
+  const link = normalize(linkTe);
+  const said = normalize(farmerText);
+  return Object.entries(LINK_TOPICS).every(
+    ([topic, words]) => !words.some((w) => link.includes(normalize(w))) || allowed.includes(topic) || words.some((w) => said.includes(normalize(w))),
+  );
 }

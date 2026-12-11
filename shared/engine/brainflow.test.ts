@@ -398,3 +398,68 @@ test("item 4: 'the meter is broken, I cannot measure' skips the reading and goes
     assert.equal(r.session.step, "ask_save");
   }
 });
+
+// ---------- fixes from testing, group 2 ----------
+
+test("item 5: a comparison concludes which pond is lower, and adds the low-oxygen warning when a value is below 4", () => {
+  const recs = (v2: number): AskRecord[] => [
+    { id: "r:1", pondId: "pond-1", at: "2026-12-11T01:00:00.000Z", kind: "reading", param: "do", value: 5.1, unit: "mg/L" },
+    { id: "r:3", pondId: "pond-2", at: "2026-12-11T01:00:00.000Z", kind: "reading", param: "do", value: v2, unit: "ppm" },
+  ];
+  const q = { kind: "compare" as const, param: "do" as const, ponds: ["pond-1", "pond-2"], recordIds: [] };
+  const ask = start(ctx, { mode: "ask" });
+  const ok = step(ask.session, heard("రెండు చెరువుల్లో ఆక్సిజన్ పోల్చండి", T({ kind: "question", question: q }, recs(4.2))), ctx);
+  assert.match(en(ok), /Oxygen \(DO\) is lower in Pond 2 West\./);
+  assert.doesNotMatch(en(ok), /Warning/);
+  const low = step(ask.session, heard("రెండు చెరువుల్లో ఆక్సిజన్ పోల్చండి", T({ kind: "question", question: q }, recs(3.6))), ctx);
+  assert.match(en(low), /lower in Pond 2 West\. Warning: oxygen is below 4 mg\/L/);
+  const same = step(ask.session, heard("రెండు చెరువుల్లో ఆక్సిజన్ పోల్చండి", T({ kind: "question", question: q }, recs(5.1))), ctx);
+  assert.match(en(same), /The value is the same in every pond\./);
+});
+
+test("item 6: a daily entry with no reading is just saved, with no 'I cannot say whether it is urgent'", () => {
+  const rs = run(start(ctx, { mode: "home" }), [
+    heard("రెండో చెరువులో ఈ రోజు ముప్పై కేజీల మేత వేశాను", T({ kind: "daily", pond: "pond-2", feedKg: 30 })),
+    heard("లేదు"),
+    heard("అవును"),
+  ]);
+  assert.equal(rs[2].session.step, "daily_confirm");
+  const r = last(rs);
+  assert.equal(r.effect?.type, "save_daily");
+  assert.doesNotMatch(en(r), /cannot say|urgent|watch/i);
+  assert.equal(r.session.v2?.verdict, null);
+});
+
+test("item 7: a linking sentence that names something the farmer did not say is dropped", () => {
+  const rs = run(start(ctx, { mode: "emergency" }), [
+    heard("రెండో చెరువులో రొయ్యలు నీరసంగా ఉన్నాయి", T({ kind: "problem", pond: "pond-2", symptoms: ["slow"] })),
+  ]);
+  const r = step(last(rs).session, heard("అంతా బాగానే ఉంది", T({ linkTe: "సరే, మేత మొత్తం తిన్నాయి.", linkEn: "Okay, they ate all the feed." })), ctx);
+  assert.doesNotMatch(en(r), /ate all the feed/);
+  assert.ok(r.turnTrace?.rules.includes("link_not_said"));
+  const ok = step(last(rs).session, heard("నిన్నటి నుంచి", T({ sinceDays: 1, linkTe: "సరే, నిన్నటి నుంచి అన్నమాట.", linkEn: "Okay, since yesterday." })), ctx);
+  assert.match(en(ok), /^Okay, since yesterday\./);
+});
+
+test("item 8: never two acknowledgements in a row", () => {
+  const rs = run(start(ctx, { mode: "emergency" }), [
+    heard("రెండో చెరువులో మేత తినడం లేదు", T({ kind: "problem", pond: "pond-2", symptoms: ["off_feed"] })),
+    heard("నిన్నటి నుంచి", T({ sinceDays: 1 })),
+    heard("ఇరవై కేజీలు", T({ feedKg: 20 })),
+    heard("అవును"),
+  ]);
+  assert.equal(last(rs).session.step, "ask_feed_left");
+  const r = step(last(rs).session, heard("లేదు, ట్రే ఖాళీగా ఉంది", T({ feedLeft: false, yesNo: "no", linkTe: "సరే, ట్రే ఖాళీగా ఉంది.", linkEn: "Okay, the tray was empty." })), ctx);
+  assert.equal(r.say[0].id, "v2_link");
+  assert.notEqual(r.say[1]?.id, "ok", "no 'Okay.' right after the linking sentence");
+  for (const x of [...rs, r]) for (let i = 1; i < x.say.length; i++) assert.ok(!(["v2_link", "ok", "noted"].includes(x.say[i].id) && ["v2_link", "ok", "noted"].includes(x.say[i - 1].id)), te(x));
+});
+
+test("item 11: a past incident in a different pond is 'your other pond', with its name", () => {
+  const c = ctxOf({ brain: true });
+  const inc: Incident = { id: 7, pondId: "pond-2", openedAt: "2026-10-30T05:00:00.000Z", summaryTe: "x", summaryEn: "x", helped: null, steps: [] };
+  const r1 = step(start(c, { mode: "emergency" }).session, heard("ఒకటో చెరువులో మేత తినడం లేదు", T({ kind: "problem", pond: "pond-1", symptoms: ["off_feed"] })), c);
+  const h = step(r1.session, { type: "incident_result", incident: inc }, c);
+  assert.match(en(h), /This also happened in your other pond, Pond 2 West, 42 days ago/);
+  assert.match(te(h), /^మీ మరో చెరువు, రెండో చెరువు \(పడమర\)లో/);
+});

@@ -185,7 +185,14 @@ export function step(s: Session, input: Input, ctx: Ctx): Reply {
   const link = facts?.link && (r.say.length || r.effect?.type === "find_incident") && toldNew && !r.say.some((l) => RETRY.includes(l.id)) ? [plain("v2_link", facts.link.te, facts.link.en)] : [];
   // the AI's linking sentence goes first, then code's own lines; never before an urgent warning
   const urgentNow = r.say.some((l) => l.tone === "urgent");
-  return { ...r, say: urgentNow ? r.say : [...link, ...r.say], turnTrace: { facts, rules, by: facts ? "model" : "parser" } };
+  return { ...r, say: oneAck(urgentNow ? r.say : [...link, ...r.say]), turnTrace: { facts, rules, by: facts ? "model" : "parser" } };
+}
+
+/** Acknowledgements: the AI's linking sentence and code's "okay" lines. */
+const ACKS = ["v2_link", "ok", "noted", "ask_done"];
+/** Never two acknowledgements in a row ("Okay, I understand. Okay."): the second is dropped (testing, item 8). */
+export function oneAck(say: Line[]): Line[] {
+  return say.filter((l, i) => !(i > 0 && ACKS.includes(l.id) && ACKS.includes(say[i - 1].id)));
 }
 
 /** The words carry a fact the app collects (read by the AI, or by our own readers). */
@@ -641,8 +648,9 @@ function onYesNo(s: Session, a: "yes" | "weak_yes" | "no", text: string, facts: 
       const dos = readings.filter((r) => r.param === "do");
       const low = dos.some((r) => doStatus(r.value, r.unit) === "low");
       // the verdict, as soon as the numbers are confirmed: urgent, nothing urgent, or no oxygen reading
-      const verdict: Line[] = low ? urgentLines() : dos.length ? [V.calm()] : [V.watchNone()];
-      const n = withV2({ ...s, readings, step: "saving", failures: 0 }, { verdict: low ? "urgent" : dos.length ? "calm" : "watch", verdictSaid: true });
+      // with no oxygen reading a routine entry has no verdict: it is just saved (testing, item 6)
+      const verdict: Line[] = low ? urgentLines() : dos.length ? [V.calm()] : [];
+      const n = withV2({ ...s, readings, step: "saving", failures: 0 }, { verdict: low ? "urgent" : dos.length ? "calm" : null, verdictSaid: true });
       const feed = v.daily.feedKg !== null ? { text: v.daily.feedText ?? "", kg: v.daily.feedKg } : null;
       return out(n, ctx, [...verdict, line(L.saving)], { type: "save_daily", payload: { pondId, feed, readings } });
     }

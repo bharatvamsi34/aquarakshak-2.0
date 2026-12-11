@@ -152,3 +152,20 @@ Stages 3 and 4 are one commit: the daily entry, the Home mic and the answers liv
 - **"Cannot measure"** (no meter, the meter is broken) is found by the AI (a new `cannotMeasure` field) or by a
   fixed word list in code. The reading is skipped and the no-reading verdict follows.
 - The AI answer gained two fields now (`cannotMeasure`, and `steps` for group 3) so the schema changes once.
+
+### Group 2: what the app says
+- **A comparison concludes**: "‹param› is lower in ‹pond›" (or "lowest", with three or more ponds), or "the value
+  is the same in every pond". It is a fact about the numbers, never a verdict. If any oxygen value shown is below 4
+  (decided by `safety.ts`), the existing warning line follows. mg/L and ppm are compared as the same number.
+- **A daily entry with no reading** is just saved: no verdict line at all.
+- **Linking sentence, grounded.** The model is told to repeat only what the farmer said in their latest words. Code
+  then checks topics: each group of words (feed, tray, oxygen, measuring, death, edge, colour, smell, when, and so
+  on) that the sentence touches must also be in the farmer's words, or in a number code checked against them (feed,
+  since, a reading). Facts the AI alone vouches for (a sign, the tray, tested) do not count, which is the stricter
+  choice. A sentence that fails is dropped and the fixed question is still asked.
+- **One acknowledgement at a time.** The linking sentence, "సరే.", "సరే, నమోదు చేశాను." and the closing "సరే." of
+  Ask count as acknowledgements. When two come in a row, the second is dropped.
+- **"Your other pond"**: a past incident in a different pond is said as "మీ మరో చెరువు, ‹name›లో …".
+- **The spoken forms of no** (వద్దు, ఒద్దు, వద్దండి, వద్దులే, అక్కర్లేదు, అవసరం లేదు, వొద్దు, and Latin spellings) are a
+  clear no in the shared yes/no reader, so this applies with or without a key. A no never saves anything, so this
+  is safe. The weak-yes rule is unchanged.

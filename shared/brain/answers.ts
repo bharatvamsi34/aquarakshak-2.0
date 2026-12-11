@@ -8,7 +8,9 @@ import type { Ctx } from "../engine/conversation.ts";
 import type { TurnQuestion } from "./turn.ts";
 import { askAnswer, type AskRecord } from "./memory.ts";
 import { composed, dateEn, digitParts, paramPart, paramTe, PARAM_EN, pondPart, relDayEn, relDayParts, relDayTeShow, unitParts, unitShow, type Line, type PondName } from "../speech/lines.ts";
-import { V } from "../speech/linesV2.ts";
+import { V, compareLower, compareSame } from "../speech/linesV2.ts";
+import { L, line } from "../speech/lines.ts";
+import { doStatus } from "../safety.ts";
 
 type ReadingRec = Extract<AskRecord, { kind: "reading" }>;
 
@@ -74,16 +76,39 @@ export function answerLines(q: TurnQuestion, records: AskRecord[], text: string,
     const ponds = q.kind === "compare" ? (asked.length >= 2 ? asked : ctx.ponds) : asked;
     if (!ponds.length) return [V.askWhich()];
     const out: Line[] = [];
+    const latest: { p: (typeof ponds)[number]; r: ReadingRec }[] = [];
     for (const p of q.kind === "compare" ? ponds : ponds.slice(0, 1)) {
       const rs = readings.filter((r) => r.pondId === p.id && r.param === param);
       if (!rs.length) continue;
       if (q.kind === "trend") out.push(...trendLines(p, param, rs, ctx.today));
-      else out.push(latestLine(p, [...rs].sort((a, b) => (a.at < b.at ? 1 : -1))[0], ctx.today));
+      else {
+        const r = [...rs].sort((a, b) => (a.at < b.at ? 1 : -1))[0];
+        latest.push({ p, r });
+        out.push(latestLine(p, r, ctx.today));
+      }
     }
-    return out.length ? out : [V.askNone()];
+    if (!out.length) return [V.askNone()];
+    if (q.kind === "compare") out.push(...compareEnd(latest, param));
+    return out;
   }
   // the records themselves (past problems, feed, what the technician said): for one pond, as before
   const pond = asked[0] ?? null;
   if (!pond) return [V.askWhich()];
   return askAnswer({ about: "ponds", pondId: pond.id, records: recs.filter((r) => r.pondId === pond.id) }, text, pond, ctx.today).lines;
+}
+
+/**
+ * A comparison ends with a conclusion: which pond is lower (mg/L and ppm are the same number for oxygen), and the
+ * existing low-oxygen warning if any value shown is below 4 mg/L (decided by safety.ts).
+ */
+function compareEnd(latest: { p: PondName; r: ReadingRec }[], param: Param): Line[] {
+  const out: Line[] = [];
+  if (latest.length >= 2) {
+    const values = latest.map((x) => x.r.value);
+    const low = Math.min(...values);
+    const lows = latest.filter((x) => x.r.value === low);
+    out.push(lows.length === latest.length ? compareSame() : compareLower(lows[0].p, param, latest.length > 2));
+  }
+  if (param === "do" && latest.some((x) => doStatus(x.r.value, x.r.unit) === "low")) out.push(line(L.doLow));
+  return out;
 }

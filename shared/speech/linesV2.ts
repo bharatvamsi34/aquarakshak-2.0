@@ -64,12 +64,13 @@ export function confirmReadingV2(p: PondName, param: Param, value: number, unit:
 /** One short history line: this also happened before (item 5). The full recall waits for a clear yes. */
 export function historyShort(incPond: PondName, samePond: boolean, openedAt: string, today: string): Line {
   const day = relDayParts(openedAt, today);
-  const head: Part[] = samePond ? [{ te: "ఇదే చెరువులో" }] : [pondPart(incPond), { te: "లో" }];
+  // a different pond is said as "your other pond", with its name (testing, item 11)
+  const head: Part[] = samePond ? [{ te: "ఇదే చెరువులో" }] : [{ te: "మీ మరో చెరువు," }, pondPart(incPond), { te: "లో" }];
   return composed(
     "v2_history",
-    `This also happened ${samePond ? "in this pond" : `in ${incPond.nameEn}`} ${relDayEn(openedAt, today)} (${dateEn(openedAt)}).`,
+    `This also happened ${samePond ? "in this pond" : `in your other pond, ${incPond.nameEn},`} ${relDayEn(openedAt, today)} (${dateEn(openedAt)}).`,
     [...head, ...day, { te: "కూడా ఇలా జరిగింది." }],
-    `${samePond ? "ఇదే చెరువులో" : `${incPond.nameTe}లో`} ${relDayTeShow(openedAt, today)} కూడా ఇలా జరిగింది.`,
+    `${samePond ? "ఇదే చెరువులో" : `మీ మరో చెరువు, ${incPond.nameTe}లో`} ${relDayTeShow(openedAt, today)} కూడా ఇలా జరిగింది.`,
   );
 }
 
@@ -106,6 +107,17 @@ export function dailyReadback(p: PondName, feedKg: number | null, readings: Dail
   parts.push({ te: "ఇది సేవ్ చేయనా?" });
   return composed("v2_daily_readback", `${p.nameEn}: ${en.join("; ")}. Shall I save this?`, parts, `${p.nameTe}: ${te.join("; ")}. ఇది సేవ్ చేయనా?`);
 }
+
+/** A comparison concludes: which pond's latest value is lower (testing, item 5). Only a fact, never a verdict. */
+export function compareLower(p: PondName, param: Param, many: boolean): Line {
+  return composed(
+    "v2_compare_lower",
+    `${PARAM_EN[param]} is ${many ? "lowest" : "lower"} in ${p.nameEn}.`,
+    [pondPart(p), { te: "లో" }, paramPart(param), { te: many ? "అన్నిటికంటే తక్కువ ఉంది." : "తక్కువ ఉంది." }],
+    `${p.nameTe}లో ${paramTe(param)} ${many ? "అన్నిటికంటే తక్కువ ఉంది." : "తక్కువ ఉంది."}`,
+  );
+}
+export const compareSame = () => plain("v2_compare_same", "చెరువులన్నింటిలో ఒకటే విలువ ఉంది.", "The value is the same in every pond.");
 
 /** The urgent warning: confirmed oxygen below 4 mg/L. Given at once, before any other question. */
 export const urgentLines = (): Line[] => [line(L.doLow), line(L.stepAeration), line(L.stepRemeasureNow), line(L.stepTechNow)];
