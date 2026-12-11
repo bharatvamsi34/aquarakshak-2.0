@@ -79,7 +79,7 @@ The bottom bar has two tabs.
   Below the shortcuts are today's **checklist** (the technician's steps) and **Needs attention** (ponds with a
   follow-up due). A conversation left unfinished is kept, paused, across tabs and reloads, and Home offers to go back
   to it or start a new one.
-- **Ponds (చెరువులు).** One card per pond: crop day, last oxygen and its state, last feed. Tap a pond to open its diary
+- **చెరువులు / Ponds.** One card per pond: crop day, last oxygen and its state, last feed. Tap a pond to open its diary
   (every report, reading, follow-up and technician step, with dates), and to ask about that pond.
 
 **The Home mic.** With the AI brain on, the farmer can say anything and the app takes it to the right flow:
@@ -187,14 +187,19 @@ follow-up also gives the urgent warning at once when a low reading is confirmed.
 ## For judges: English view and sample answers
 
 The app opens in Telugu, as a farmer would use it. Tap **Judge view (English labels)** in the top right to show English
-large with the Telugu small underneath. Judge view changes the labels, not the voice: the app still speaks and
-listens in Telugu.
+large with the Telugu small underneath.
 
-**Don't speak Telugu? Tap a sample answer.** In Judge view, every step of every flow has a **Sample answers**
-sheet. Each sample shows the Telugu phrase with its English meaning, and the label says where it leads. For example,
-"Pond 2: prawns dying, oxygen 2.8 (urgent)" leads to the urgent warning. Tapping one answers the step exactly as
-speech would, and is marked "tapped", not "heard". A test taps every sample in every flow and checks that it reaches
-the outcome its label promises.
+**Voice is Telugu only, by design: this is built for Telugu-speaking farmers. Don't speak Telugu? Tap a sample
+answer.** Judge view changes the labels, not the voice: the app still speaks and listens in Telugu.
+
+- **Sample answers at every step** of every conversation: the main flow, the follow-up and After the call, as well as
+  Home, today's entry, questions and the checklist. Each sample shows the Telugu phrase with its English meaning, and
+  its label says where it leads. For example, "Pond 2: prawns dying, oxygen 2.8 (urgent)" leads to the urgent
+  warning. Tapping one answers the step exactly as speech would, and it is labelled as tapped, not spoken.
+  The microphone stays on. A test taps every sample in every flow and checks that it reaches the outcome its label
+  promises.
+- When the app cannot understand what it heard, the retry message adds **"Voice is Telugu only: tap a sample answer
+  below."**
 
 To try the next-day follow-up, open the demo date at the top of Home and tap → to move one day ahead.
 
