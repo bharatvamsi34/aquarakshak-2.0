@@ -23,7 +23,7 @@ const ctxOf = (over: Partial<Ctx> = {}, p2: Partial<PondOverview> = {}): Ctx => 
 const ctx = ctxOf();
 
 const T = (over: Partial<Turn> = {}, records: AskRecord[] = []) => ({
-  turn: { kind: "none", pond: null, symptoms: [], sinceDays: null, feedKg: null, feedLeft: null, tested: null, readings: [], yesNo: null, question: null, linkTe: null, linkEn: null, ...over },
+  turn: { kind: "none", pond: null, symptoms: [], sinceDays: null, feedKg: null, feedLeft: null, tested: null, readings: [], yesNo: null, cannotMeasure: null, steps: [], question: null, linkTe: null, linkEn: null, ...over },
   records,
 });
 const heard = (text: string, turn?: ReturnType<typeof T>): Input => ({ type: "heard", text, ...(turn ? { turn } : {}) });
@@ -324,4 +324,77 @@ test("live finding: an optional question answered with something else is taken i
   assert.equal(tray.session.feed, null, "the tray words are not the feed amount");
   assert.equal(tray.session.v2?.feedLeft, true);
   assert.equal(tray.session.step, "ask_tested", "and the tray is not asked again");
+});
+
+// ---------- fixes from testing, group 1 ----------
+
+const ITEM1 = "రొయ్యలు మేత సరిగా తినడం లేదు, రెండు రోజుల నుంచి. నిన్న ఇరవై ఐదు కేజీలు వేశాను, సగం ట్రేలో మిగిలింది.";
+
+test("item 1: two numbers for different facts are not 'unclear': what the AI found is used, then the pond is asked", () => {
+  const r = step(start(ctx, { mode: "home" }).session, heard(ITEM1, T({ kind: "problem", symptoms: ["off_feed", "leftover_feed"], sinceDays: 2, feedKg: 25, feedLeft: true })), ctx);
+  assert.notEqual(r.say[0].id, "ambiguous", "not 'the number was not clear'");
+  assert.equal(r.session.step, "ask_pond", "then which pond");
+  assert.equal(r.session.mode, "emergency");
+  assert.equal(r.session.since?.days, 2);
+  assert.equal(r.session.v2?.feedLeft, true);
+  assert.deepEqual(r.session.v2?.confirms, [{ kind: "feed", kg: 25, text: ITEM1 }], "25 kg waits to be read back once the pond is known");
+});
+
+test("item 2: with no AI answer (a timeout), the same sentence is not 'unclear' either: the keyword reader starts the report", () => {
+  const r = step(start(ctx, { mode: "home" }).session, heard(ITEM1), ctx);
+  assert.notEqual(r.say[0].id, "ambiguous");
+  assert.equal(r.session.mode, "emergency");
+  assert.equal(r.session.step, "ask_pond");
+});
+
+test("item 1: a reading said as two bare digits is still unclear, with or without other numbers", () => {
+  for (const words of ["ఆక్సిజన్ రెండు ఎనిమిది", "రెండో చెరువులో రెండు రోజుల నుంచి, ఆక్సిజన్ రెండు ఎనిమిది"]) {
+    const r = step(start(ctx, { mode: "home" }).session, heard(words, T({ kind: "problem", pond: "pond-2" })), ctx);
+    assert.equal(r.say[0].id, "ambiguous", words);
+  }
+});
+
+function atHistory() {
+  const c = ctxOf({ brain: true });
+  const inc: Incident = { id: 7, pondId: "pond-2", openedAt: "2026-10-30T05:00:00.000Z", summaryTe: "x", summaryEn: "x", helped: null, steps: [{ text: "ఏరేటర్లు నడపండి", kind: "action" }] };
+  const r1 = step(start(c, { mode: "emergency" }).session, heard("రెండో చెరువులో మేత తినడం లేదు", T({ kind: "problem", pond: "pond-2", symptoms: ["off_feed"] })), c);
+  const h = step(r1.session, { type: "incident_result", incident: inc }, c);
+  assert.equal(h.session.step, "v2_history");
+  return { c, s: h.session };
+}
+
+test("item 3: facts given while answering another question are kept: 'no; like this since yesterday, oxygen not measured yet'", () => {
+  const { c, s } = atHistory();
+  const words = "వద్దు. నిన్నటి నుంచి ఇలా ఉంది, ఆక్సిజన్ ఇంకా కొలవలేదు";
+  const rs = run({ session: s, say: [], buttons: [], listen: true, effect: null }, [heard(words, T({ sinceDays: 1, tested: false, yesNo: "no" })), heard("ఇరవై కేజీలు", T({ feedKg: 20 })), heard("అవును"), heard("లేదు")], c);
+  assert.equal(rs[1].session.since?.days, 1);
+  assert.equal(rs[1].session.tested, false);
+  assert.equal(rs[1].session.recalled, null, "the recall is not read");
+  assert.equal(rs[1].session.step, "ask_feed", "not 'since when'");
+  const said = all(rs);
+  assert.doesNotMatch(said, /Since when|Did you test/i, "neither question is asked again");
+  assert.equal(last(rs).session.step, "ask_save");
+  assert.match(said, /no oxygen reading, so I cannot say/);
+});
+
+test("item 3: the same with no AI answer: a plain no to the history question moves on", () => {
+  const { c, s } = atHistory();
+  const r = step(s, heard("వద్దు"), c);
+  assert.equal(r.session.step, "ask_since");
+});
+
+test("item 4: 'the meter is broken, I cannot measure' skips the reading and goes to the no-reading verdict, never 'measure now'", () => {
+  for (const turn of [T({ cannotMeasure: true, linkTe: "సరే, అర్థమైంది.", linkEn: "Okay." }), undefined]) {
+    const rs = run(start(ctx, { mode: "emergency" }), [
+      heard("రెండో చెరువులో రొయ్యలు గట్టు దగ్గరకు వస్తున్నాయి", T({ kind: "problem", pond: "pond-2", symptoms: ["at_edge"] })),
+      heard("ఈ రోజు నుంచి", T({ sinceDays: 0 })),
+      heard("ఇరవై కేజీలు", T({ feedKg: 20 })),
+      heard("అవును"),
+    ], ctxOf({}, { lastDo: null }));
+    assert.equal(last(rs).session.step, "ask_tested");
+    const r = step(last(rs).session, heard("మీటర్ పాడైంది, కొలవలేను", turn), ctx);
+    assert.doesNotMatch(en(r), /measure oxygen now|Please measure/i);
+    assert.match(en(r), /no oxygen reading, so I cannot say/);
+    assert.equal(r.session.step, "ask_save");
+  }
 });

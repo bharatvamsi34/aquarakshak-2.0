@@ -13,7 +13,7 @@ const B = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
 const TURN = {
   kind: "problem", pond: "pond-2", symptoms: ["off_feed"], sinceDays: null, feedKg: null, feedLeft: null, tested: null,
-  readings: [], yesNo: null, question: null, linkTe: "అయ్యో, అర్థమైంది.", linkEn: "Oh, I see.",
+  readings: [], yesNo: null, cannotMeasure: null, steps: [], question: null, linkTe: "అయ్యో, అర్థమైంది.", linkEn: "Oh, I see.",
 };
 
 function fakeModel(answer: unknown, delayMs = 1) {

@@ -60,7 +60,7 @@ async function brainPost<T>(path: string, body: unknown, waitMs = BRAIN_WAIT_MS)
 }
 
 /** Brain v2: the browser shows "thinking" for at most this long, a little over the server's 4-second limit. */
-export const TURN_WAIT_MS = 4_500;
+export const TURN_WAIT_MS = 7_500;
 
 export interface TurnRequest {
   mode: "home" | "report" | "daily" | "ask";

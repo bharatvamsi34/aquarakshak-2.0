@@ -36,8 +36,8 @@ export interface ServerConfig {
 
 export const DEFAULT_OPENAI_MODEL = "gpt-6-luna";
 export const BRAIN_TIMEOUT_MS = 6_000;
-/** Brain v2 shows "thinking" for at most 4 seconds. */
-export const BRAIN_TURN_TIMEOUT_MS = 4_000;
+/** Brain v2 shows "thinking" for at most 7 seconds (a long answer took more than 4 in testing). */
+export const BRAIN_TURN_TIMEOUT_MS = 7_000;
 
 const intEnv = (v: string | undefined, def: number) => {
   const n = Number((v ?? "").trim());

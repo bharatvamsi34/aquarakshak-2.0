@@ -47,7 +47,7 @@ The plan is in BRAIN_V2_PLAN.md.
   entries and 5 problems.
   - At the Home mic and in Ask, the farmer may ask about any pond, so this visitor's records on every pond go by id.
     Technician steps go only as "(a step)" or "(a medicine step)", never their words.
-- **Time limit: 4 seconds** on the server, with `fast` (no reasoning) on.
+- **Time limit: 4 seconds** (raised to 7 after testing, see below) on the server, with `fast` (no reasoning) on.
   - A failure, a wrong shape or a timeout means the keyword parser decides; nothing is spoken from the model.
 - **The model returns only data.** Every number must be one our own number reader finds in the farmer's words.
   - A time of day must be a time word the farmer said, and not later than now.
@@ -132,3 +132,23 @@ Stages 3 and 4 are one commit: the daily entry, the Home mic and the answers liv
   as a yes. Live, a farmer answered the history question with the feed amount.
 - At "how much feed?", words about something else (the tray, a reading) are not saved as the feed.
 - The linking sentence of a first answer is kept when that reply only starts the history lookup.
+
+## Fixes from testing (second round)
+
+### Group 1: serious
+- **"The number was not clear" only for split digits.** Our number reader says "unclear" in two cases: two bare
+  digits side by side ("రెండు ఎనిమిది": 2.8 or 28), and several numbers in one answer. Only the first is asked
+  again now. Several numbers ("two days", "25 kg") belong to different facts: the AI's checked facts are used, and
+  the keyword reader takes no number from such an answer (it never guesses which number is which).
+- **Time limit raised to 7 seconds** (the browser waits 7.5). "Understanding what you said…" stays on screen for
+  the whole call.
+- **Every fact from every turn.** Since when, the tray, "not tested yet", a new sign, and "cannot measure" are
+  taken in at any step. Numbers said while answering an optional question (the history, the tray) are read back
+  next. At a read-back or "shall I save?", new numbers are not taken: the farmer is answering a yes/no about
+  something else, and a number there could be a correction, which is handled as before.
+- **Volunteered "not tested yet"** skips both "did you test?" and "please measure now": the farmer has already said
+  it, and the no-reading verdict ("keep a close watch") follows. When the farmer answers "no" to "did you test?",
+  "please measure now" is still said, as before.
+- **"Cannot measure"** (no meter, the meter is broken) is found by the AI (a new `cannotMeasure` field) or by a
+  fixed word list in code. The reading is skipped and the no-reading verdict follows.
+- The AI answer gained two fields now (`cannotMeasure`, and `steps` for group 3) so the schema changes once.

@@ -59,7 +59,7 @@ const pond = (n: number, te: string, en: string): PondOverview => ({
   lastDo: null, lastFeed: null, lastConcern: null, openConcerns: 0,
 });
 const ctx = (): Ctx => ({ ponds: [pond(1, "ఒకటో చెరువు", "East"), pond(2, "రెండో చెరువు", "West")], now: "2026-11-30T05:00:00.000Z", today: "2026-11-30" });
-const TURN = { kind: "problem", pond: "pond-2", symptoms: ["off_feed"], sinceDays: null, feedKg: null, feedLeft: null, tested: null, readings: [], yesNo: null, question: null, linkTe: "అయ్యో, అర్థమైంది.", linkEn: "Oh, I see." };
+const TURN = { kind: "problem", pond: "pond-2", symptoms: ["off_feed"], sinceDays: null, feedKg: null, feedLeft: null, tested: null, readings: [], yesNo: null, cannotMeasure: null, steps: [], question: null, linkTe: "అయ్యో, అర్థమైంది.", linkEn: "Oh, I see." };
 
 function mount(o: { v2: boolean; mode?: "home" | "emergency" }) {
   turnCalls.length = 0;
@@ -130,5 +130,5 @@ test("brain v2 off (BRAIN_FLOW=v1): the old flow and its own calls, no turn call
 });
 
 test("the browser gives up on a turn after 4.5 seconds (the server's limit is 4)", () => {
-  assert.equal(TURN_WAIT_MS, 4500);
+  assert.equal(TURN_WAIT_MS, 7500, "the server gives the model 7 s; the browser waits a little longer");
 });

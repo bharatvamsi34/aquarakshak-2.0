@@ -11,7 +11,7 @@ const CTX = { now: "2026-12-11T09:00:00.000Z", today: "2026-12-11" };
 
 const base = (over: Partial<Turn> = {}): Turn => ({
   kind: "problem", pond: null, symptoms: [], sinceDays: null, feedKg: null, feedLeft: null, tested: null,
-  readings: [], yesNo: null, question: null, linkTe: null, linkEn: null, ...over,
+  readings: [], yesNo: null, cannotMeasure: null, steps: [], question: null, linkTe: null, linkEn: null, ...over,
 });
 
 test("parseTurn: the exact shape and our own enums only; anything else is null", () => {
@@ -22,6 +22,9 @@ test("parseTurn: the exact shape and our own enums only; anything else is null",
   assert.equal(parseTurn({ ...base(), readings: [{ param: "do", value: "2.8", unit: null, time: null, yesterday: false }] }), null);
   assert.equal(parseTurn({ ...base(), readings: [{ param: "do", value: 2.8, unit: null, time: "dusk", yesterday: false }] }), null);
   assert.equal(parseTurn({ ...base(), yesNo: "maybe" }), null);
+  assert.equal(parseTurn({ ...base(), cannotMeasure: "yes" }), null, "cannot measure: true, false or null");
+  assert.equal(parseTurn({ ...base(), steps: "aerate" }), null, "the technician's steps: a list");
+  assert.equal(parseTurn({ ...base(), steps: [1] }), null);
   assert.equal(parseTurn(null), null);
   assert.equal(parseTurn("{}"), null);
 });

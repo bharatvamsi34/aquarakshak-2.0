@@ -57,13 +57,17 @@ export interface Turn {
   tested: boolean | null;
   readings: TurnReading[];
   yesNo: "yes" | "no" | null;
+  /** The farmer says they cannot measure the water now (no meter, the meter is broken). */
+  cannotMeasure: boolean | null;
+  /** The technician's advice, one item per instruction, each copied exactly from the farmer's words (item 10). */
+  steps: string[];
   question: TurnQuestion | null;
   /** One short Telugu sentence that responds to what the farmer just said, spoken before the next question. */
   linkTe: string | null;
   linkEn: string | null;
 }
 
-const KEYS = ["kind", "pond", "symptoms", "sinceDays", "feedKg", "feedLeft", "tested", "readings", "yesNo", "question", "linkTe", "linkEn"] as const;
+const KEYS = ["kind", "pond", "symptoms", "sinceDays", "feedKg", "feedLeft", "tested", "readings", "yesNo", "cannotMeasure", "steps", "question", "linkTe", "linkEn"] as const;
 
 /** The strict JSON schema the model must follow (OpenAI structured outputs). */
 export const TURN_SCHEMA = {
@@ -96,6 +100,8 @@ export const TURN_SCHEMA = {
         },
       },
       yesNo: { type: ["string", "null"], enum: ["yes", "no", null] },
+      cannotMeasure: { type: ["boolean", "null"] },
+      steps: { type: "array", items: { type: "string" } },
       question: {
         type: ["object", "null"],
         additionalProperties: false,
@@ -126,7 +132,8 @@ export function parseTurn(raw: unknown): Turn | null {
   if (typeof o.kind !== "string" || !TURN_KINDS.includes(o.kind as TurnKind)) return null;
   if (!strOrNull(o.pond) || !strOrNull(o.yesNo) || !strOrNull(o.linkTe) || !strOrNull(o.linkEn)) return null;
   if (o.yesNo !== null && o.yesNo !== "yes" && o.yesNo !== "no") return null;
-  if (!numOrNull(o.sinceDays) || !numOrNull(o.feedKg) || !boolOrNull(o.feedLeft) || !boolOrNull(o.tested)) return null;
+  if (!numOrNull(o.sinceDays) || !numOrNull(o.feedKg) || !boolOrNull(o.feedLeft) || !boolOrNull(o.tested) || !boolOrNull(o.cannotMeasure)) return null;
+  if (!Array.isArray(o.steps) || o.steps.length > 12 || !o.steps.every((x) => typeof x === "string")) return null;
   if (!Array.isArray(o.symptoms) || !o.symptoms.every((x) => typeof x === "string" && SYMPTOM_CODES.includes(x))) return null;
   if (!Array.isArray(o.readings) || o.readings.length > 6) return null;
   const readings: TurnReading[] = [];
@@ -159,6 +166,8 @@ export function parseTurn(raw: unknown): Turn | null {
     tested: o.tested as boolean | null,
     readings,
     yesNo: o.yesNo as Turn["yesNo"],
+    cannotMeasure: o.cannotMeasure as boolean | null,
+    steps: o.steps as string[],
     question,
     linkTe: o.linkTe as string | null,
     linkEn: o.linkEn as string | null,

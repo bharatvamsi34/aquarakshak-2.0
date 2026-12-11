@@ -207,3 +207,16 @@ export function detectSinceDays(text: string): number | null {
   if (hasAny(norm, ["రోజు", "రోజుల", "రోజులు", "రోజుల్నుంచి", "day", "days"])) return v.value;
   return null;
 }
+
+// ---------- cannot measure (brain v2, item 4) ----------
+
+/** "The meter is broken", "I can't measure": the reading is skipped, not asked for again. */
+export const CANNOT_MEASURE = [
+  "కొలవలేను", "కొలవలేము", "కొలవలేం", "కొలవలేకపోతున్నాను", "కొలవడం కుదరదు", "కొలవడానికి కుదరదు", "కొలవడానికి లేదు",
+  "మీటర్ లేదు", "మీటర్ లేదండి", "మీటర్ పాడైంది", "మీటర్ పాడయింది", "మీటర్ పాడై", "మీటర్ చెడిపోయింది", "మీటర్ పని చేయడం లేదు",
+  "మీటర్ పనిచేయడం లేదు", "మీటర్ పని చేయట్లేదు", "మీటర్ పనిచేయట్లేదు", "మీటరు లేదు", "మీటరు పాడైంది", "కిట్ లేదు",
+  "no meter", "meter broken", "meter is broken", "meter not working", "cannot measure", "can't measure", "cant measure",
+];
+export function detectCannotMeasure(text: string): boolean {
+  return hasAny(normalize(text), CANNOT_MEASURE);
+}

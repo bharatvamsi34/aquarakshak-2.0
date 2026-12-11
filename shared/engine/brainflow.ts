@@ -7,7 +7,7 @@
 
 import type { Concern, Param, Unit } from "../types.ts";
 import { doStatus, isPossible } from "../safety.ts";
-import { detectFeedKg, detectIntent, detectParam, detectPond, detectReadings, detectSinceDays, detectSymptoms, yesNo, type YesNo } from "../nlu/understand.ts";
+import { detectCannotMeasure, detectFeedKg, detectIntent, detectParam, detectPond, detectReadings, detectSinceDays, detectSymptoms, yesNo, type YesNo } from "../nlu/understand.ts";
 import { SYMPTOMS } from "../nlu/lexicon.ts";
 import { normalize } from "../nlu/text.ts";
 import { checkTurn, parseTurn, TIME_WORDS, YESTERDAY_WORDS, timeToIso, type CheckedTurn, type TimeOfDay, type TurnRule } from "../brain/turn.ts";
@@ -231,8 +231,9 @@ type Heard = { readings: V2Confirm[]; noParam: number | null; ambiguous: boolean
 function readingsIn(text: string, facts: CheckedTurn | null, s: Session, ctx: Ctx): Heard {
   const out: Heard = { readings: [], noParam: null, ambiguous: false, impossible: false };
   const parsed = detectReadings(text);
-  // our own number reader decides when a number could be read two ways
-  if (parsed.some((h) => h.value.kind === "ambiguous")) return { ...out, ambiguous: true };
+  // our own number reader decides when a number could be read two ways: only a reading said as two bare digits
+  // ("రెండు ఎనిమిది": 2.8 or 28). Numbers that belong to different facts ("two days", "25 kg") are not unclear.
+  if (parsed.some((h) => h.value.kind === "ambiguous" && h.value.reason === "split_digits")) return { ...out, ambiguous: true };
   const list = facts
     ? facts.readings.map((r) => ({ param: r.param, value: r.value, unit: r.unit, time: r.time, yesterday: r.yesterday }))
     : ["ask_reading", "ask_tested", "report", "home"].includes(s.step) || s.mode === "daily"
@@ -299,10 +300,40 @@ function absorb(s: Session, text: string, facts: CheckedTurn | null, ctx: Ctx, h
   return { ...n, v2: v };
 }
 
-function onHeard(s: Session, text: string, intent: ReturnType<typeof detectIntent>, facts: CheckedTurn | null, records: AskRecord[], ctx: Ctx): Reply {
+/** The farmer cannot measure now: said in words code knows, or found by the AI. */
+const cannotMeasure = (text: string, facts: CheckedTurn | null) => detectCannotMeasure(text) || facts?.cannotMeasure === true;
+
+/**
+ * The facts in an answer that are not numbers (numbers are always read back first): since when, the tray, tested
+ * or not, a new sign, and "cannot measure". Taken in at any step, so nothing said is asked again (item 3).
+ */
+function takeSide(s: Session, text: string, facts: CheckedTurn | null): Session {
+  let n = s;
+  let v = v2of(s);
+  if (cannotMeasure(text, facts)) {
+    n = { ...n, tested: n.readings.length ? n.tested : false };
+    v = { ...v, asked: [...new Set([...v.asked, "tested", "reading"])] };
+  }
+  if (n.mode === "emergency") {
+    if (!n.since && facts?.sinceDays != null) n = { ...n, since: { text, days: facts.sinceDays } };
+    if (v.feedLeft === null && facts?.feedLeft != null) v = { ...v, feedLeft: facts.feedLeft };
+    if (n.tested === null && facts?.tested === false) n = { ...n, tested: false };
+    const symptoms = symptomsIn(text, facts);
+    if (n.report && symptoms.some((c) => !n.report!.symptoms.includes(c))) {
+      const all = [...n.report.symptoms, ...symptoms];
+      n = { ...n, report: { ...n.report, symptoms: SYMPTOMS.map((x) => x.code).filter((c) => all.includes(c)) } };
+    }
+    if (v.feedLeft === null && n.report?.symptoms.includes("leftover_feed")) v = { ...v, feedLeft: true };
+  }
+  const out = { ...n, v2: v };
+  // the same session when nothing new was said, so the caller can tell
+  return JSON.stringify(out) === JSON.stringify(s) ? s : out;
+}
+
+function onHeard(s0: Session, text: string, intent: ReturnType<typeof detectIntent>, facts: CheckedTurn | null, records: AskRecord[], ctx: Ctx): Reply {
   // the open mic on Home: the AI says what kind of thing was said; without it, it is a problem report (as before)
-  if (s.step === "home") return fromHome(s, text, facts, records, ctx);
-  if (s.mode === "ask") return onQuestion(s, text, facts, records, ctx);
+  if (s0.step === "home") return fromHome(s0, text, facts, records, ctx);
+  if (s0.mode === "ask") return onQuestion(s0, text, facts, records, ctx);
 
   const yn = (): YesNo => {
     const code = yesNo(text);
@@ -312,8 +343,12 @@ function onHeard(s: Session, text: string, intent: ReturnType<typeof detectInten
   };
 
   const skip = intent === "skip" || !text;
-  const h = skip ? { readings: [], noParam: null, ambiguous: false, impossible: false } : readingsIn(text, facts, s, ctx);
-  if (h.ambiguous) return retry(s, ctx, line(L.ambiguous));
+  const h = skip ? { readings: [], noParam: null, ambiguous: false, impossible: false } : readingsIn(text, facts, s0, ctx);
+  if (h.ambiguous) return retry(s0, ctx, line(L.ambiguous));
+  // every fact in this answer goes into the checklist, whatever question was open (item 3)
+  const s = skip ? s0 : takeSide(s0, text, facts);
+  // "the meter is broken": the reading is skipped, never asked for (item 4)
+  if (!skip && cannotMeasure(text, facts) && (s0.step === "ask_tested" || s0.step === "ask_reading")) return next(s, ctx);
 
   switch (s.step) {
     case "confirm_pond": {
@@ -346,14 +381,15 @@ function onHeard(s: Session, text: string, intent: ReturnType<typeof detectInten
         return toDaily(absorb(s, text, facts, ctx, h), ctx);
       }
       const a = skip && s.step === "ask_feed_left" ? "no" : yn();
-      // an optional question answered with something else ("I gave 20 kg" to "shall I read it?"): what was said
-      // is taken in, and the question counts as declined, never as a yes
-      if (a === null && (s.step === "v2_history" || s.step === "ask_feed_left") && (h.readings.length || told(facts, text))) {
-        const n = absorb(s, text, facts, ctx, h);
-        return next(s.step === "v2_history" ? n : withV2(n, { feedLeft: v2of(n).feedLeft }), ctx);
-      }
+      // numbers said along the way ("no; I gave 20 kg") are read back next, on an optional question
+      const optional = s.step === "v2_history" || s.step === "ask_feed_left";
+      const n = optional && !skip ? absorb(s, text, facts, ctx, h) : s;
+      // an optional question answered with something else: what was said is taken in, and the question counts as
+      // declined, never as a yes
+      if (a === null && optional && (h.readings.length || told(facts, text))) return next(n, ctx);
+      if (a === null && s !== s0) return next(s, ctx);
       if (a === null) return unclear(s, ctx);
-      return onYesNo(s, a, text, facts, ctx, h);
+      return onYesNo(n, a, text, facts, ctx, h);
     }
     case "ask_param": {
       const p = detectParam(text) ?? facts?.readings.find((r) => r.param)?.param ?? null;
