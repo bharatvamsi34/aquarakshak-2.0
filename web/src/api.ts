@@ -63,7 +63,7 @@ async function brainPost<T>(path: string, body: unknown, waitMs = BRAIN_WAIT_MS)
 export const TURN_WAIT_MS = 7_500;
 
 export interface TurnRequest {
-  mode: "home" | "report" | "daily" | "ask";
+  mode: "home" | "report" | "daily" | "ask" | "followup" | "technician";
   text: string;
   history: { who: "app" | "farmer"; text: string }[];
   need: string[];

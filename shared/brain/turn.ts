@@ -179,7 +179,7 @@ export function parseTurn(raw: unknown): Turn | null {
 /** Why code dropped a fact, or decided something itself. Shown in Judge view. */
 export type TurnRule =
   | "bad_shape" | "pond_unknown" | "number_not_said" | "time_not_said" | "time_in_future" | "unit_not_valid"
-  | "since_not_said" | "link_failed" | "link_not_said" | "question_pond_unknown";
+  | "since_not_said" | "link_failed" | "link_not_said" | "question_pond_unknown" | "steps_not_exact";
 
 export const TURN_RULE_EN: Record<TurnRule, string> = {
   bad_shape: "The AI answer was not in the expected form, so the keyword parser was used",
@@ -192,6 +192,7 @@ export const TURN_RULE_EN: Record<TurnRule, string> = {
   link_failed: "The AI's linking sentence failed a check, so it is not spoken",
   link_not_said: "The AI's linking sentence named something the farmer did not say, so it is not spoken",
   question_pond_unknown: "The AI named a pond in the question that is not one of this farmer's, so it was ignored",
+  steps_not_exact: "The AI's split of the technician's advice was not exact pieces of the farmer's words, so it is kept as one step",
 };
 
 /** Telugu and English words for each time of day. A time is kept only if the farmer said one of these. */
@@ -382,4 +383,28 @@ export function linkGrounded(linkTe: string, farmerText: string, allowed: string
   return Object.entries(LINK_TOPICS).every(
     ([topic, words]) => !words.some((w) => link.includes(normalize(w))) || allowed.includes(topic) || words.some((w) => said.includes(normalize(w))),
   );
+}
+
+// ---------- the technician's advice, step by step (item 10) ----------
+
+const EDGE = /^[\s.,;:!?।"'“”‘’-]+|[\s.,;:!?।"'“”‘’-]+$/gu;
+
+/**
+ * The pieces of the technician's advice the AI marked, if every one is an exact piece of the farmer's words, in
+ * order and not overlapping. Anything else (a word changed, added, or reordered) gives null: the advice is kept as
+ * one step, in the farmer's words, as before. One piece is not a split.
+ */
+export function checkSteps(steps: string[], text: string, notes: TurnRule[] = []): string[] | null {
+  const pieces = steps.map((x) => x.replace(EDGE, "")).filter(Boolean);
+  if (pieces.length < 2) return null;
+  let from = 0;
+  for (const p of pieces) {
+    const at = text.indexOf(p, from);
+    if (at < 0) {
+      notes.push("steps_not_exact");
+      return null;
+    }
+    from = at + p.length;
+  }
+  return pieces;
 }

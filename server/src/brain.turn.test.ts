@@ -144,3 +144,21 @@ test("bad requests: a mode we do not know, empty words", async () => {
     s.close();
   }
 });
+
+test("the follow-up and After the call send their turns too (testing, items 9 and 10), with the known pond's records", async () => {
+  const m = fakeModel({ ...TURN, kind: "technician", steps: ["ఏరేటర్లు నడపండి", "మేత తగ్గించండి"] });
+  const s = await serve({}, m.client);
+  try {
+    for (const mode of ["followup", "technician"]) {
+      const r = await s.call("/api/brain/turn", { mode, text: "ఏరేటర్లు నడపండి, మేత తగ్గించండి", pondId: "pond-2", need: [mode === "followup" ? "feeding" : "advice"] });
+      assert.equal(r.status, 200, mode);
+    }
+    assert.match(m.seen[0].user, /follow-up check-in/);
+    assert.match(m.seen[0].user, /whether the prawns are eating well now/);
+    assert.match(m.seen[1].user, /repeats what the technician advised/);
+    assert.match(m.seen[1].system, /steps: only when the words repeat the technician's advice/);
+    assert.equal((await s.call("/api/brain/turn", { mode: "checklist", text: "x" })).status, 400);
+  } finally {
+    s.close();
+  }
+});

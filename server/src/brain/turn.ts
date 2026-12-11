@@ -13,11 +13,11 @@ import { askCandidates } from "./memory.ts";
 import { BrainError, withTimeout, type BrainClient } from "./client.ts";
 
 /** What the conversation is, so the model knows what the farmer may be doing. */
-export type TurnMode = "home" | "report" | "daily" | "ask";
-export const TURN_MODES: TurnMode[] = ["home", "report", "daily", "ask"];
+export type TurnMode = "home" | "report" | "daily" | "ask" | "followup" | "technician";
+export const TURN_MODES: TurnMode[] = ["home", "report", "daily", "ask", "followup", "technician"];
 
 /** The facts the app may still need: the engine sends the ones that are missing. */
-export const NEEDS = ["pond", "what_happened", "since", "feed", "feed_left", "tested", "reading", "yes_no", "question"] as const;
+export const NEEDS = ["pond", "what_happened", "since", "feed", "feed_left", "tested", "reading", "yes_no", "question", "feeding", "advice"] as const;
 export type Need = (typeof NEEDS)[number];
 
 const NEED_EN: Record<Need, string> = {
@@ -30,6 +30,8 @@ const NEED_EN: Record<Need, string> = {
   reading: "the water readings and when they were taken",
   yes_no: "a yes or no to the app's last question",
   question: "a question about the ponds' records",
+  feeding: "whether the prawns are eating well now",
+  advice: "what the technician advised, step by step",
 };
 
 export interface TurnInput {
@@ -85,11 +87,20 @@ Every fact counts, whatever the app asked last: a farmer answering one question 
 - linkEn: the same sentence in English.`;
 }
 
+const MODE_EN: Record<TurnMode, string> = {
+  report: "the farmer is reporting a problem",
+  daily: "a daily diary entry",
+  ask: "the farmer asks about their ponds' records",
+  home: "the farmer spoke at the home screen; it may be anything",
+  followup: "a follow-up check-in on a problem reported earlier: are the prawns eating well now, and any new readings",
+  technician: "the farmer repeats what the technician advised on the phone; return each instruction in steps",
+};
+
 export function turnUser(input: TurnInput, ponds: Pond[], records: unknown): string {
   const known = input.pondId ? ponds.find((p) => p.id === input.pondId) : null;
   const convo = input.history.map((h) => `${h.who === "app" ? "App" : "Farmer"}: ${h.text}`).join("\n");
   return [
-    `Conversation: ${input.mode === "report" ? "the farmer is reporting a problem" : input.mode === "daily" ? "a daily diary entry" : input.mode === "ask" ? "the farmer asks about their ponds' records" : "the farmer spoke at the home screen; it may be anything"}.`,
+    `Conversation: ${MODE_EN[input.mode]}.`,
     known ? `Pond already known: id "${known.id}" (pond ${known.number}).` : "Pond not known yet.",
     `The app still needs: ${input.need.map((n) => NEED_EN[n]).join("; ") || "nothing"}.`,
     convo ? `So far:\n${convo}` : "",

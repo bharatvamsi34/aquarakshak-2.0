@@ -7,25 +7,39 @@
 
 import type { Concern, Param, Unit } from "../types.ts";
 import { doStatus, isPossible } from "../safety.ts";
-import { detectCannotMeasure, detectFeedKg, detectIntent, detectParam, detectPond, detectReadings, detectSinceDays, detectSymptoms, yesNo, type YesNo } from "../nlu/understand.ts";
+import { detectCannotMeasure, detectFeeding, detectFeedKg, detectIntent, detectParam, detectPond, detectReadings, detectSinceDays, detectSymptoms, yesNo, type YesNo } from "../nlu/understand.ts";
 import { SYMPTOMS } from "../nlu/lexicon.ts";
 import { normalize } from "../nlu/text.ts";
-import { checkTurn, parseTurn, TIME_WORDS, YESTERDAY_WORDS, timeToIso, type CheckedTurn, type TimeOfDay, type TurnRule } from "../brain/turn.ts";
+import { checkSteps, checkTurn, parseTurn, TIME_WORDS, YESTERDAY_WORDS, timeToIso, type CheckedTurn, type TimeOfDay, type TurnRule } from "../brain/turn.ts";
 import { M, recallIncident, type AskRecord, type Incident } from "../brain/memory.ts";
 import { L, confirmFeed, confirmPond, line, plain, whichPond, type Line } from "../speech/lines.ts";
-import { V, confirmReadingV2, dailyReadback, historyShort, recordDoToday, recordFeedToday, unitFor, urgentLines } from "../speech/linesV2.ts";
+import { V, confirmReadingV2, dailyReadback, historyShort, recordDoToday, recordFeedToday, techCount, unitFor, urgentLines } from "../speech/linesV2.ts";
+import { classifyTechStep } from "./aftercall.ts";
 import { answerLines } from "../brain/answers.ts";
 import { buildGuidance, type ConfirmedReading } from "./guidance.ts";
 import {
-  newSession, start as startOld, step as stepOld, STRONG_YES_STEPS,
+  newSession, prompt as promptOld, start as startOld, step as stepOld, STRONG_YES_STEPS,
   type Button, type ChecklistItem, type Ctx, type Effect, type Input, type Mode, type Reply, type Session, type Step, type V2Confirm, type V2State,
 } from "./conversation.ts";
 
-export type Need = "pond" | "what_happened" | "since" | "feed" | "feed_left" | "tested" | "reading" | "yes_no" | "question";
+export type Need = "pond" | "what_happened" | "since" | "feed" | "feed_left" | "tested" | "reading" | "yes_no" | "question" | "feeding" | "advice";
 
 /** The modes brain v2 runs itself; the rest go to the old engine unchanged. */
 export const V2_MODES: Mode[] = ["home", "emergency", "daily", "ask"];
 export const isV2 = (s: Session) => !!s.v2 && V2_MODES.includes(s.mode);
+/** The follow-up and After the call, started with brain v2 on: still the old engine, with one AI call per answer. */
+const isV2Old = (s: Session) => !!s.v2 && (s.mode === "followup" || s.mode === "aftercall");
+/** Whether an answer at this point goes to the AI (the browser asks this before calling /api/brain/turn). */
+export const wantsTurn = (s: Session) => isV2(s) || s.step === "home" || isV2Old(s);
+/** The conversation, as the AI is told it. */
+export function turnModeOf(s: Session): "home" | "report" | "daily" | "ask" | "followup" | "technician" {
+  if (s.step === "home") return "home";
+  if (s.mode === "emergency") return "report";
+  if (s.mode === "daily") return "daily";
+  if (s.mode === "followup") return "followup";
+  if (s.mode === "aftercall") return "technician";
+  return "ask";
+}
 
 /** A reading from the records counts as "today's" (and is not asked again) only if it is this recent. */
 export const RECORD_DO_MAX_AGE_MS = 3 * 60 * 60 * 1000;
@@ -57,6 +71,11 @@ const withV2 = (s: Session, v: Partial<V2State>): Session => ({ ...s, v2: { ...v
 
 export function start(ctx: Ctx, opts: { mode?: Mode; pondId?: string | null; concern?: Concern; checklist?: ChecklistItem[] } = {}): Reply {
   const mode = opts.mode ?? "home";
+  if (mode === "followup" || mode === "aftercall") {
+    // the old flow, marked so each answer gets the AI call (items 9 and 10)
+    const r = startOld(ctx, opts);
+    return { ...r, session: { ...r.session, v2: freshV2() } };
+  }
   if (!V2_MODES.includes(mode)) return startOld(ctx, opts);
   const s: Session = { ...newSession(mode), v2: freshV2(), candidatePondId: opts.pondId && pondOf(ctx, opts.pondId) ? opts.pondId : null };
   if (mode === "ask") {
@@ -135,7 +154,8 @@ const unclear = (s: Session, ctx: Ctx) => retry(s, ctx, line(L.notUnderstood));
 // ---------- step ----------
 
 export function step(s: Session, input: Input, ctx: Ctx): Reply {
-  if (s.mode === "aftercall" && s.v2?.techText) return stepAftercallFromHome(s, input, ctx);
+  if (s.v2 && s.mode === "aftercall") return stepAftercallV2(s, input, ctx);
+  if (s.v2 && s.mode === "followup") return stepFollowupV2(s, input, ctx);
   if (!isV2(s)) return stepOld(s, input, ctx);
   if (s.step === "done") return out(s, ctx, []);
 
@@ -162,11 +182,26 @@ export function step(s: Session, input: Input, ctx: Ctx): Reply {
   if (intent === "cancel") return out({ ...s, step: "done", outcome: "cancelled" }, ctx, [line(L.cancelled)]);
   if (intent === "repeat") return out(s, ctx, prompt(s, ctx));
 
-  // the AI's facts, checked against the farmer's own words; none (or a failed check) means the parser reads them
+  const { facts, rules, records } = readFacts(input, text, ctx);
+  // ask about my ponds may ask about a medicine in the records; anywhere else, a medicine question is refused
+  // the technician's words (which may name a medicine) are stored as said, in After the call
+  const allowed = s.mode === "ask" || (s.step === "home" && (facts?.kind === "question" || facts?.kind === "technician"));
+  if (intent === "medical" && !allowed) return { ...out(s, ctx, [line(L.medical), ...prompt(s, ctx)]), turnTrace: { facts, rules, by: facts ? "model" : "parser" } };
+  const r = onHeard(s, text, intent, facts, records, ctx);
+  // the linking sentence answers what the farmer told us: not before asking again, nor after a bare yes or no
+  const toldNew = !YES_NO.includes(s.step) || h0(facts);
+  const link = facts?.link && (r.say.length || r.effect?.type === "find_incident") && toldNew && !r.say.some((l) => RETRY_IDS.includes(l.id)) ? [plain("v2_link", facts.link.te, facts.link.en)] : [];
+  // the AI's linking sentence goes first, then code's own lines; never before an urgent warning
+  const urgentNow = r.say.some((l) => l.tone === "urgent");
+  return { ...r, say: oneAck(urgentNow ? r.say : [...link, ...r.say]), turnTrace: { facts, rules, by: facts ? "model" : "parser" } };
+}
+
+/** The AI's facts, checked against the farmer's own words; none (or a failed check) means the parser reads them. */
+function readFacts(input: Input, text: string, ctx: Ctx): { facts: CheckedTurn | null; rules: TurnRule[]; records: AskRecord[] } {
   const rules: TurnRule[] = [];
   let facts: CheckedTurn | null = null;
   let records: AskRecord[] = [];
-  if (input.turn !== undefined) {
+  if (input.type === "heard" && input.turn !== undefined) {
     const raw = input.turn as { turn?: unknown; records?: unknown };
     const shaped = parseTurn(raw?.turn);
     if (shaped) {
@@ -174,19 +209,10 @@ export function step(s: Session, input: Input, ctx: Ctx): Reply {
       records = Array.isArray(raw.records) ? (raw.records as AskRecord[]).filter((r) => r && pondOf(ctx, r.pondId)) : [];
     } else rules.push("bad_shape");
   }
-  // ask about my ponds may ask about a medicine in the records; anywhere else, a medicine question is refused
-  // the technician's words (which may name a medicine) are stored as said, in After the call
-  const allowed = s.mode === "ask" || (s.step === "home" && (facts?.kind === "question" || facts?.kind === "technician"));
-  if (intent === "medical" && !allowed) return { ...out(s, ctx, [line(L.medical), ...prompt(s, ctx)]), turnTrace: { facts, rules, by: facts ? "model" : "parser" } };
-  const r = onHeard(s, text, intent, facts, records, ctx);
-  // the linking sentence answers what the farmer told us: not before asking again, nor after a bare yes or no
-  const RETRY = ["need_clear_yes", "not_understood", "not_heard", "ambiguous", "impossible", "medical_refusal", "ex_yes_no"];
-  const toldNew = !YES_NO.includes(s.step) || h0(facts);
-  const link = facts?.link && (r.say.length || r.effect?.type === "find_incident") && toldNew && !r.say.some((l) => RETRY.includes(l.id)) ? [plain("v2_link", facts.link.te, facts.link.en)] : [];
-  // the AI's linking sentence goes first, then code's own lines; never before an urgent warning
-  const urgentNow = r.say.some((l) => l.tone === "urgent");
-  return { ...r, say: oneAck(urgentNow ? r.say : [...link, ...r.say]), turnTrace: { facts, rules, by: facts ? "model" : "parser" } };
+  return { facts, rules, records };
 }
+
+const RETRY_IDS = ["need_clear_yes", "not_understood", "not_heard", "ambiguous", "impossible", "medical_refusal", "ex_yes_no"];
 
 /** Acknowledgements: the AI's linking sentence and code's "okay" lines. */
 const ACKS = ["v2_link", "ok", "noted", "ask_done"];
@@ -503,6 +529,8 @@ function guidanceOf(s: Session) {
 /** What the app still needs, in order (sent to the AI so it knows what to listen for). */
 export function needsOf(s: Session): Need[] {
   const v = v2of(s);
+  if (s.mode === "followup") return s.step === "fu_feeding" ? ["feeding", "reading"] : s.step === "fu_measured" ? ["reading"] : ["yes_no"];
+  if (s.mode === "aftercall") return s.step === "ac_step" || s.step === "ac_more" ? ["advice"] : ["yes_no"];
   if (s.mode === "ask" || s.step === "home") return s.step === "home" ? ["what_happened", "pond"] : ["question"];
   if (YES_NO.includes(s.step)) return ["yes_no"];
   const out: Need[] = [];
@@ -688,10 +716,11 @@ function fromHome(s: Session, text: string, facts: CheckedTurn | null, records: 
     // the technician's words are stored exactly as said, in After the call (the old engine, unchanged)
     const pm = detectPond(text, ctx.ponds);
     const pondId = pm.kind === "one" ? pm.id : null;
+    const pieces = facts ? checkSteps(facts.steps, text) : null;
     const first = startOld(ctx, { mode: "aftercall", pondId });
-    const ac: Session = { ...first.session, v2: { ...freshV2(), techText: pondId ? null : text } };
+    const ac: Session = { ...first.session, v2: { ...freshV2(), techText: pondId ? null : text, techSteps: pondId ? null : pieces } };
     if (pondId) {
-      const r = stepOld(ac, { type: "heard", text }, ctx);
+      const r = takeTech(ac, text, pieces, ctx);
       return { ...r, say: [V.toTechnician(), ...r.say] };
     }
     return { ...first, session: ac, say: [V.toTechnician(), ...first.say] };
@@ -703,15 +732,119 @@ function fromHome(s: Session, text: string, facts: CheckedTurn | null, records: 
   return next(absorb(n, text, facts, ctx, h), ctx);
 }
 
-/** After the call reached from Home: once the pond is chosen, the technician's words said at Home are read back. */
-export function stepAftercallFromHome(s: Session, input: Input, ctx: Ctx): Reply {
-  const r = stepOld(s, input, ctx);
+// ---------- After the call, with brain v2: the advice in steps (item 10) ----------
+
+/**
+ * After the call with brain v2 on: the old flow, except that advice the AI split into steps (each an exact piece of
+ * the farmer's words, checked by code) is read back and saved one step at a time, and only a step that names a
+ * medicine, a quantity or a dose is flagged. The words said at the Home mic are used once the pond is chosen.
+ */
+export function stepAftercallV2(s: Session, input: Input, ctx: Ctx): Reply {
   const t = s.v2?.techText;
-  if (t && r.session.step === "ac_step") {
-    const r2 = stepOld({ ...r.session, v2: { ...r.session.v2!, techText: null } }, { type: "heard", text: t }, ctx);
-    return { ...r2, say: [...r.say.filter((l) => l.id !== "ac_first"), ...r2.say] };
+  if (t) {
+    const r = stepOld(s, input, ctx);
+    if (r.session.step !== "ac_step") return r;
+    const r2 = takeTech(withV2(r.session, { techText: null, techSteps: null }), t, s.v2?.techSteps ?? null, ctx);
+    return { ...r2, say: [...r.say.filter((l) => l.id !== L.acFirst), ...r2.say] };
   }
-  return r;
+  if (input.type === "save_result" && s.step === "saving") {
+    const queue = v2of(s).techQueue ?? [];
+    const r = stepOld(s, input, ctx);
+    if (!input.ok || !queue.length || r.session.step !== "ac_more") return r;
+    // the next step of the same advice, without "did the technician say anything else?"
+    const [head, ...rest] = queue;
+    const r2 = takeTech(withV2(r.session, { techQueue: rest }), head, null, ctx, true);
+    return { ...r2, say: [...r.say.filter((l) => l.id !== L.acMore), ...r2.say] };
+  }
+  if (input.type === "heard") {
+    const text = input.text.trim();
+    const newAdvice = s.step === "ac_step" || (s.step === "ac_more" && yesNo(text) === null && normalize(text).split(" ").length >= 2);
+    // the technician's words may name a medicine: they are stored as said, and flagged
+    const intent = detectIntent(text);
+    if (newAdvice && !isThatsAll(text) && (intent === null || intent === "medical")) {
+      const { facts, rules } = readFacts(input, text, ctx);
+      const pieces = facts ? checkSteps(facts.steps, text, rules) : null;
+      if (pieces) return { ...takeTech(s, text, pieces, ctx), turnTrace: { facts, rules, by: "model" } };
+      if (facts) return { ...stepOld(s, { type: "heard", text }, ctx), turnTrace: { facts, rules, by: "model" } };
+    }
+  }
+  return stepOld(s, input, ctx);
+}
+
+/** One piece of advice to read back (`single`), or the farmer's words split into pieces; no pieces: the old way. */
+function takeTech(s: Session, text: string, pieces: string[] | null, ctx: Ctx, single = false): Reply {
+  if (!single && !pieces) return stepOld({ ...s, step: "ac_step" }, { type: "heard", text }, ctx);
+  const [first, ...rest] = single ? [text] : pieces!;
+  const kind = classifyTechStep(first);
+  const n = withV2({ ...s, tech: { text: first, kind }, step: "ac_confirm", failures: 0 }, single ? {} : { techQueue: rest });
+  const say = [...(single ? [] : [techCount(pieces!.length)]), ...(kind === "medicine" ? [line(L.acMedicine)] : []), ...promptOld(n, ctx)];
+  return { session: n, say, buttons: [], listen: true, effect: null };
+}
+
+/** Kept for older callers: After the call reached from Home. */
+export const stepAftercallFromHome = stepAftercallV2;
+
+// ---------- the follow-up check-in, with brain v2 (item 9) ----------
+
+/**
+ * The follow-up with brain v2 on: the old flow, with one AI call per answer. A reading said along the way ("eating
+ * well now, oxygen 5.2 this morning") is read back in place of "have you measured again?", and "not measured" or
+ * "the meter is broken" skips that question. Feeding in the farmer's own words is read as before.
+ */
+function stepFollowupV2(s: Session, input: Input, ctx: Ctx): Reply {
+  if (input.type !== "heard") return afterFollowup(stepOld(s, input, ctx), ctx, []);
+  const text = input.text.trim();
+  const intent = detectIntent(text);
+  if (!normalize(text) || intent) return afterFollowup(stepOld(s, input, ctx), ctx, []);
+  const { facts, rules } = readFacts(input, text, ctx);
+  const trace = { facts, rules, by: (facts ? "model" : "parser") as "model" | "parser" };
+  if (!facts) return { ...afterFollowup(stepOld(s, input, ctx), ctx, []), turnTrace: trace };
+  const FU = ["fu_feeding", "fu_helped", "fu_measured"];
+  let n = s;
+  let h: Heard = { readings: [], noParam: null, ambiguous: false, impossible: false };
+  if (FU.includes(s.step)) {
+    h = readingsIn(text, facts, s, ctx);
+    if (h.ambiguous) return { session: { ...s, failures: s.failures + 1 }, say: [line(L.ambiguous), ...promptOld(s, ctx)], buttons: [], listen: true, effect: null, turnTrace: trace };
+    const v = v2of(s);
+    const noMeasure = cannotMeasure(text, facts) || (facts.tested === false && !h.readings.length);
+    n = withV2(s, { confirms: [...v.confirms, ...h.readings], asked: noMeasure ? [...new Set([...v.asked, "reading"])] : v.asked });
+  }
+  const link = facts.link ? [plain("v2_link", facts.link.te, facts.link.en)] : [];
+  // "have you measured again?" is already answered: go straight on
+  if (s.step === "fu_measured" && (h.readings.length || v2of(n).asked.includes("reading"))) {
+    return { ...afterFollowup({ session: n, say: [], buttons: [], listen: true, effect: null }, ctx, link), turnTrace: trace };
+  }
+  // feeding in the farmer's own words is read by code first; else a sign of not eating, or the AI's yes or no
+  let answer: Input = { type: "heard", text };
+  if (s.step === "fu_feeding" && !detectFeeding(text)) {
+    const off = facts.symptoms.some((c) => FEEDING.includes(c));
+    const a = yesNo(text) ?? (off ? "no" : facts.yesNo);
+    if (a === "yes" || a === "no") answer = { type: "tap", value: a };
+  }
+  const r = stepOld(n, answer, ctx);
+  const told = s.step === "fu_feeding" || h0(facts);
+  return { ...afterFollowup(r, ctx, told && !r.say.some((l) => RETRY_IDS.includes(l.id)) ? link : []), turnTrace: trace };
+}
+
+/** Where the old flow would ask "have you measured again?", what was already said answers it. */
+function afterFollowup(r: Reply, ctx: Ctx, link: Line[]): Reply {
+  let out = r;
+  if (r.session.step === "fu_measured") {
+    const v = v2of(r.session);
+    const readings = v.confirms.filter((c): c is Extract<V2Confirm, { kind: "reading" }> => c.kind === "reading");
+    const before = r.say.filter((l) => l.id !== L.qFuMeasured);
+    if (readings.length) {
+      const toPending = (c: (typeof readings)[number]) => ({ param: c.param, value: c.value, unit: c.unit, ...(c.takenAt ? { at: c.takenAt } : {}) });
+      const [head, ...rest] = readings;
+      const n = withV2({ ...r.session, step: "confirm_reading", pending: toPending(head), queue: rest.map(toPending), failures: 0 }, { confirms: [] });
+      out = { ...r, session: n, say: [...before, ...promptOld(n, ctx)], buttons: [], listen: true, effect: null };
+    } else if (v.asked.includes("reading")) {
+      const fin = stepOld(r.session, { type: "tap", value: "no" }, ctx);
+      out = { ...fin, say: [...before, ...fin.say] };
+    }
+  }
+  const urgentNow = out.say.some((l) => l.tone === "urgent");
+  return { ...out, say: oneAck(urgentNow ? out.say : [...link, ...out.say]) };
 }
 
 // ---------- questions ----------

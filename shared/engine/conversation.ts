@@ -98,6 +98,10 @@ export interface V2State {
   daily: { feedKg: number | null; feedText: string | null; readings: V2Confirm[] };
   /** Technician words heard at the Home mic, kept for After the call once the pond is known. */
   techText: string | null;
+  /** The pieces of that advice the AI marked (each an exact piece of the farmer's words), if it marked several. */
+  techSteps?: string[] | null;
+  /** The pieces of the technician's advice still to read back and save, one at a time (item 10). */
+  techQueue?: string[];
 }
 
 export interface ChecklistItem {
@@ -238,7 +242,8 @@ function buttonsFor(s: Session, ctx: Ctx, force = false): Button[] {
 }
 
 /** The question for the current step, used to re-ask after noise, silence or a refusal. */
-function prompt(s: Session, ctx: Ctx): Line[] {
+/** The question for the current step (brain v2 reuses it for the follow-up and After the call). */
+export function prompt(s: Session, ctx: Ctx): Line[] {
   const pond = pondOf(ctx, s.pondId ?? s.candidatePondId);
   switch (s.step) {
     case "report": return [line(L.askReport)];

@@ -28,7 +28,11 @@ export function skipModel(step: Step, text: string, ponds: PondRef[]): SkipReaso
 }
 
 /** Brain v2 steps answered by a plain yes or no. */
-const V2_YES_NO: Step[] = ["confirm_pond", "confirm_feed", "confirm_reading", "ask_tested", "ask_feed_left", "v2_history", "daily_confirm", "ask_save", "save_retry"];
+const V2_YES_NO: Step[] = [
+  "confirm_pond", "confirm_feed", "confirm_reading", "ask_tested", "ask_feed_left", "v2_history", "daily_confirm", "ask_save", "save_retry",
+  // the follow-up and After the call with brain v2 on
+  "fu_feeding", "fu_helped", "fu_measured", "ask_more", "ac_confirm", "ac_more",
+];
 
 /**
  * Brain v2: whether to send an answer to the AI (item 1: every answer, unless code settles it at once).
@@ -41,7 +45,7 @@ export function skipTurn(step: Step, text: string, ponds: PondRef[]): SkipReason
   const intent = detectIntent(text);
   if (intent && intent !== "medical") return "intent";
   // "that's all" ends the questions: code decides
-  if (step === "ask_q" && isThatsAll(text) && normalize(text).split(" ").length <= 3) return "intent";
+  if ((step === "ask_q" || step === "ac_step" || step === "ac_more") && isThatsAll(text) && normalize(text).split(" ").length <= 3) return "intent";
   if (V2_YES_NO.includes(step)) {
     const yn = yesNo(text);
     const scan = scanNumbers(text);

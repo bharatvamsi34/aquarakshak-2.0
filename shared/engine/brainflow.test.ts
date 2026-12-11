@@ -463,3 +463,75 @@ test("item 11: a past incident in a different pond is 'your other pond', with it
   assert.match(en(h), /This also happened in your other pond, Pond 2 West, 42 days ago/);
   assert.match(te(h), /^మీ మరో చెరువు, రెండో చెరువు \(పడమర\)లో/);
 });
+
+// ---------- fixes from testing, group 3 ----------
+
+const CONCERN = { id: 9, pondId: "pond-2", openedAt: "2026-12-10T05:00:00.000Z", status: "open" as const, symptoms: ["off_feed"], summaryEn: "Prawns off-feed.", summaryTe: "రొయ్యలు మేత తినడం లేదు.", closedAt: null, isSample: false };
+
+test("item 9: the follow-up takes a reading said with the feeding answer, and does not ask 'have you measured again?'", () => {
+  const words = "ఇప్పుడు బాగానే తింటున్నాయి, ఉదయం ఆక్సిజన్ ఐదు పాయింట్ రెండు వచ్చింది";
+  const first = start(ctx, { mode: "followup", concern: CONCERN });
+  assert.equal(first.session.step, "fu_feeding");
+  const rs = run(first, [heard(words, T({ readings: [{ param: "do", value: 5.2, unit: null, time: "morning", yesterday: false }], yesNo: "yes" })), heard("అవును"), heard("లేదు"), heard("అవును")]);
+  assert.equal(rs[1].session.step, "confirm_reading");
+  assert.doesNotMatch(all(rs), /Have you measured oxygen or pH again/);
+  assert.match(en(rs[1]), /5\.2 mg\/L/);
+  const eff = rs.map((r) => r.effect).find((e) => e?.type === "save_followup");
+  assert.ok(eff && eff.type === "save_followup");
+  assert.equal(eff.payload.feedingImproved, true);
+  assert.equal(eff.payload.readings[0].value, 5.2);
+  assert.equal(eff.payload.readings[0].takenAt, "2026-12-11T01:30:00.000Z", "the morning, as said");
+});
+
+test("item 9: 'not measured' or 'the meter is broken' said with the feeding answer skips the measuring question", () => {
+  const first = start(ctx, { mode: "followup", concern: CONCERN });
+  const r = step(first.session, heard("ఇంకా సరిగా తినడం లేదు, మీటర్ పాడైంది", T({ symptoms: ["off_feed"], cannotMeasure: true })), ctx);
+  assert.doesNotMatch(en(r), /Have you measured/);
+  assert.equal(r.session.feedingImproved, false);
+  assert.equal(r.session.step, "ask_save");
+  // with no AI answer the follow-up is the old one, unchanged
+  const old = step(first.session, heard("బాగా తింటున్నాయి"), ctx);
+  assert.equal(old.session.step, "fu_measured");
+});
+
+const ADVICE = "రాత్రంతా ఏరేటర్లు నడపండి, రెండు రోజులు మేత సగం తగ్గించండి, ఎకరానికి రెండు లీటర్ల మందు చల్లండి";
+
+test("item 10: advice in several steps is saved step by step, each an exact piece of the farmer's words; only the medicine step is flagged", () => {
+  const first = start(ctx, { mode: "aftercall", pondId: "pond-2" });
+  assert.equal(first.session.step, "ac_step");
+  const steps = ["రాత్రంతా ఏరేటర్లు నడపండి", "రెండు రోజులు మేత సగం తగ్గించండి", "ఎకరానికి రెండు లీటర్ల మందు చల్లండి"];
+  const r1 = step(first.session, heard(ADVICE, T({ kind: "technician", steps })), ctx);
+  assert.match(en(r1), /^I heard 3 steps\./);
+  assert.equal(r1.session.tech?.text, steps[0]);
+  assert.equal(r1.session.tech?.kind, "action", "the first step is not a medicine");
+  assert.doesNotMatch(en(r1), /medicine, quantity or dose/);
+  const saved: string[] = [];
+  let r = r1;
+  for (let i = 0; i < 3; i++) {
+    assert.equal(r.session.step, "ac_confirm", `step ${i + 1}`);
+    if (i === 2) assert.match(en(r), /medicine, quantity or dose/, "only the third is flagged");
+    else assert.doesNotMatch(en(r), /medicine, quantity or dose/);
+    r = step(r.session, heard("అవును"), ctx);
+    assert.equal(r.effect?.type, "save_tech_step");
+    if (r.effect?.type === "save_tech_step") saved.push(r.effect.payload.text);
+    r = step(r.session, { type: "save_result", ok: true, id: i + 1 }, ctx);
+  }
+  assert.deepEqual(saved, steps, "each piece exactly as said");
+  assert.equal(r.session.step, "ac_more", "then 'anything else?'");
+});
+
+test("item 10: pieces that are not exact words of the farmer are not used: the advice is one step, as before", () => {
+  const first = start(ctx, { mode: "aftercall", pondId: "pond-2" });
+  const r = step(first.session, heard(ADVICE, T({ kind: "technician", steps: ["రాత్రి మొత్తం ఏరేటర్లు నడపండి", "మేత తగ్గించండి"] })), ctx);
+  assert.equal(r.session.tech?.text, ADVICE);
+  assert.ok(r.turnTrace?.rules.includes("steps_not_exact"));
+});
+
+test("item 10: the technician's words at the Home mic are split the same way once the pond is known", () => {
+  const steps = ["రాత్రంతా ఏరేటర్లు నడపండి", "రెండు రోజులు మేత సగం తగ్గించండి"];
+  const words = "టెక్నీషియన్ చెప్పారు, రెండో చెరువులో రాత్రంతా ఏరేటర్లు నడపండి, రెండు రోజులు మేత సగం తగ్గించండి";
+  const r = step(start(ctx, { mode: "home" }).session, heard(words, T({ kind: "technician", pond: "pond-2", steps })), ctx);
+  assert.equal(r.session.mode, "aftercall");
+  assert.equal(r.session.tech?.text, steps[0]);
+  assert.deepEqual(r.session.v2?.techQueue, [steps[1]]);
+});

@@ -117,6 +117,11 @@ export function compareLower(p: PondName, param: Param, many: boolean): Line {
     `${p.nameTe}లో ${paramTe(param)} ${many ? "అన్నిటికంటే తక్కువ ఉంది." : "తక్కువ ఉంది."}`,
   );
 }
+/** The technician's advice heard as several steps: each is read back and saved on its own (item 10). */
+export function techCount(n: number): Line {
+  return composed("v2_tech_count", `I heard ${n} steps. I will read each one back and save it.`, [...intParts(n), { te: "సూచనలు విన్నాను. ఒక్కొక్కటి చదివి సేవ్ చేస్తాను." }], `${n} సూచనలు విన్నాను. ఒక్కొక్కటి చదివి సేవ్ చేస్తాను.`);
+}
+
 export const compareSame = () => plain("v2_compare_same", "చెరువులన్నింటిలో ఒకటే విలువ ఉంది.", "The value is the same in every pond.");
 
 /** The urgent warning: confirmed oxygen below 4 mg/L. Given at once, before any other question. */

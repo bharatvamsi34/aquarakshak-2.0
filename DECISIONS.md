@@ -169,3 +169,20 @@ Stages 3 and 4 are one commit: the daily entry, the Home mic and the answers liv
 - **The spoken forms of no** (వద్దు, ఒద్దు, వద్దండి, వద్దులే, అక్కర్లేదు, అవసరం లేదు, వొద్దు, and Latin spellings) are a
   clear no in the shared yes/no reader, so this applies with or without a key. A no never saves anything, so this
   is safe. The weak-yes rule is unchanged.
+
+### Group 3: the follow-up and the technician's advice
+- **The follow-up check-in and After the call, with brain v2 on**, still run the old engine, unchanged without a
+  key. Each answer now gets the same AI call (`mode: followup` or `technician`), except a plain yes or no.
+- **Follow-up.** A reading said along the way (with the feeding answer, or with "did the advice help?") is read back
+  in place of "have you measured oxygen or pH again?". "Not measured" or "the meter is broken" skips that question.
+  Feeding in the farmer's own words is still read by code first ("బాగా తింటున్నాయి"). Then a sign of not eating
+  from the AI counts as "not better", then the AI's yes or no. A weak yes still never confirms a number.
+- **The technician's advice in steps.** The AI returns each instruction as an exact piece of the farmer's words.
+  Code accepts the split only if every piece is found in the words, in order and without overlap (trimming spaces
+  and punctuation at the ends). Anything else keeps the whole advice as one step, as before, with a note in Judge
+  view. One piece is not a split. Each piece is read back and saved on its own ("I heard 3 steps. I will read each
+  one back and save it."), and only a piece naming a medicine, a quantity or a dose gets the medicine flag. After
+  the last piece the app asks "did the technician say anything else?", as before.
+- If the farmer says "no" to one piece, the old "say that step again" follows, and the remaining pieces wait until
+  it is saved. "That's all" at that point ends After the call, and the remaining pieces are not saved: nothing is
+  saved without a clear yes.

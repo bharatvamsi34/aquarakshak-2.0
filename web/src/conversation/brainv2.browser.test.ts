@@ -61,11 +61,13 @@ const pond = (n: number, te: string, en: string): PondOverview => ({
 const ctx = (): Ctx => ({ ponds: [pond(1, "ఒకటో చెరువు", "East"), pond(2, "రెండో చెరువు", "West")], now: "2026-11-30T05:00:00.000Z", today: "2026-11-30" });
 const TURN = { kind: "problem", pond: "pond-2", symptoms: ["off_feed"], sinceDays: null, feedKg: null, feedLeft: null, tested: null, readings: [], yesNo: null, cannotMeasure: null, steps: [], question: null, linkTe: "అయ్యో, అర్థమైంది.", linkEn: "Oh, I see." };
 
-function mount(o: { v2: boolean; mode?: "home" | "emergency" }) {
+const CONCERN = { id: 9, pondId: "pond-2", openedAt: "2026-11-29T05:00:00.000Z", status: "open" as const, symptoms: ["off_feed"], summaryEn: "Prawns off-feed.", summaryTe: "రొయ్యలు మేత తినడం లేదు.", closedAt: null, isSample: false };
+
+function mount(o: { v2: boolean; mode?: "home" | "emergency" | "followup" }) {
   turnCalls.length = 0;
   understandCalls.length = 0;
   return renderHook(() =>
-    useConversation({ ctx, recognizer: new IdleRecognizer(), speaker: silent, mode: o.mode ?? "home", pondId: null, onSaved: () => {}, brain: true, v2: o.v2 }),
+    useConversation({ ctx, recognizer: new IdleRecognizer(), speaker: silent, mode: o.mode ?? "home", pondId: o.mode === "followup" ? "pond-2" : null, concern: o.mode === "followup" ? CONCERN : undefined, onSaved: () => {}, brain: true, v2: o.v2 }),
   );
 }
 async function until(ok: () => boolean, what: string) {
@@ -131,4 +133,19 @@ test("brain v2 off (BRAIN_FLOW=v1): the old flow and its own calls, no turn call
 
 test("the browser gives up on a turn after 4.5 seconds (the server's limit is 4)", () => {
   assert.equal(TURN_WAIT_MS, 7500, "the server gives the model 7 s; the browser waits a little longer");
+});
+
+test("brain v2: the follow-up check-in sends its answers to the AI too, and a reading said with the feeding answer is read back (testing, item 9)", async () => {
+  turnReply = { status: 200, body: { turn: { ...TURN, kind: "none", pond: null, symptoms: [], readings: [{ param: "do", value: 5.2, unit: null, time: null, yesterday: false }], yesNo: "yes", linkTe: null, linkEn: null }, records: [] } };
+  const h = mount({ v2: true, mode: "followup" });
+  await until(() => h.result.reply?.session.step === "fu_feeding", "the follow-up asks about feeding");
+  h.result.typed("ఇప్పుడు బాగానే తింటున్నాయి, ఆక్సిజన్ ఐదు పాయింట్ రెండు వచ్చింది");
+  await until(() => h.result.reply?.session.step === "confirm_reading", "the reading is read back");
+  assert.equal(turnCalls.length, 1);
+  const req = turnCalls[0] as { mode: string; need: string[]; pondId: string };
+  assert.equal(req.mode, "followup");
+  assert.deepEqual(req.need, ["feeding", "reading"]);
+  assert.equal(req.pondId, "pond-2");
+  assert.ok(!appLines(h).some((l) => l.id === "q_fu_measured"), "never 'have you measured again?'");
+  h.unmount();
 });

@@ -1,7 +1,7 @@
 // Brain v2, the turn contract: the strict shape, and every check code makes before a fact may be used.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkLink, checkTurn, parseTurn, timeToIso, type Turn, type TurnRule } from "./turn.ts";
+import { checkLink, checkSteps, checkTurn, linkGrounded, parseTurn, timeToIso, type Turn, type TurnRule } from "./turn.ts";
 
 const PONDS = [
   { id: "pond-1", number: 1, sideEn: "East", sideTe: "తూర్పు" },
@@ -108,4 +108,27 @@ test("a failed linking sentence is dropped with a note; a good one is kept with 
   notes = [];
   t = checkTurn(base({ linkTe: "అయ్యో, అర్థమైంది.", linkEn: "Oh, I see." }), "మేత తినడం లేదు", PONDS, CTX, notes);
   assert.deepEqual(t.link, { te: "అయ్యో, అర్థమైంది.", en: "Oh, I see." });
+});
+
+test("checkSteps: the technician's advice is split only into exact pieces of the farmer's words, in order (testing, item 10)", () => {
+  const text = "రాత్రంతా ఏరేటర్లు నడపండి, రెండు రోజులు మేత సగం తగ్గించండి.";
+  assert.deepEqual(checkSteps(["రాత్రంతా ఏరేటర్లు నడపండి,", " రెండు రోజులు మేత సగం తగ్గించండి."], text), ["రాత్రంతా ఏరేటర్లు నడపండి", "రెండు రోజులు మేత సగం తగ్గించండి"]);
+  const notes: TurnRule[] = [];
+  assert.equal(checkSteps(["రాత్రి మొత్తం ఏరేటర్లు నడపండి", "రెండు రోజులు మేత సగం తగ్గించండి"], text, notes), null, "a word changed");
+  assert.deepEqual(notes, ["steps_not_exact"]);
+  assert.equal(checkSteps(["రెండు రోజులు మేత సగం తగ్గించండి", "రాత్రంతా ఏరేటర్లు నడపండి"], text), null, "out of order");
+  assert.equal(checkSteps([text], text), null, "one piece is not a split");
+  assert.equal(checkSteps([], text), null);
+});
+
+test("linkGrounded: a linking sentence may name only what the farmer said (testing, item 7)", () => {
+  assert.equal(linkGrounded("సరే, మేత మొత్తం తిన్నాయి.", "అంతా బాగానే ఉంది"), false);
+  assert.equal(linkGrounded("సరే, అర్థమైంది.", "అంతా బాగానే ఉంది"), true);
+  assert.equal(linkGrounded("అయ్యో, రొయ్యలు అంచుకు వస్తున్నాయా.", "రొయ్యలు గట్టు దగ్గరకు వస్తున్నాయి"), true, "the same thing in other words");
+  assert.equal(linkGrounded("సరే, మేత వేశారు.", "ఇరవై కేజీలు వేశాను"), true, "kilos are feed");
+  assert.equal(linkGrounded("సరే, ఆక్సిజన్ కొలిచారు.", "రెండు పాయింట్ ఎనిమిది వచ్చింది", ["oxygen", "measure"]), true, "a checked reading allows it");
+  const notes: TurnRule[] = [];
+  const t = checkTurn({ ...base(), linkTe: "సరే, ట్రేలో మేత మిగిలింది.", linkEn: "Okay, feed was left." }, "నిన్నటి నుంచి", [], { now: "2026-12-11T09:00:00.000Z", today: "2026-12-11" }, notes);
+  assert.equal(t.link, null);
+  assert.deepEqual(notes, ["link_not_said"]);
 });

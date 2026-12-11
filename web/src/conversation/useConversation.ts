@@ -242,14 +242,14 @@ export function useConversation(o: ConversationOptions) {
       }
       // The AI brain reads spoken, typed and sample answers (never taps) unless code can settle them at once.
       let use: BrainHow | null = null;
-      if (v2 && input.type === "heard" && farmer && (brainflow.isV2(s) || s.step === "home")) {
+      if (v2 && input.type === "heard" && farmer && brainflow.wantsTurn(s)) {
         // brain v2: one call per answer, with the conversation so far; "thinking" for at most 4.5 seconds
         const skip = skipTurn(s.step, input.text, opts.current.ctx().ponds);
         if (skip) use = { by: "code", why: skip };
         else {
           setStatus("understanding");
           const res = await api.turn({
-            mode: s.step === "home" ? "home" : s.mode === "emergency" ? "report" : s.mode === "daily" ? "daily" : "ask",
+            mode: brainflow.turnModeOf(s),
             text: input.text,
             history: historyFor(),
             need: brainflow.needsOf(s),
