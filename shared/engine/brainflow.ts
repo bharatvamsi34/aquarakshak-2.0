@@ -837,7 +837,10 @@ function afterFollowup(r: Reply, ctx: Ctx, link: Line[]): Reply {
       const toPending = (c: (typeof readings)[number]) => ({ param: c.param, value: c.value, unit: c.unit, ...(c.takenAt ? { at: c.takenAt } : {}) });
       const [head, ...rest] = readings;
       const n = withV2({ ...r.session, step: "confirm_reading", pending: toPending(head), queue: rest.map(toPending), failures: 0 }, { confirms: [] });
-      out = { ...r, session: n, say: [...before, ...promptOld(n, ctx)], buttons: [], listen: true, effect: null };
+      // read back with the time of day the farmer gave ("this morning"), as in the rest of brain v2
+      const pond = pondOf(ctx, n.pondId);
+      const ask = pond ? [confirmReadingV2(pond, head.param, head.value, head.unit, head.time, head.yesterday)] : promptOld(n, ctx);
+      out = { ...r, session: n, say: [...before, ...ask], buttons: [], listen: true, effect: null };
     } else if (v.asked.includes("reading")) {
       const fin = stepOld(r.session, { type: "tap", value: "no" }, ctx);
       out = { ...fin, say: [...before, ...fin.say] };

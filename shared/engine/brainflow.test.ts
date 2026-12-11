@@ -475,7 +475,7 @@ test("item 9: the follow-up takes a reading said with the feeding answer, and do
   const rs = run(first, [heard(words, T({ readings: [{ param: "do", value: 5.2, unit: null, time: "morning", yesterday: false }], yesNo: "yes" })), heard("అవును"), heard("లేదు"), heard("అవును")]);
   assert.equal(rs[1].session.step, "confirm_reading");
   assert.doesNotMatch(all(rs), /Have you measured oxygen or pH again/);
-  assert.match(en(rs[1]), /5\.2 mg\/L/);
+  assert.match(en(rs[1]), /Pond 2 West: Oxygen \(DO\) 5\.2 mg\/L, this morning\. Correct\?/, "with the time of day the farmer gave");
   const eff = rs.map((r) => r.effect).find((e) => e?.type === "save_followup");
   assert.ok(eff && eff.type === "save_followup");
   assert.equal(eff.payload.feedingImproved, true);

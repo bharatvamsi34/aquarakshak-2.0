@@ -196,3 +196,7 @@ Stages 3 and 4 are one commit: the daily entry, the Home mic and the answers liv
   is not changed. MPEDA's own wording ("4 ppm (ppm = mg/L)", "4–6 ppm") is kept, because it quotes the cited source.
   Read-backs in the old flow (no key), where the farmer chose ppm, are unchanged.
 - **No step counter and no progress bar** in any mode. The flow's title tag and the pond stay at the top.
+
+### From the live runs of this round
+- The follow-up read a reading back with the old line ("measured now (7:00 am)"), which ignored the time of day the
+  farmer gave. A reading said along the way is now read back with the brain v2 line ("this morning").
