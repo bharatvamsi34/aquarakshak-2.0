@@ -196,7 +196,38 @@ export function sinceEnglish(text: string): string {
 }
 
 /** "since when" answer → days, when the words say it plainly. The farmer's own words are always kept too. */
+/** The words that mark a "since when" phrase ("రెండు రోజుల నుంచి"). */
+const SINCE_MARKS = ["నుంచి", "నుండి", "నుంచే", "నుండే", "నుంచీ", "నుండీ", "రోజుల్నుంచి", "రోజులనుంచి", "రోజులనుండి", "పొద్దున్నుంచి", "నిన్నటినుంచి", "నిన్నటి నుంచి", "since", "for the last", "for the past"];
+
+/**
+ * "Since when", from the phrase that says it ("రెండు రోజుల నుంచి"), not from another part of the sentence
+ * ("నిన్న ఇరవై ఐదు కేజీలు వేశాను" is when the feed was given). Null when no part of the sentence carries a since word.
+ */
+export function detectSincePhrase(text: string): number | null {
+  for (const part of text.split(/[,.;!?।\n]+/)) {
+    if (!hasAny(normalize(part), SINCE_MARKS)) continue;
+    const d = sinceIn(part);
+    if (d !== null) return d;
+  }
+  return null;
+}
+
+/**
+ * A feed amount said plainly with "kg" ("ముప్పై కేజీల మేత వేశాను"): the one number in the one part of the sentence
+ * that has a kg word. Null when no part, or more than one, has one, or the number in it is not clear.
+ */
+export function detectFeedPhrase(text: string): number | null {
+  const parts = text.split(/[,.;!?।\n]+/).filter((p) => mentionsKg(p));
+  if (parts.length !== 1) return null;
+  const v = detectFeedKg(parts[0]);
+  return v.kind === "one" && v.value > 0 && v.value < 1000 ? v.value : null;
+}
+
 export function detectSinceDays(text: string): number | null {
+  return detectSincePhrase(text) ?? sinceIn(text);
+}
+
+function sinceIn(text: string): number | null {
   const norm = normalize(text);
   if (hasAny(norm, ["ఈ రోజు", "ఈరోజు", "ఇవాళ", "ఇవ్వాళ", "today", "ఉదయం నుంచి", "పొద్దున్నుంచి", "this morning"])) return 0;
   if (hasAny(norm, ["మొన్న", "day before yesterday"])) return 2;
@@ -206,4 +237,26 @@ export function detectSinceDays(text: string): number | null {
   if (hasAny(norm, ["వారం", "వారాలు", "వారాల", "week", "weeks"])) return v.value * 7;
   if (hasAny(norm, ["రోజు", "రోజుల", "రోజులు", "రోజుల్నుంచి", "day", "days"])) return v.value;
   return null;
+}
+
+// ---------- cannot measure (brain v2, item 4) ----------
+
+/** "The meter is broken", "I can't measure": the reading is skipped, not asked for again. */
+export const CANNOT_MEASURE = [
+  "కొలవలేను", "కొలవలేము", "కొలవలేం", "కొలవలేకపోతున్నాను", "కొలవడం కుదరదు", "కొలవడానికి కుదరదు", "కొలవడానికి లేదు",
+  "మీటర్ లేదు", "మీటర్ లేదండి", "మీటర్ పాడైంది", "మీటర్ పాడయింది", "మీటర్ పాడై", "మీటర్ చెడిపోయింది", "మీటర్ పని చేయడం లేదు",
+  "మీటర్ పనిచేయడం లేదు", "మీటర్ పని చేయట్లేదు", "మీటర్ పనిచేయట్లేదు", "మీటరు లేదు", "మీటరు పాడైంది", "కిట్ లేదు",
+  "no meter", "meter broken", "meter is broken", "meter not working", "cannot measure", "can't measure", "cant measure",
+];
+export function detectCannotMeasure(text: string): boolean {
+  return hasAny(normalize(text), CANNOT_MEASURE);
+}
+
+/** "Oxygen was not measured" (today, so far): the reading is not asked for again in the daily entry. */
+export const NOT_MEASURED = [
+  "కొలవలేదు", "కొలవలేదండి", "కొలవ లేదు", "కొలవలేదు ఇంకా", "కొలిచి చూడలేదు", "టెస్ట్ చేయలేదు", "టెస్ట్ చెయ్యలేదు", "పరీక్ష చేయలేదు",
+  "పరీక్ష చెయ్యలేదు", "చెక్ చేయలేదు", "చెక్ చెయ్యలేదు", "not measured", "not tested", "didn't measure", "did not measure", "haven't measured",
+];
+export function detectNotMeasured(text: string): boolean {
+  return hasAny(normalize(text), NOT_MEASURED);
 }

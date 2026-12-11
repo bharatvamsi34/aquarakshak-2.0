@@ -187,3 +187,97 @@ test("the web app creates records only from the state machine's save effects", (
   const writers = SOURCE.filter((f) => f.includes(join("web", "src"))).filter((f) => creates.test(readFileSync(f, "utf8")));
   assert.deepEqual(writers.map((f) => relative(ROOT, f).replace(/\\/g, "/")), ["web/src/conversation/useConversation.ts"]);
 });
+
+// ---------- brain v2: the same promises when the AI drives the conversation ----------
+
+import * as v2 from "./engine/brainflow.ts";
+
+const V2_TEXTS = [
+  "రెండో చెరువులో రొయ్యలు మేత తినడం లేదు", "రొయ్యలు చనిపోతున్నాయి", "ఆక్సిజన్ 2.8", "ఉదయం ఆక్సిజన్ 4.6", "నిన్న సాయంత్రం ఆక్సిజన్ 5.2",
+  "ముప్పై కేజీలు వేశాను", "ఇరవై కేజీలు", "కాదు, 25 కేజీలు", "కాదు, 3.5", "అవును", "హా", "సరే", "కాదు", "లేదు", "తర్వాత", "నిన్నటి నుంచి",
+  "రెండో చెరువు", "ఒకటో చెరువు", "ఆక్సిజన్ రెండు ఎనిమిది", "ఏ మందు వేయాలి", "రెండో చెరువులో ఆక్సిజన్ ఎలా ఉంది", "అంతే", "",
+];
+const V2_LINKS = [null, "సరే, అర్థమైంది.", "చెరువు ఆరోగ్యంగా ఉంది.", "ఆక్సిజన్ 2.8 ఉంది.", "ఎప్పటి నుంచి?"];
+
+function randomTurn(rand: () => number) {
+  const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)];
+  const value = pick([2.8, 3.5, 4.6, 5.2, 28, 25]);
+  return {
+    turn: {
+      kind: pick(["problem", "daily", "question", "technician", "none"] as const),
+      pond: pick(["pond-1", "pond-2", "pond-9", null]),
+      symptoms: rand() < 0.5 ? ["off_feed"] : [],
+      sinceDays: pick([null, 0, 1, 2]),
+      feedKg: pick([null, 20, 25, 30]),
+      feedLeft: pick([null, true, false]),
+      tested: pick([null, true, false]),
+      readings: rand() < 0.5 ? [{ param: pick(["do", "ph", null] as const), value, unit: null, time: pick([null, "morning", "evening"] as const), yesterday: rand() < 0.3 }] : [],
+      yesNo: pick([null, "yes", "no"] as const),
+      question: rand() < 0.2 ? { kind: pick(["latest", "trend", "compare", "records"] as const), param: "do", ponds: ["pond-2"], recordIds: [] } : null,
+      linkTe: pick(V2_LINKS),
+      linkEn: "x",
+    },
+    records: [],
+  };
+}
+
+test("fuzz, brain v2: 2,000 random conversations with random AI answers never save anything not read back and clearly confirmed, and never say healthy", () => {
+  const rand = rng(20261211);
+  let saves = 0;
+  let confirmations = 0;
+  for (let walk = 0; walk < 2000; walk++) {
+    const mode = (["home", "emergency", "daily", "ask"] as const)[walk % 4];
+    const c: Ctx = { ...ctx, brain: walk % 2 === 0 };
+    let r: Reply = v2.start(c, { mode, pondId: walk % 3 ? "pond-2" : null });
+    const spoken: string[] = r.say.map((l) => l.en);
+    for (let n = 0; n < 40 && r.session.step !== "done"; n++) {
+      const prev: Session = r.session;
+      let input: Input;
+      if (prev.step === "saving") input = { type: "save_result", ok: rand() < 0.8, id: 1 };
+      else if (prev.step === "recalling") input = { type: "incident_result", incident: null };
+      else if (prev.step === "asking") input = { type: "ask_result", result: null };
+      else if (rand() < 0.15) input = { type: "tap", value: ["yes", "no", "skip", "pond:pond-2", "param:do"][Math.floor(rand() * 5)] };
+      else {
+        const text = V2_TEXTS[Math.floor(rand() * V2_TEXTS.length)];
+        input = rand() < 0.75 ? { type: "heard", text, turn: randomTurn(rand) } : { type: "heard", text };
+      }
+      r = v2.step(prev, input, c);
+      spoken.push(...r.say.map((l) => l.en));
+      const words = r.say.map((l) => `${l.te} ${l.en}`).join(" ");
+      assert.doesNotMatch(words, /healthy|ఆరోగ్య/i, `healthy said at ${prev.step}`);
+      if (r.session.readings.length > prev.readings.length && prev.mode !== "daily") {
+        confirmations++;
+        assert.equal(prev.step, "confirm_reading", `reading added at ${prev.step}`);
+        assert.ok(clearYes(input), `reading added without a clear yes: ${JSON.stringify(input).slice(0, 80)}`);
+        const added = r.session.readings[r.session.readings.length - 1];
+        const head = prev.v2?.confirms[0];
+        assert.ok(head?.kind === "reading" && head.value === added.value && head.param === added.param, "exactly the reading read back");
+      }
+      if (r.effect && ["save_session", "save_daily", "save_followup", "save_tech_step", "tick_step"].includes(r.effect.type)) {
+        saves++;
+        assert.ok(clearYes(input), `${r.effect.type} without a clear yes at ${prev.step}: ${JSON.stringify(input).slice(0, 80)}`);
+        if (r.effect.type === "save_session") {
+          assert.ok(["ask_save", "save_retry"].includes(prev.step), `save from ${prev.step}`);
+          assert.deepEqual(r.effect.payload.readings, prev.readings, "exactly the confirmed readings");
+          const kg = r.effect.payload.feed?.kg;
+          if (kg != null) assert.ok(spoken.some((e) => e.includes(`${kg} kg`)), `the feed amount ${kg} kg was read back`);
+        }
+        if (r.effect.type === "save_daily") {
+          assert.equal(prev.step, "daily_confirm");
+          const back = prompt(prev, c);
+          for (const x of r.effect.payload.readings) assert.ok(back.includes(String(x.value)), `reading ${x.value} was in the read-back: ${back}`);
+          if (r.effect.payload.feed) assert.ok(back.includes(`${r.effect.payload.feed.kg} kg`), "the feed was in the read-back");
+        }
+      }
+      // the urgent warning only for a confirmed oxygen below 4 mg/L
+      if (r.say.some((l) => l.id === "do_low")) {
+        const low = (xs: { param: string; value: number }[]) => xs.some((x) => x.param === "do" && x.value < DO_LOW_THRESHOLD);
+        const daily = r.effect?.type === "save_daily" ? r.effect.payload.readings : [];
+        assert.ok(low(r.session.readings) || low(daily), "urgent without a confirmed low oxygen");
+      }
+    }
+  }
+  assert.ok(saves > 100 && confirmations > 50, `${saves} saves, ${confirmations} confirmations exercised`);
+});
+
+const prompt = (s: Session, c: Ctx) => v2.prompt(s, c).map((l) => l.en).join(" ");

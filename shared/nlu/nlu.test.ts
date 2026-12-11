@@ -149,3 +149,8 @@ test("English gloss of the farmer's words, from what the program understood", as
   assert.equal(glossFarmer("mg per litre", PONDS), "understood: mg/L");
   assert.equal(glossFarmer("బాగుంది", PONDS), "not understood by the app");
 });
+
+test("the spoken forms of 'no / no need' are a clear no (testing, item 15); a weak yes is unchanged", () => {
+  for (const w of ["వద్దు", "ఒద్దు", "వద్దండి", "వద్దులే", "అక్కర్లేదు", "అవసరం లేదు", "వొద్దు", "ఒద్దండి", "వద్దూ", "అక్కర లేదు", "అవసరం లేదండి", "వద్దు.", "oddu"]) assert.equal(yesNo(w), "no", w);
+  for (const w of ["హా", "ఆ", "హ"]) assert.equal(yesNo(w), "weak_yes", w);
+});

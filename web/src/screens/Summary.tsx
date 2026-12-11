@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 import { api, type TechnicianSummary } from "../api.ts";
-import { useJudge } from "../judge.ts";
 import { BackButton } from "../components/BackButton.tsx";
 
 export function Summary({ pondId, diaryId, onBack }: { pondId: string; diaryId: number | null; onBack: () => void }) {
   const [s, setS] = useState<TechnicianSummary | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const judge = useJudge();
 
   useEffect(() => {
     api.summary(pondId, diaryId).then(setS, (e: Error) => setErr(e.message));
@@ -54,8 +52,36 @@ export function Summary({ pondId, diaryId, onBack }: { pondId: string; diaryId: 
         <span className="en">Only what the farmer said and the meter readings. Send it to the technician.</span>
       </p>
       {err && <div className="error-banner">{err}</div>}
+      {!s && !err && (
+        <div className="summary-loading" role="status" aria-busy="true">
+          <span className="sr-only">Loading the summary</span>
+          <span className="sk sk-line w60" />
+          <span className="sk sk-line w80" />
+          <span className="sk sk-line w80" />
+          <span className="sk sk-line w40" />
+        </div>
+      )}
       {s && (
         <>
+          {/* The summary first: the message itself, in English for the technician; then how to send it */}
+          <p className="summary-label te-pair">
+            <span className="te" lang="te">పంపే సందేశం (ఇంగ్లీషులో)</span>
+            <span className="en">The message the technician receives</span>
+          </p>
+          <article className={`summary-card ${s.hasLowDo ? "low" : ""}`}>
+            <h3>{s.title}</h3>
+            {s.sections.map((sec) => (
+              <section key={sec.heading}>
+                <h4>{sec.heading}</h4>
+                <ul>
+                  {sec.lines.map((l, i) => (
+                    <li key={i}>{l}</li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+            <p>No diagnosis. Guidance is demonstrative until reviewed by a qualified expert.</p>
+          </article>
           <div className="summary-actions">
             <button type="button" className="primary-btn" onClick={() => void share()}>
               <span lang="te">పంపండి</span>
@@ -66,27 +92,6 @@ export function Summary({ pondId, diaryId, onBack }: { pondId: string; diaryId: 
               <span className="en">{copied ? "Copied" : "Copy text"}</span>
             </button>
           </div>
-          {/* The message itself is in English, for the technician: in Telugu mode it stays folded until the farmer opens it */}
-          <details className={`summary-preview ${s.hasLowDo ? "low" : ""}`} open={judge}>
-            <summary>
-              <span lang="te">పంపే సందేశం చూడండి (ఇంగ్లీషులో)</span>
-              <span className="en">The message the technician receives</span>
-            </summary>
-            <article className={`summary-card ${s.hasLowDo ? "low" : ""}`}>
-              <h3>{s.title}</h3>
-              {s.sections.map((sec) => (
-                <section key={sec.heading}>
-                  <h4>{sec.heading}</h4>
-                  <ul>
-                    {sec.lines.map((l, i) => (
-                      <li key={i}>{l}</li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
-              <p>No diagnosis. Guidance is demonstrative until reviewed by a qualified expert.</p>
-            </article>
-          </details>
         </>
       )}
     </main>

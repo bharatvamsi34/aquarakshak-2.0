@@ -42,29 +42,29 @@ test("2. Judge view: a compact notice at the top of Home, with the exact words; 
 });
 
 test("2. Judge view: the same notice at the top of the conversation screen", () => {
-  const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
-  // at the top of the conversation screen: right under the header, above everything the answer dock could cover
-  assert.match(app, /\{judge && showingConvo && <VoiceNotice \/>\}\s*\{judge && <SafetyStrip \/>\}/);
-  assert.ok(app.indexOf("<VoiceNotice />") > app.indexOf("</header>"));
+  // at the top of the chat, the first thing in it; the answer panel is below the chat, so it never covers it
+  const inner = conversation.slice(conversation.indexOf('<div className="convo-inner">'));
+  assert.match(inner, /^<div className="convo-inner">\s*\{judge && <VoiceNotice \/>\}/);
+  assert.ok(conversation.indexOf("<VoiceNotice />") < conversation.indexOf("ref={dockRef}>"));
 });
 
-test("3. Judge view: the step's sample answers in the dock just above the question card; tapped as in demo mode; the mic stays", () => {
+test("3. Judge view: the step's sample answers in the panel just under the question card; tapped as in demo mode; the mic stays", () => {
   const dock = conversation.slice(conversation.indexOf("ref={dockRef}>"));
-  const samples = dock.indexOf("judge-samples");
+  const samples = dock.indexOf("samples-open-btn");
   const card = dock.indexOf('className={`current-q');
   const mic = dock.indexOf('className={`mic-mid');
-  assert.ok(samples > 0 && samples < card, "above the question card");
-  assert.ok(card < mic, "the mic is still there, below");
+  assert.ok(card > 0 && card < samples, "the Sample answers button is under the question card");
+  assert.ok(samples < mic, "the mic is still there, below");
   assert.match(conversation, /const judgePhrases = judgeSamples\(s\?\.step, judge, done, c\.used, c\.reply\?\.buttons \?\? \[\]\);/);
-  // each shows the Telugu phrase with its English meaning, and tapping answers through demo mode's own path
-  assert.match(dock, /<span lang="te">\{ph\.te\}<\/span>\s*<span className="en">\{ph\.en\}<\/span>/);
+  // each shows the English meaning (Judge view shows English only), and tapping answers through demo mode's own path
+  assert.match(dock, /<span className="en">\{ph\.en\}<\/span>\s*<span lang="te">\{ph\.te\}<\/span>/);
   assert.match(conversation, /c\.demoSay\(te, en\)/, "the same call as demo mode: labelled as tapped, not spoken");
   assert.match(dock, /Choose a sample answer to continue/);
   // the mic is never switched off for Judge view: tapping only stops a listen in progress, so the answers cannot cross
   assert.doesNotMatch(conversation, /setDemo\(true\)[^\n]*judge|judge[^\n]*setDemo\(true\)/);
-  assert.match(readFileSync(new URL("../conversation/useConversation.ts", import.meta.url), "utf8"), /const demoSay = \(text: string, en\?: string\) => \{\s*if \(saving\.current\) return;\s*interrupt\(\);/);
-  // demo mode's own block is not shown twice in Judge view
-  assert.match(conversation, /\{c\.demo && !judge && !done && phrases\.length > 0 && \(/);
+  assert.match(readFileSync(new URL("../conversation/useConversation.ts", import.meta.url), "utf8"), /const demoSay = \(text: string, en\?: string\) => \{\s*if \(blocked\(text\)\) return;\s*unpause\(\);\s*interrupt\(\);/);
+  // no second block of sample sentences anywhere (Telugu mode has none)
+  assert.doesNotMatch(conversation, /c\.demo && !judge/);
 });
 
 test("4. Judge view: after 'not understood' or 'not heard', the hint to tap a sample answer", () => {

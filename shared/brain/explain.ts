@@ -33,6 +33,7 @@ const MISS_EN: Record<BrainMiss, string> = {
 };
 const SKIP_EN: Record<SkipReason, string> = {
   clear_yes_no: "a plain yes or no needs no AI",
+  weak_yes: "a sound like \"హా\" is not a clear yes: code asks again, with no AI",
   intent: "repeat, stop, later and medicine words are handled by code",
   step_not_used: "the farmer's words are kept exactly as said here",
   empty: "nothing was said",
@@ -46,7 +47,8 @@ export function explainBrain(use: BrainUse, ponds: { id: string; nameEn: string 
     : `code alone (${SKIP_EN[use.why]})`;
   const u = use.trace?.understood ?? null;
   let understood: string | null = null;
-  if (use.by === "model") {
+  // brain v2 has no per-step trace: its facts are shown in "What the AI found", so nothing is said here (item 12)
+  if (use.by === "model" && use.trace) {
     const bits: string[] = [];
     if (u?.pond) bits.push(`Pond: ${ponds.find((p) => p.id === u.pond)?.nameEn ?? u.pond}`);
     if (u?.symptoms.length) bits.push(`Symptoms: ${u.symptoms.map((c) => SYMPTOMS.find((s) => s.code === c)?.en ?? c).join(", ")}`);

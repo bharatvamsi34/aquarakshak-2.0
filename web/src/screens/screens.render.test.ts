@@ -78,7 +78,7 @@ test("Needs attention: an amber block with a count, one card per pond with its n
 test("Needs attention: reported today points to the forward arrow; reported after the selected date is not due, so not offered", () => {
   const today = concern(1, "pond-2", "2026-11-30T09:00:00.000Z");
   const html = home({ followups: [today] });
-  assert.match(inside(html, "followup-hint", "</div>"), /tap the → arrow on the demo date at the top/);
+  assert.match(inside(html, "followup-hint", "</div>"), /tap the <svg class="icon inline"[^>]*>.*?<\/svg> arrow on the demo date at the top/);
   assert.doesNotMatch(html, /Check in now|checkin-btn/, "reported today: only the hint, not due yet");
   const later = concern(2, "pond-2", "2026-12-02T09:00:00.000Z");
   const h2 = home({ followups: [later] });
@@ -169,7 +169,7 @@ test("the Ponds tab always opens the pond list, never a pond's diary directly", 
   assert.match(app, /onBack=\{\(\) => setScreen\(\{ name: "ponds" \}\)\}/, "the diary's back goes to the list");
 });
 
-test("Ponds tab: one tappable card per pond with its facts and Open diary, no Sample badge, then a disabled Add pond card", async () => {
+test("Ponds tab: one tappable card per pond with its facts and Open diary, no Sample badge, no Add pond card", async () => {
   const { Ponds } = await import("./Ponds.tsx");
   const p2 = { ...pond(2), openConcerns: 1, lastDo: { value: 2.8, unit: "mg/L", takenAt: "2026-11-29T04:00:00.000Z" }, lastFeed: { date: "2026-11-29", qtyKg: 24 } } as unknown as PondOverview;
   const p1 = { ...pond(1), lastDo: { value: 5.1, unit: "mg/L", takenAt: "2026-11-29T04:00:00.000Z" } } as unknown as PondOverview;
@@ -181,15 +181,14 @@ test("Ponds tab: one tappable card per pond with its facts and Open diary, no Sa
     assert.match(c, /Crop day/);
     assert.match(c, /Last DO/);
     assert.match(c, /Last feed/);
-    assert.match(c, /Open diary<\/span><span class="chevron" aria-hidden="true">›<\/span>/, "Open diary with a chevron inside the card");
+    assert.match(c, /Open diary<\/span><svg class="icon chevron"[^>]*aria-hidden="true"/, "Open diary with a chevron icon inside the card");
   }
   assert.match(cards[0], /class="do-state ok"/);
   assert.match(cards[1], /class="do-state low"/);
   assert.match(cards[1], /1 open concern/);
   assert.doesNotMatch(cards[0], /open concern/);
   assert.doesNotMatch(html, /Sample data|sample-badge/i, "no Sample badge on the cards");
-  assert.match(html, /class="pond-card add-pond" disabled=""[^>]*>.*Add pond, coming soon/);
-  assert.ok(html.indexOf("add-pond") > html.lastIndexOf('class="pond-card"'), "after the pond cards");
+  assert.doesNotMatch(html, /add-pond|Add pond|coming soon/, "no Add pond card");
   // the whole card is the button: tapping it opens that pond's diary
   const opened: string[] = [];
   const tree = Ponds({ ponds: [p1, p2], today: "2026-11-30", onOpen: (id) => opened.push(id) });
@@ -213,12 +212,13 @@ test("pond card, tidied: name on one line, the concern chip under it, one row of
   // the row: only labels, values and units
   const row = inside(te, '<dl class="pond-facts">', "</dl>");
   assert.equal((row.match(/<dd>/g) ?? []).length, 3);
-  assert.doesNotMatch(row, /ppm or more|Below 4 ppm|నవంబర్|Nov|later-dated/, "no status or dates inside the row");
+  assert.doesNotMatch(row, /or more|Below 4|నవంబర్|Nov|later-dated/, "no status or dates inside the row");
   assert.match(row, /3\.2 <small>mg\/L<\/small>/);
   assert.match(row, /24 <small><span lang="te">కేజీ<\/span><span class="en">kg<\/span><\/small>/, "kg in Telugu, with the English unit for Judge view");
   // the oxygen state: a full-width line after the row
   assert.match(te, /<\/dl><div class="do-state low">/);
-  assert.match(te, /Oxygen: Below 4 ppm/);
+  assert.match(te, /Oxygen: Below 4 mg\/L/);
+  assert.match(te, /ఆక్సిజన్: 4 mg\/L కంటే తక్కువ/);
   // dates: one line each, Telugu only in Telugu mode, English only in Judge view
   const dates = inside(te, 'class="pond-dates"', "</ul>");
   assert.equal((dates.match(/class="date-line"/g) ?? []).length, 2);

@@ -18,7 +18,10 @@ export type Step =
   | "fu_feeding" | "fu_measured" | "ac_step" | "ac_confirm" | "ac_more" | "cl_item" | "done"
   // AI brain only (never reached without a key): waiting for a past-incident recall, "did that help?",
   // and "Ask about my ponds" (the question, then waiting for the answer).
-  | "recalling" | "fu_helped" | "ask_q" | "asking";
+  | "recalling" | "fu_helped" | "ask_q" | "asking"
+  // Brain v2 only (shared/engine/brainflow.ts; never reached by this engine): the Home open mic, the feed left in
+  // the tray, "shall I read what the technician said then?", and the daily entry's one read-back.
+  | "home" | "ask_feed_left" | "v2_history" | "daily_confirm";
 
 export interface PendingReading {
   param: Param | null;
@@ -60,9 +63,48 @@ export interface Session {
   helped: boolean | null;
   /** Ask about my ponds: the question being answered, and the pond it names (or the screen's pond). */
   question: { text: string; pondId: string | null } | null;
+  /** Brain v2 only: the checklist of facts and what has been asked. Absent in the old flow. */
+  v2?: V2State;
 }
 
-export type Mode = "emergency" | "followup" | "aftercall" | "checklist" | "ask";
+/** "daily" and "home" are brain v2 only: the daily entry, and the Home open mic before it knows what was said. */
+export type Mode = "emergency" | "followup" | "aftercall" | "checklist" | "ask" | "daily" | "home";
+
+/** Brain v2: one number waiting to be read back. */
+export type V2Confirm =
+  | { kind: "feed"; kg: number; text: string }
+  | { kind: "reading"; param: Param; value: number; unit: Unit; time: import("../brain/turn.ts").TimeOfDay | null; yesterday: boolean; takenAt: string | null };
+
+export interface V2State {
+  /** The pond came from the farmer's own words, read by code: it is not confirmed again. */
+  pondSure: boolean;
+  feedLeft: boolean | null;
+  /** Numbers heard and not yet read back, in the order heard. */
+  confirms: V2Confirm[];
+  /** The verdict, decided by code (DO below 4 mg/L), and whether it has been spoken. */
+  verdict: "urgent" | "watch" | "calm" | null;
+  verdictSaid: boolean;
+  /** The one-line history and its question: looked up once. */
+  historyDone: boolean;
+  incident: Incident | null;
+  /** What has been asked already: a question is never asked twice. */
+  asked: string[];
+  /** Today's oxygen from the records (recent enough), used instead of asking. */
+  recordDo: { value: number; unit: Unit; takenAt: string } | null;
+  recordFeed: boolean;
+  /** When each confirmed reading was taken, as the farmer said it (index-aligned with session.readings). */
+  times: { time: import("../brain/turn.ts").TimeOfDay | null; yesterday: boolean }[];
+  /** Daily entry: the facts heard, read back once together. */
+  daily: { feedKg: number | null; feedText: string | null; readings: V2Confirm[] };
+  /** Technician words heard at the Home mic, kept for After the call once the pond is known. */
+  techText: string | null;
+  /** The pieces of that advice the AI marked (each an exact piece of the farmer's words), if it marked several. */
+  techSteps?: string[] | null;
+  /** The pieces of the technician's advice still to read back and save, one at a time (item 10). */
+  techQueue?: string[];
+  /** A reading said so it could be read two ways ("రెండు ఎనిమిది"): asked again, with "point", before anything else. */
+  redo?: { param: Param | null } | null;
+}
 
 export interface ChecklistItem {
   id: number;
@@ -83,6 +125,8 @@ export type Input =
       text: string;
       /** What the AI brain understood, if it was asked. Checked here; anything that fails falls back to the parser. */
       understood?: unknown;
+      /** Brain v2: the turn the AI read (POST /api/brain/turn), checked by brainflow.ts. Ignored by this engine. */
+      turn?: unknown;
     }
   | { type: "nothing_heard" }
   | { type: "tap"; value: string }
@@ -106,6 +150,8 @@ export interface SessionPayload {
   feed: { text: string; kg: number | null } | null;
   tested: boolean | null;
   readings: ConfirmedReading[];
+  /** Brain v2: feed left over in the check tray, when the farmer said. */
+  feedLeft?: boolean | null;
 }
 
 export interface FollowupPayload {
@@ -123,7 +169,15 @@ export type Effect =
   | { type: "save_tech_step"; payload: { pondId: string; text: string } }
   | { type: "tick_step"; payload: { id: number; done: boolean } }
   | { type: "find_incident"; payload: { pondId: string; text: string; symptoms: string[] } }
-  | { type: "ask_records"; payload: { text: string; pondId: string | null } };
+  | { type: "ask_records"; payload: { text: string; pondId: string | null } }
+  /** Brain v2: a daily entry (feed and readings, no problem), confirmed by one read-back. */
+  | { type: "save_daily"; payload: DailyPayload };
+
+export interface DailyPayload {
+  pondId: string;
+  feed: { text: string; kg: number } | null;
+  readings: ConfirmedReading[];
+}
 
 export interface Reply {
   session: Session;
@@ -134,6 +188,8 @@ export interface Reply {
   effect: Effect | null;
   /** Judge view: what the AI understood (after the code checks) and which code rules decided. Absent when neither applies. */
   trace?: { understood: Understood | null; rules: RuleCode[] };
+  /** Brain v2, Judge view: the facts the AI found after the code checks, and the rules code applied. */
+  turnTrace?: { facts: unknown; rules: string[]; by: "model" | "parser" };
 }
 
 // ---------- helpers ----------
@@ -188,7 +244,8 @@ function buttonsFor(s: Session, ctx: Ctx, force = false): Button[] {
 }
 
 /** The question for the current step, used to re-ask after noise, silence or a refusal. */
-function prompt(s: Session, ctx: Ctx): Line[] {
+/** The question for the current step (brain v2 reuses it for the follow-up and After the call). */
+export function prompt(s: Session, ctx: Ctx): Line[] {
   const pond = pondOf(ctx, s.pondId ?? s.candidatePondId);
   switch (s.step) {
     case "report": return [line(L.askReport)];

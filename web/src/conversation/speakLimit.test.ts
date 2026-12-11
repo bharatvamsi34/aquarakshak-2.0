@@ -1,0 +1,29 @@
+// Round 3, item 5: the app never waits for ever on a voice that does not start or does not finish.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { SPEAK_MAX_MS, SPEAK_PER_CHAR_MS, SPEAK_START_MS, speakLimitMs, speakWithin } from "./speakLimit.ts";
+import { L, line } from "../../../shared/speech/lines.ts";
+
+test("the time limit grows with the length of what is spoken, and has a ceiling", () => {
+  const short = speakLimitMs([line(L.heardOk)]);
+  const long = speakLimitMs([line(L.heardOk), line(L.stepCheckTray), line(L.stepObserve), line(L.stepTech), line(L.qSave)]);
+  assert.equal(short, SPEAK_START_MS + [...line(L.heardOk).te].length * SPEAK_PER_CHAR_MS);
+  assert.ok(long > short);
+  assert.equal(speakLimitMs(Array(200).fill(line(L.stepObserve))), SPEAK_MAX_MS);
+});
+
+test("a voice that never finishes is stopped at the limit and the app goes on; a normal one is waited for", async () => {
+  let stopped = 0;
+  const never = () => new Promise<void>(() => {});
+  assert.equal(await speakWithin(never, () => stopped++, 20), "late");
+  assert.equal(stopped, 1, "the voice is stopped");
+  assert.equal(await speakWithin(() => Promise.resolve(), () => stopped++, 1000), "done");
+  assert.equal(stopped, 1);
+});
+
+test("the conversation speaks through the limit, and 'ఆపు' is taken while the app looks something up", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("./useConversation.ts", import.meta.url), "utf8");
+  assert.match(src, /await speakWithin\(\(\) => opts\.current\.speaker\.speak\(lines\), \(\) => opts\.current\.speaker\.stop\(\), speakLimitMs\(lines\)\)/);
+  assert.match(src, /const blocked = \(text: string\) => saving\.current && !\(lookingUp\.current && detectIntent\(text\) === "cancel"\)/);
+});

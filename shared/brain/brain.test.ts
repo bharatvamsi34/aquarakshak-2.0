@@ -226,3 +226,9 @@ test("the panel says who read the answer and which rule decided", () => {
   assert.equal(off.how, "keyword parser (AI brain: key not set)");
   assert.equal(off.understood, null);
 });
+
+test("Judge view, brain v2: the AI's answer has no per-step trace, so 'nothing it could use' is never shown (testing, item 12)", () => {
+  const e = explainBrain({ by: "model", trace: undefined }, [], "gpt-6-luna");
+  assert.equal(e.understood, null);
+  assert.match(e.how, /AI brain \(gpt-6-luna\), then checked by code/);
+});

@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { start, step, type ChecklistItem, type Ctx, type Effect, type Input, type Mode, type Reply, type Session } from "../../../shared/engine/conversation.ts";
+import { start as startOld, step as stepOld, type ChecklistItem, type Ctx, type Effect, type Input, type Mode, type Reply, type Session } from "../../../shared/engine/conversation.ts";
+import * as brainflow from "../../../shared/engine/brainflow.ts";
 import { cannotListen, type Line } from "../../../shared/speech/lines.ts";
 import type { Concern } from "../../../shared/types.ts";
 import { api } from "../api.ts";
-import { skipModel } from "../../../shared/brain/gate.ts";
+import { skipModel, skipTurn } from "../../../shared/brain/gate.ts";
 import { canReword, checkRewording, REWORD_WAIT_MS, rewordedLine } from "../../../shared/brain/reword.ts";
 import type { BrainHow, BrainUse } from "../../../shared/brain/explain.ts";
 import type { ListenFailure, Recognizer, Speaker } from "../speech/types.ts";
 import { glossFarmer } from "../../../shared/nlu/gloss.ts";
 import { ScreenAwake } from "../wakeLock.ts";
+import { speakLimitMs, speakWithin } from "./speakLimit.ts";
+import { detectIntent } from "../../../shared/nlu/understand.ts";
 
 export type Source = "mic" | "demo" | "typed" | "edited" | "button";
 
@@ -26,13 +29,29 @@ export interface ConversationOptions {
   pondId: string | null;
   concern?: Concern;
   checklist?: ChecklistItem[];
-  /** Opened by tapping the mic on Home: listen at once instead of speaking the first question. */
-  listenFirst: boolean;
+  /** No longer used: every flow speaks its opening line first and only then listens (item 10). Kept so older
+   *  callers still type-check; its value is ignored. */
+  listenFirst?: boolean;
   onSaved: () => void;
+  /** A conversation brought back after a page reload (item 16): shown as it was, paused, nothing spoken. */
+  restore?: Snapshot;
+  /** Told after every change, so an unfinished conversation can be kept for a reload. */
+  onSnapshot?: (s: Snapshot) => void;
   /** The server has an AI brain key. Without it, every answer is read by the keyword parser, exactly as before. */
   brain?: boolean;
   /** Natural voice (stage three): a few fixed questions may be reworded by the AI brain. */
   naturalVoice?: boolean;
+  /** Brain v2 (key set and BRAIN_FLOW=v2): the AI reads every answer and the app asks only what is missing.
+   *  Off: the old flow, exactly as before. */
+  v2?: boolean;
+}
+
+/** Everything needed to bring a conversation back exactly as it was. */
+export interface Snapshot {
+  session: Session;
+  reply: Reply;
+  turns: Turn[];
+  used: string[];
 }
 
 /** One question that could have been reworded, and what happened (for the display). */
@@ -61,16 +80,36 @@ export function useConversation(o: ConversationOptions) {
   const [demo, setDemo] = useState(!o.recognizer.available());
   const [brainUse, setBrainUse] = useState<BrainUse | null>(null);
   const [rewords, setRewords] = useState<RewordEvent[]>([]);
+  /** Brain v2, for the display: the facts the AI found in the last answer after code's checks, and the rules applied. */
+  const [turnTrace, setTurnTrace] = useState<Reply["turnTrace"] | null>(null);
+  // Paused (item 12): the voice and the microphone are stopped, anything heard is ignored, nothing is spoken.
+  // A conversation brought back after a reload starts paused.
+  const [paused, setPaused] = useState(!!o.restore);
+  const pausedRef = useRef(!!o.restore);
+  /** How many speak() calls are playing now. The microphone never opens while this is above zero (item 11). */
+  const speakingNow = useRef(0);
+  /** True while the app looks something up (a past incident, the records): unlike a save, "stop" may end it. */
+  const lookingUp = useRef(false);
   /** The farmer's last words that said something (not a plain yes or no), which a reworded question may acknowledge. */
   const lastFarmer = useRef("");
 
   const session = useRef<Session | null>(null);
+  // the engine: brain v2 when it is on (it hands After the call, the checklist and the follow-up to the old one)
+  const v2 = !!o.v2 && !!o.brain;
+  const start = v2 ? brainflow.start : startOld;
+  const step = v2 ? brainflow.step : stepOld;
   const nextId = useRef(1);
   const alive = useRef(true);
   const demoRef = useRef(demo);
   demoRef.current = demo;
   const opts = useRef(o);
   opts.current = o;
+
+  /** The last lines of the conversation, oldest first, for the AI (brain v2): the app's Telugu and the farmer's words. */
+  const turnsRef = useRef<Turn[]>([]);
+  turnsRef.current = turns; // as last rendered: the answer being read now is sent on its own, not twice
+  const historyFor = () =>
+    turnsRef.current.slice(-10).map((t) => (t.who === "app" ? { who: "app" as const, text: t.lines.map((l) => l.te).join(" ") } : { who: "farmer" as const, text: t.text }));
 
   const push = (t: NewTurn): number => {
     const id = nextId.current++;
@@ -97,14 +136,17 @@ export function useConversation(o: ConversationOptions) {
     if (!saving.current) setStatus("idle");
   };
 
-  const listen = useCallback(async () => {
-    if (!alive.current) return;
+  /** Open the microphone. `barge` (a mic tap) first stops the voice; an automatic listen never starts while the
+   *  voice is still playing, and never while paused. */
+  const listen = useCallback(async (barge = false) => {
+    if (!alive.current || pausedRef.current) return;
+    if (speakingNow.current > 0 && !barge) return;
     const id = ++listenSeq.current;
     opts.current.speaker.stop();
     setStatus("listening");
     setInterim("");
-    const res = await opts.current.recognizer.listen((t) => id === listenSeq.current && setInterim(t));
-    if (!alive.current || id !== listenSeq.current) return; // cancelled by a tap: its result is ignored
+    const res = await opts.current.recognizer.listen((t) => id === listenSeq.current && !pausedRef.current && setInterim(t));
+    if (!alive.current || id !== listenSeq.current || pausedRef.current) return; // cancelled by a tap or a pause: its result is ignored
     setInterim("");
     setStatus("idle");
     if (res.ok) {
@@ -128,12 +170,14 @@ export function useConversation(o: ConversationOptions) {
     // the AI brain looks something up: the screen shows "understanding", taps wait, and any miss means "nothing found"
     if (effect.type === "find_incident" || effect.type === "ask_records") {
       saving.current = true;
+      lookingUp.current = true;
       setStatus("understanding");
       try {
         if (effect.type === "find_incident") return { type: "incident_result", incident: await api.recall(effect.payload) };
         return { type: "ask_result", result: await api.ask(effect.payload) };
       } finally {
         saving.current = false;
+        lookingUp.current = false;
         setStatus("idle");
       }
     }
@@ -158,6 +202,13 @@ export function useConversation(o: ConversationOptions) {
         case "tick_step":
           res = await api.tick(effect.payload.id, effect.payload.done);
           break;
+        case "save_daily": {
+          const d = (await api.post(`/api/ponds/${effect.payload.pondId}/daily`, effect.payload)) as { feedId: number | null };
+          res = { id: d.feedId ?? 0 };
+          break;
+        }
+        default:
+          throw new Error("not a save");
       }
       if (stepKey !== null) savedSteps.current.set(stepKey, res.id);
       opts.current.onSaved();
@@ -197,7 +248,27 @@ export function useConversation(o: ConversationOptions) {
       }
       // The AI brain reads spoken, typed and sample answers (never taps) unless code can settle them at once.
       let use: BrainHow | null = null;
-      if (input.type === "heard" && farmer) {
+      if (v2 && input.type === "heard" && farmer && brainflow.wantsTurn(s)) {
+        // brain v2: one call per answer, with the conversation so far; "thinking" for at most 4.5 seconds
+        const skip = skipTurn(s.step, input.text, opts.current.ctx().ponds);
+        if (skip) use = { by: "code", why: skip };
+        else {
+          setStatus("understanding");
+          const res = await api.turn({
+            mode: brainflow.turnModeOf(s),
+            text: input.text,
+            history: historyFor(),
+            need: brainflow.needsOf(s),
+            pondId: s.pondId,
+          });
+          if (!alive.current || turn !== turnSeq.current) return; // a tap or a newer answer took over
+          setStatus((st) => (st === "understanding" ? "idle" : st));
+          if (res.ok) {
+            input = { ...input, turn: res.turn };
+            use = { by: "model" };
+          } else use = { by: "parser", why: res.why };
+        }
+      } else if (input.type === "heard" && farmer) {
         const skip = skipModel(s.step, input.text, opts.current.ctx().ponds);
         if (!opts.current.brain) use = { by: "parser", why: "no_key" };
         else if (skip) use = { by: "code", why: skip };
@@ -215,6 +286,7 @@ export function useConversation(o: ConversationOptions) {
       const r = step(s, input, opts.current.ctx());
       if (input.type === "incident_result" || input.type === "ask_result") use = { by: "lookup", found: lookupFound(input, opts.current.ctx().ponds) };
       if (use) setBrainUse({ ...use, trace: r.trace });
+      if (v2 && input.type === "heard") setTurnTrace(r.turnTrace ?? null);
       session.current = r.session;
       setReply(r);
       const turnId = r.say.length ? push({ who: "app", lines: r.say }) : -1;
@@ -225,9 +297,11 @@ export function useConversation(o: ConversationOptions) {
         void lookup.finally(() => (pending = false));
         await speak(r.say);
         saving.current = true;
+        lookingUp.current = true;
         if (pending) setStatus("understanding");
         const incident = await lookup;
         saving.current = false;
+        lookingUp.current = false;
         setStatus((st) => (st === "understanding" ? "idle" : st));
         return apply({ type: "incident_result", incident }, null, undefined, turn === turnSeq.current ? turn : ++turnSeq.current);
       }
@@ -240,7 +314,7 @@ export function useConversation(o: ConversationOptions) {
       await say(r.say, turnId, turn);
       if (turn !== turnSeq.current) return; // a newer input took over: this reply does not go on to listen
       const auto = r.listen && !demoRef.current && r.session.failures < 2 && r.buttons.length === 0;
-      if (auto && alive.current) void listen();
+      if (auto && alive.current && !pausedRef.current) void listen();
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
@@ -303,10 +377,18 @@ export function useConversation(o: ConversationOptions) {
   };
 
   const speak = async (lines: Line[]) => {
-    if (!lines.length || !alive.current) return;
+    // paused: the lines are shown in the chat but never spoken
+    if (!lines.length || !alive.current || pausedRef.current) return;
+    speakingNow.current++;
     setStatus("speaking");
-    await opts.current.speaker.speak(lines);
-    if (alive.current) setStatus((st) => (st === "speaking" ? "idle" : st));
+    try {
+      // a voice that does not start or finish in time for the lines' length is stopped: the lines are on screen,
+      // and the conversation goes on (to listening), never stuck on "speaking"
+      await speakWithin(() => opts.current.speaker.speak(lines), () => opts.current.speaker.stop(), speakLimitMs(lines));
+    } finally {
+      speakingNow.current = Math.max(0, speakingNow.current - 1);
+    }
+    if (alive.current) setStatus((st) => (st === "speaking" && speakingNow.current === 0 ? "idle" : st));
   };
 
   // Keep the screen on while listening, speaking or saving; let it sleep when idle.
@@ -322,13 +404,26 @@ export function useConversation(o: ConversationOptions) {
   // Start once
   useEffect(() => {
     alive.current = true;
+    if (o.restore) {
+      // brought back after a reload: exactly as it was, paused; Resume repeats the question
+      session.current = o.restore.session;
+      setReply(o.restore.reply);
+      setTurns(o.restore.turns);
+      setUsed(o.restore.used);
+      nextId.current = Math.max(0, ...o.restore.turns.map((t) => t.id)) + 1;
+      return () => {
+        alive.current = false;
+        opts.current.recognizer.abort();
+        opts.current.speaker.stop();
+      };
+    }
     const first = start(opts.current.ctx(), { mode: o.mode, pondId: o.pondId, concern: o.concern, checklist: o.checklist });
     session.current = first.session;
     setReply(first);
     const firstId = push({ who: "app", lines: first.say });
     const turn = turnSeq.current;
     void (async () => {
-      if (o.listenFirst && !demoRef.current) return void listen();
+      // every flow speaks its opening line first, and only then listens (item 10)
       await say(first.say, firstId, turn);
       if (turn !== turnSeq.current) return; // the farmer already answered (a tap) while it was speaking
       if (!opts.current.recognizer.available()) await tellCannotListen();
@@ -368,26 +463,75 @@ export function useConversation(o: ConversationOptions) {
     lastTap.current = now;
     if (status === "listening") return opts.current.recognizer.stop();
     if (status === "saving" || status === "understanding") return;
+    if (pausedRef.current) return resume();
     setDemo(false);
     setFailure(null);
     turnSeq.current++; // a reply still speaking does not go on to start a second listening session
-    void listen();
+    void listen(true);
+  };
+
+  /** Pause (item 12): stop the voice and the microphone; anything heard meanwhile is ignored. A save already
+   *  confirmed still finishes, silently. */
+  const pause = () => {
+    if (pausedRef.current) return;
+    pausedRef.current = true;
+    setPaused(true);
+    turnSeq.current++; // a reply still being spoken does not go on to listen
+    listenSeq.current++; // a listening session still open is ignored
+    opts.current.recognizer.abort();
+    opts.current.speaker.stop();
+    setInterim("");
+    if (!saving.current) setStatus("idle");
+  };
+
+  /** Resume: repeat the current question, then listen. */
+  const resume = () => {
+    if (!pausedRef.current) return;
+    pausedRef.current = false;
+    setPaused(false);
+    const r = session.current && reply;
+    if (!r || session.current?.step === "done") return;
+    const lastApp = [...turns].reverse().find((t) => t.who === "app");
+    const q = lastApp && lastApp.who === "app" ? lastApp.lines[lastApp.lines.length - 1] : null;
+    const turn = ++turnSeq.current;
+    void (async () => {
+      if (q) {
+        push({ who: "app", lines: [q] });
+        await speak([q]);
+      }
+      if (turn !== turnSeq.current || !alive.current) return;
+      const auto = r.listen && !demoRef.current && r.session.failures < 2 && r.buttons.length === 0;
+      if (auto) void listen();
+    })();
+  };
+
+  /** A tap or a typed answer is the farmer acting on purpose: it ends a pause. Speech while paused is ignored. */
+  const unpause = () => {
+    if (!pausedRef.current) return;
+    pausedRef.current = false;
+    setPaused(false);
   };
 
   const tap = (value: string, te: string, en: string) => {
     if (saving.current) return;
+    unpause();
     interrupt();
     void apply({ type: "tap", value }, { text: te, source: "button", gloss: en });
   };
 
+  /** "ఆపు" is always taken, even while the app looks something up (never while a confirmed save is running). */
+  const blocked = (text: string) => saving.current && !(lookingUp.current && detectIntent(text) === "cancel");
+
   const demoSay = (text: string, en?: string) => {
-    if (saving.current) return;
+    if (blocked(text)) return;
+    unpause();
     interrupt();
     setUsed((u) => (u.includes(text) ? u : [...u, text]));
     void apply({ type: "heard", text }, { text, source: "demo", gloss: en });
   };
   const typed = (text: string) => {
-    if (!text.trim() || saving.current) return;
+    if (!text.trim() || blocked(text)) return;
+    unpause();
     interrupt();
     void apply({ type: "heard", text: text.trim() }, { text: text.trim(), source: "typed" });
   };
@@ -396,10 +540,18 @@ export function useConversation(o: ConversationOptions) {
   const editLast = (text: string) => {
     const lastFarmer = [...turns].reverse().find((t) => t.who === "farmer");
     if (!lastFarmer || lastFarmer.who !== "farmer" || !text.trim() || saving.current) return;
+    unpause();
     interrupt();
     setTurns((ts) => ts.slice(0, ts.findIndex((t) => t.id === lastFarmer.id)));
     void apply({ type: "heard", text: text.trim() }, { text: text.trim(), source: "edited" }, lastFarmer.before);
   };
 
-  return { reply, turns, status, interim, failure, demo, setDemo, micTap, tap, demoSay, typed, editLast, used, interrupt, brainUse, rewords };
+  // keep an unfinished conversation for a reload (item 16)
+  useEffect(() => {
+    const s = session.current;
+    if (!reply || !s) return;
+    opts.current.onSnapshot?.({ session: s, reply, turns, used });
+  }, [reply, turns, used]);
+
+  return { reply, turns, status, interim, failure, demo, setDemo, micTap, tap, demoSay, typed, editLast, used, interrupt, brainUse, rewords, paused, pause, resume, turnTrace, v2 };
 }

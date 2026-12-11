@@ -5,15 +5,16 @@ import { SYMPTOMS } from "../../../shared/nlu/lexicon.ts";
 import { api } from "../api.ts";
 import { dateEn, dateTe, timeEn, timeTe } from "../format.ts";
 import { isLaterDated, LaterDated } from "../components/LaterDated.tsx";
-import { SampleBadge } from "../components/Badges.tsx";
 import { TechChecklist } from "../components/TechChecklist.tsx";
 import { MEDICINE_FLAG, READING_SOURCE, TECH_LABEL } from "../../../shared/engine/aftercall.ts";
-import { paramTe } from "../../../shared/speech/lines.ts";
+import { paramTe, shownUnit } from "../../../shared/speech/lines.ts";
 import type { Param } from "../../../shared/types.ts";
 import { BackButton } from "../components/BackButton.tsx";
+import { AlertIcon, ChevronRightIcon, ReplyIcon } from "../components/Icons.tsx";
 
 const PARAM_SHORT: Record<string, string> = { do: "DO", ph: "pH", temp: "Temp", salinity: "Salinity", ammonia: "Ammonia" };
-const unitShow = (u: string) => (u === "pH" ? "" : ` ${u}`);
+// old oxygen readings saved as ppm are shown as mg/L (the same number)
+const unitShow = (u: string, param?: string) => (u === "pH" ? "" : ` ${param ? shownUnit(param, u as Unit) : u}`);
 const istDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 type Pair = { te: string; en: string; tone?: string | null };
@@ -38,6 +39,7 @@ export function Diary({ pondId, today = null, onBack, onSummary, onAsk }: { pond
     <main className="screen diary">
       <BackButton te="చెరువులు" en="Ponds" onClick={onBack} />
       {err && <div className="error-banner">{err}</div>}
+      {!data && !err && <DiaryLoading />}
       {data && (
         <>
           <header className="diary-head">
@@ -53,6 +55,13 @@ export function Diary({ pondId, today = null, onBack, onSummary, onAsk }: { pond
               </p>
             </div>
           </header>
+          {/* one note for the whole diary, instead of a badge on every sample row */}
+          {data.items.some((it) => it.isSample) && (
+            <p className="sample-note te-pair" role="note">
+              <span className="te" lang="te">నమూనా డేటా: ఈ చెరువులు, రికార్డులు ఉదాహరణ కోసం మాత్రమే.</span>
+              <span className="en">Sample data: these ponds and records are illustrative, not a real farm.</span>
+            </p>
+          )}
           <div className="diary-actions">
             <button type="button" className="primary-btn summary-btn" onClick={() => onSummary(null)}>
               <span lang="te">టెక్నీషియన్ సారాంశం</span>
@@ -76,7 +85,6 @@ export function Diary({ pondId, today = null, onBack, onSummary, onAsk }: { pond
                 {items.map((it, i) => (
                   <li key={i} className={`entry entry-${it.kind}`}>
                     <Entry item={it} onSummary={onSummary} />
-                    {it.isSample && <SampleBadge />}
                   </li>
                 ))}
               </ul>
@@ -85,6 +93,33 @@ export function Diary({ pondId, today = null, onBack, onSummary, onAsk }: { pond
         </>
       )}
     </main>
+  );
+}
+
+/** While the diary loads: the shape of the page, so nothing jumps when it arrives. */
+function DiaryLoading() {
+  return (
+    <div className="diary-loading" role="status" aria-busy="true">
+      <span className="sr-only">Loading the diary</span>
+      <div className="sk-head">
+        <span className="sk sk-circle" />
+        <span className="sk-lines">
+          <span className="sk sk-line w60" />
+          <span className="sk sk-line w40" />
+        </span>
+      </div>
+      <span className="sk sk-button" />
+      {[3, 2].map((n, i) => (
+        <div key={i} className="sk-day">
+          <span className="sk sk-line w30" />
+          <div className="sk-card">
+            {Array.from({ length: n }, (_, j) => (
+              <span key={j} className="sk sk-line w80" />
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -105,7 +140,7 @@ export function Entry({ item, onSummary }: { item: DiaryItem; onSummary: (diaryI
         <span className={`te-pair reading-line ${st}`}>
           <span className="te" lang="te">
             {paramTe(r.param as Param)} {r.value}
-            {unitShow(r.unit as Unit)} <small>· {timeTe(item.at)}</small>
+            {unitShow(r.unit as Unit, r.param)} <small>· {timeTe(item.at)}</small>
           </span>
           <span className="reading-note" lang="te">
             {st === "low" ? "4 కంటే తక్కువ: ప్రమాదం" : st === "ok" ? "4 కంటే తక్కువ కాదు" : "సూచన విలువ సెట్ చేయలేదు"}
@@ -113,7 +148,7 @@ export function Entry({ item, onSummary }: { item: DiaryItem; onSummary: (diaryI
           </span>
           <span className="en">
             {PARAM_SHORT[r.param] ?? r.param} {r.value}
-            {unitShow(r.unit as Unit)} · {timeEn(item.at)}:{" "}
+            {unitShow(r.unit as Unit, r.param)} · {timeEn(item.at)}:{" "}
             {st === "low" ? "Below 4 mg/L (MPEDA)" : st === "ok" ? "Not below 4 mg/L" : "Reference not yet configured"}
             {d.source === "farmer" ? ` · ${READING_SOURCE.en}` : ""}
           </span>
@@ -135,9 +170,10 @@ export function Entry({ item, onSummary }: { item: DiaryItem; onSummary: (diaryI
             <ul className="linked-followups">
               {fus.map((fu, i) => (
                 <li key={i}>
-                  <span lang="te">↳ ఫాలో-అప్ {dateTe(fu.at)}: {feedTe(fu.feedingImproved)}</span>{" "}
+                  <ReplyIcon size={14} className="icon inline" />{" "}
+                  <span lang="te">ఫాలో-అప్ {dateTe(fu.at)}: {feedTe(fu.feedingImproved)}</span>{" "}
                   <span className="en">
-                    ↳ Follow-up {dateEn(fu.at)}, {timeEn(fu.at)}: feeding {feedEn(fu.feedingImproved)}
+                    Follow-up {dateEn(fu.at)}, {timeEn(fu.at)}: feeding {feedEn(fu.feedingImproved)}
                     {fu.closed ? " · concern closed" : " · still open"}
                   </span>
                 </li>
@@ -158,13 +194,14 @@ export function Entry({ item, onSummary }: { item: DiaryItem; onSummary: (diaryI
             <span className="en">
               Emergency check-in · {timeEn(item.at)} {g.doLow ? "· LOW OXYGEN" : ""}
             </span>
+            <ChevronRightIcon size={16} className="icon chevron" />
           </summary>
           <div className="entry-body">
             <p className="entry-label" lang="te">మీరు చెప్పింది</p>
             <p className="en">Reported: {(rep?.symptoms ?? []).map((c) => SYMPTOMS.find((s) => s.code === c)?.en).filter(Boolean).join(", ") || "—"}</p>
-            {rep?.text && <p lang="te">“{rep.text}”</p>}
-            <p lang="te">కొలతలు: {readings.length ? readings.map((r) => `${paramTe(r.param)} ${r.value}${unitShow(r.unit)}`).join(", ") : "లేవు"}</p>
-            <p className="en">Measured: {readings.length ? readings.map((r) => `${PARAM_SHORT[r.param]} ${r.value}${unitShow(r.unit)}`).join(", ") : "nothing"}</p>
+            {rep?.text && <p className="farmer-words" lang="te">“{rep.text}”</p>}
+            <p lang="te">కొలతలు: {readings.length ? readings.map((r) => `${paramTe(r.param)} ${r.value}${unitShow(r.unit, r.param)}`).join(", ") : "లేవు"}</p>
+            <p className="en">Measured: {readings.length ? readings.map((r) => `${PARAM_SHORT[r.param]} ${r.value}${unitShow(r.unit, r.param)}`).join(", ") : "nothing"}</p>
             <p className="entry-label" lang="te">ఇచ్చిన సూచనలు</p>
             <p className="en">Next steps given:</p>
             <ol>
@@ -202,7 +239,7 @@ export function Entry({ item, onSummary }: { item: DiaryItem; onSummary: (diaryI
           </span>
           <span className="en">
             Follow-up · {timeEn(item.at)}: feeding {improved === true ? "improved" : improved === false ? "not improved" : "not said"}
-            {readings.length ? ` · ${readings.map((r) => `${PARAM_SHORT[r.param]} ${r.value}${unitShow(r.unit)}`).join(", ")}` : ""}
+            {readings.length ? ` · ${readings.map((r) => `${PARAM_SHORT[r.param]} ${r.value}${unitShow(r.unit, r.param)}`).join(", ")}` : ""}
             {d.closed ? " · concern closed" : " · concern still open"}
           </span>
         </span>
@@ -211,9 +248,19 @@ export function Entry({ item, onSummary }: { item: DiaryItem; onSummary: (diaryI
     case "technician": {
       return (
         <span className="te-pair">
-          <span className="te" lang="te">{TECH_LABEL.te}: “{String(d.text)}”</span>
-          {d.kind === "medicine" && <span className="entry-flag" lang="te">⚠ {MEDICINE_FLAG.te}</span>}
-          <span className="en">{TECH_LABEL.en}{d.kind === "medicine" ? " · medicine/dose: confirm again with your technician" : ""}</span>
+          <span className="te" lang="te">{TECH_LABEL.te}:</span>
+          <span className="en">{TECH_LABEL.en}:</span>
+          <span className="farmer-words" lang="te">“{String(d.text)}”</span>
+          {d.kind === "medicine" && (
+            <>
+              <span className="entry-flag" lang="te">
+                <AlertIcon size={14} className="icon inline" /> {MEDICINE_FLAG.te}
+              </span>
+              <span className="entry-flag en">
+                <AlertIcon size={14} className="icon inline" /> Medicine/dose: confirm again with your technician
+              </span>
+            </>
+          )}
         </span>
       );
     }

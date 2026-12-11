@@ -77,4 +77,17 @@ export const DEMO_PHRASES: Partial<Record<Step, DemoPhrase[]>> = {
   ac_confirm: YES_NO,
   ac_more: YES_NO,
   cl_item: YES_NO,
+  // brain v2 only: the Home open mic, the tray, the short history and the daily read-back
+  home: [
+    { te: "రెండో చెరువులో రొయ్యలు చనిపోతున్నాయి, ఆక్సిజన్ 2.8", en: "Pond 2: prawns dying, oxygen 2.8 (urgent)" },
+    { te: "రెండో చెరువులో నిన్నటి నుంచి రొయ్యలు మేత తినడం లేదు", en: "Pond 2: off-feed since yesterday" },
+    { te: "రెండో చెరువులో ఈ రోజు ముప్పై కేజీల మేత వేశాను, ఉదయం ఆక్సిజన్ 5.2", en: "Daily entry: Pond 2, 30 kg feed, oxygen 5.2 this morning" },
+    { te: "రెండో చెరువులో ఈ వారం ఆక్సిజన్ ఎలా ఉంది?", en: "How has oxygen been in Pond 2 this week? (a question)" },
+  ],
+  ask_feed_left: [
+    { te: "అవును, మేత మిగిలింది", en: "Yes, feed was left" },
+    { te: "లేదు, ట్రే ఖాళీగా ఉంది", en: "No, the tray was empty" },
+  ],
+  v2_history: YES_NO,
+  daily_confirm: YES_NO,
 };

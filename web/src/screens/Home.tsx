@@ -1,3 +1,4 @@
+import { shownUnit } from "../../../shared/speech/lines.ts";
 import type { ReactNode } from "react";
 import type { AppConfig, Concern, PondOverview } from "../../../shared/types.ts";
 import { doStatus } from "../../../shared/safety.ts";
@@ -5,6 +6,7 @@ import { Te } from "../components/Te.tsx";
 import { dateEn, dateTe, dayIso } from "../format.ts";
 import { isLaterDated } from "../components/LaterDated.tsx";
 import { JudgeVoiceNotice } from "../components/Judge.tsx";
+import { AlertIcon, ArrowRightIcon, AskIcon, ChevronRightIcon, ListCheckIcon, MicIcon, PhoneIcon } from "../components/Icons.tsx";
 
 export interface HomeProps {
   config: AppConfig | null;
@@ -24,6 +26,8 @@ export interface HomeProps {
   convoInProgress?: boolean;
   /** that conversation is an After the call one: "What the technician said" goes back to it too */
   afterCallInProgress?: boolean;
+  /** "Start a new one": the paused conversation is discarded without saving, and a new one starts */
+  onStartNew?: () => void;
 }
 
 const istDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
@@ -46,10 +50,23 @@ export function Home(p: HomeProps) {
 
       <section className="mic-zone">
         {p.convoInProgress && (
-          <Te te="మాట్లాడుతున్న సంభాషణ ఆగి ఉంది. మైక్ నొక్కితే అక్కడే కొనసాగుతుంది." en="A conversation is paused. Tap the mic to continue it where you left off." className="convo-paused" />
+          <div className="convo-paused" role="group" aria-label="A conversation is paused">
+            <Te te="మాట్లాడుతున్న సంభాషణ ఆగి ఉంది." en="A conversation is paused." />
+            <div className="convo-paused-choices">
+              <button type="button" className="primary-btn" onClick={p.onMic}>
+                <span lang="te">కొనసాగించండి</span> <span className="en">Continue it</span>
+              </button>
+              {p.onStartNew && (
+                <button type="button" className="secondary-btn" onClick={p.onStartNew}>
+                  <span lang="te">కొత్తది మొదలుపెట్టండి</span> <span className="en">Start a new one</span>
+                </button>
+              )}
+            </div>
+            {p.onStartNew && <Te te="కొత్తది మొదలుపెడితే ఆగిన సంభాషణ సేవ్ కాదు." en="Starting a new one discards the paused one; nothing from it is saved." className="convo-paused-note" />}
+          </div>
         )}
         <button type="button" className="mic-big" onClick={p.onMic} aria-label={p.convoInProgress ? "Continue the conversation" : "Tap and speak"}>
-          <MicIcon />
+          <MicIcon size={40} />
         </button>
         <Te te="నొక్కి మాట్లాడండి" en="Tap and speak" className="mic-caption" />
         <Te te="ఉదా: “రెండో చెరువులో రొయ్యలు మేత తినడం లేదు”" en="e.g. “Prawns in Pond 2 are off-feed”" className="mic-hint" />
@@ -88,8 +105,11 @@ export function Home(p: HomeProps) {
         {/* shown only once the chosen pond has a checklist */}
         {p.selectedPondId && p.openTasks > 0 && (
           <button type="button" className="checklist-card" onClick={p.onChecklist}>
-            <span lang="te">✓ చెక్‌లిస్ట్ ({p.openTasks})</span>
-            <span className="en">Tick tasks by voice</span>
+            <ListCheckIcon />
+            <span className="checklist-text">
+              <span lang="te">చెక్‌లిస్ట్ ({p.openTasks})</span>
+              <span className="en">Tick tasks by voice</span>
+            </span>
           </button>
         )}
       </section>
@@ -118,8 +138,8 @@ export function Home(p: HomeProps) {
                   {sameDay && (
                     <div className="followup-hint">
                       <Te
-                        te="ఇది ఈ రోజే చెప్పారు. రేపటి ఫాలో-అప్ చూడటానికి పైన డెమో తెరిచి, తేదీలో → బాణం నొక్కండి."
-                        en="Reported today. To try the next-day check-in, open Demo and tap the → arrow on the demo date at the top."
+                        te={<>ఇది ఈ రోజే చెప్పారు. రేపటి ఫాలో-అప్ చూడటానికి పైన డెమో తెరిచి, తేదీలో <ArrowRightIcon size={14} className="icon inline" /> బాణం నొక్కండి.</>}
+                        en={<>Reported today. To try the next-day check-in, open Demo and tap the <ArrowRightIcon size={14} className="icon inline" /> arrow on the demo date at the top.</>}
                       />
                     </div>
                   )}
@@ -153,7 +173,7 @@ function ActionCard(p: { icon: ReactNode; te: string; en: string; subTe: string;
           <span className="en">{p.subEn}</span>
         </span>
       </span>
-      <span className="chevron" aria-hidden>›</span>
+      <ChevronRightIcon size={18} className="icon chevron" />
     </button>
   );
 }
@@ -171,20 +191,20 @@ function TodayPond({ pond }: { pond: PondOverview }) {
         <span className="today-meta">
           <span lang="te">పంట రోజు {pond.cropDay}</span>
           <span className="en">Crop day {pond.cropDay}</span>
-          {d ? (
-            <span className={`today-do ${state ?? ""}`}>
-              <span className="dot" aria-hidden />
-              <span lang="te">ఆక్సిజన్</span>
-              <span className="en">DO</span> {d.value} <small>{d.unit}</small>
-            </span>
-          ) : (
-            <span className="today-do none">
-              <span lang="te">DO లేదు</span>
-              <span className="en">No DO yet</span>
-            </span>
-          )}
         </span>
       </span>
+      {d ? (
+        <span className={`today-do ${state ?? ""}`}>
+          <span className="dot" aria-hidden />
+          <span lang="te">ఆక్సిజన్</span>
+          <span className="en">DO</span> {d.value} <small>{shownUnit("do", d.unit)}</small>
+        </span>
+      ) : (
+        <span className="today-do none">
+          <span lang="te">DO లేదు</span>
+          <span className="en">No DO yet</span>
+        </span>
+      )}
     </li>
   );
 }
@@ -213,35 +233,3 @@ export function needsAttention(followups: Concern[], ponds: PondOverview[], toda
     .sort((x, y) => num(x.pondId) - num(y.pondId))
     .map((c) => ({ pond: ponds.find((x) => x.id === c.pondId), concern: c, sameDay: today !== null && istDay(c.openedAt) === today }));
 }
-
-function MicIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="52" height="52" aria-hidden="true">
-      <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
-      <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-const Icon = ({ children }: { children: ReactNode }) => (
-  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    {children}
-  </svg>
-);
-const AlertIcon = () => (
-  <Icon>
-    <path d="M12 3 2.5 20h19L12 3z" />
-    <path d="M12 10v4M12 17.5v.01" />
-  </Icon>
-);
-const AskIcon = () => (
-  <Icon>
-    <path d="M4 5h16v11H9l-5 4V5z" />
-    <path d="M10 9.2a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6.9v.3M12 14.2v.01" />
-  </Icon>
-);
-const PhoneIcon = () => (
-  <Icon>
-    <path d="M5 3h3l2 5-2.5 1.5a11 11 0 0 0 5 5L14 12l5 2v3a2 2 0 0 1-2 2A15 15 0 0 1 3 5a2 2 0 0 1 2-2z" />
-  </Icon>
-);

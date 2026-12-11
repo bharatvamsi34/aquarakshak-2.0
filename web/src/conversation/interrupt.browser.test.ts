@@ -172,11 +172,11 @@ function reset() {
   failNext = null;
 }
 
-function mount(o: { mode: "emergency" | "followup" | "aftercall"; pondId?: string | null; concern?: Concern; listenFirst?: boolean; speaker?: InstanceType<typeof LocalSpeaker>; recognizer?: Recognizer }) {
+function mount(o: { mode: "emergency" | "followup" | "aftercall"; pondId?: string | null; concern?: Concern; speaker?: InstanceType<typeof LocalSpeaker>; recognizer?: Recognizer }) {
   const speaker = o.speaker ?? new LocalSpeaker(manifest, new FakePlayer() as never);
   const recognizer = o.recognizer ?? new PhoneRecognizer();
   const h = renderHook(() =>
-    useConversation({ ctx, recognizer, speaker, mode: o.mode, pondId: o.pondId ?? null, concern: o.concern, listenFirst: o.listenFirst ?? false, onSaved: () => {} }),
+    useConversation({ ctx, recognizer, speaker, mode: o.mode, pondId: o.pondId ?? null, concern: o.concern, onSaved: () => {} }),
   );
   return { h, speaker, recognizer };
 }
@@ -189,6 +189,11 @@ async function tapQuick(h: { result: Hook }, en: string) {
   assert.ok(ph, `step ${step}: no sample "${en}"`);
   h.result.demoSay(ph.te, ph.en);
   await sleep(6); // well inside the 30 ms the reply takes to speak
+}
+
+/** Item 10: every flow speaks its opening line first, then listens. Wait for the listening to start. */
+async function untilListening(h: { result: Hook }, rec?: { listening: number }) {
+  for (let i = 0; i < 100 && (h.result.status !== "listening" || (rec && rec.listening < 1)); i++) await sleep(2);
 }
 
 const retries = (h: { result: Hook }) => h.result.turns.filter((t) => t.who === "app" && isRetry(t.lines));
@@ -258,9 +263,13 @@ test("Bug A: Sarvam audio still downloading when a tap stops it never plays", as
 test("Bug B: a sample tapped while the mic listens cancels that session: no 'I couldn't hear', no second listen", async () => {
   reset();
   const rec = new PhoneRecognizer();
-  const { h } = mount({ mode: "emergency", listenFirst: true, recognizer: rec });
+  const { h } = mount({ mode: "emergency", recognizer: rec });
   await sleep(2);
+  assert.equal(h.result.status, "speaking", "the opening line is spoken first, the mic is not open yet");
+  assert.equal(rec.listening, 0);
+  await untilListening(h, rec);
   assert.equal(h.result.status, "listening");
+  assert.ok(audio.said.length >= 1, "the opening line was spoken before listening");
   await tapQuick(h, "Prawns in Pond 2");
   await sleep(60);
   assert.deepEqual(retries(h), [], "no retry message after a tap");
@@ -272,7 +281,7 @@ test("Bug B: a sample tapped while the mic listens cancels that session: no 'I c
 test("fast taps through the main flow, the follow-up and After the call: one audio source at a time, no retry message, nothing saved twice", async () => {
   // main flow, with the low reading
   reset();
-  const main = mount({ mode: "emergency", listenFirst: true });
+  const main = mount({ mode: "emergency" });
   await run(main.h, {
     report: ["Prawns in Pond 2"], confirm_pond: ["Yes"], ask_since: ["Since two days"], ask_feed: ["Gave 24 kg"], confirm_feed: ["Yes"],
     ask_tested: ["Yes"], ask_reading: ["Oxygen 2.8"], ask_unit: ["mg/L"], confirm_reading: ["Yes"], ask_more: ["No"], ask_save: ["Yes"],
@@ -340,8 +349,8 @@ test("switching tabs while it speaks or listens stops both: no error message, no
   const rec = new PhoneRecognizer();
   const local = new LocalSpeaker(manifest, new FakePlayer() as never);
   const p = pausable(() => rec, () => local);
-  const { h } = mount({ mode: "emergency", listenFirst: true, recognizer: p.recognizer, speaker: p.speaker as never });
-  await sleep(2);
+  const { h } = mount({ mode: "emergency", recognizer: p.recognizer, speaker: p.speaker as never });
+  await untilListening(h, rec);
   assert.equal(rec.listening, 1);
   p.pause(); // tab change while listening
   await sleep(30);
@@ -377,13 +386,14 @@ test("Reset demo discards any paused or in-progress conversation, stops audio an
   // the app: Reset stops the conversation's mic and voice and the app's own, then discards, then resets the farm
   const { readFileSync } = await import("node:fs");
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
-  assert.match(app, /const resetDemo = \(\) => \{\s*convoSpeech\?\.pause\(\);\s*recognizer\.abort\(\);\s*speaker\?\.stop\(\);\s*setNav\(nav\.discard\);\s*return demo\(api\.resetDemo\);\s*\};/);
+  // ...and forgets the conversation kept for a reload (item 16)
+  assert.match(app, /const resetDemo = \(\) => \{\s*convoSpeech\?\.pause\(\);\s*recognizer\.abort\(\);\s*speaker\?\.stop\(\);\s*setNav\(nav\.discard\);\s*clearConvo\(\);\s*return demo\(api\.resetDemo\);\s*\};/);
   assert.match(app, /onResetDemo=\{resetDemo\}/);
   // the discarded conversation unmounts: its hook stops listening and speaking (as on any unmount)
   reset();
   const rec = new PhoneRecognizer();
-  const { h } = mount({ mode: "emergency", listenFirst: true, recognizer: rec });
-  await sleep(2);
+  const { h } = mount({ mode: "emergency", recognizer: rec });
+  await untilListening(h, rec);
   assert.equal(rec.listening, 1);
   h.unmount();
   await sleep(20);
@@ -395,8 +405,8 @@ test("Reset demo discards any paused or in-progress conversation, stops audio an
 test("switching Judge view on or off mid-conversation keeps the same conversation and never starts a second one", async () => {
   reset();
   const rec = new PhoneRecognizer();
-  const { h } = mount({ mode: "emergency", listenFirst: true, recognizer: rec });
-  await sleep(2);
+  const { h } = mount({ mode: "emergency", recognizer: rec });
+  await untilListening(h, rec);
   await tapQuick(h, "Prawns in Pond 2");
   await sleep(50);
   const turns = h.result.turns.map((t) => t.id);
@@ -418,4 +428,115 @@ test("switching Judge view on or off mid-conversation keeps the same conversatio
   assert.doesNotMatch(app, /key=\{[^}]*judge/);
   const hook = readFileSync(new URL("./useConversation.ts", import.meta.url), "utf8");
   assert.doesNotMatch(hook, /judge/i, "the conversation hook does not depend on Judge view");
+});
+
+// ---- Brain v2, stage one: the microphone and the voice (items 10, 11, 12, 16) ----
+
+test("Item 10 and 11: every flow speaks its opening line before the mic opens, and the mic is never open while the voice plays", async () => {
+  for (const mode of ["emergency", "followup", "aftercall"] as const) {
+    reset();
+    const rec = new PhoneRecognizer();
+    const concern: Concern = { id: 1, pondId: "pond-2", openedAt: "2026-11-29T09:00:00.000Z", status: "open", symptoms: ["off_feed"], summaryEn: "Off-feed", summaryTe: "మేత తినడం లేదు", closedAt: null, isSample: false };
+    const { h } = mount({ mode, pondId: "pond-2", concern, recognizer: rec });
+    let overlap = 0;
+    for (let i = 0; i < 60; i++) {
+      if (rec.listening > 0 && audio.active.size > 0) overlap++;
+      await sleep(2);
+    }
+    assert.ok(audio.said.length >= 1, `${mode}: the opening was spoken`);
+    assert.equal(rec.sessions, 1, `${mode}: then it listened, once`);
+    assert.equal(overlap, 0, `${mode}: never listening while speaking`);
+    assert.equal(h.result.status, "listening", `${mode}: the status says listening`);
+    h.unmount();
+  }
+});
+
+test("Item 12: pause stops the voice and the mic, ignores what is heard, and Resume repeats the question and listens", async () => {
+  reset();
+  const rec = new PhoneRecognizer();
+  const { h } = mount({ mode: "emergency", recognizer: rec });
+  await sleep(4);
+  assert.equal(h.result.status, "speaking");
+  h.result.pause();
+  await sleep(2);
+  assert.equal(audio.active.size, 0, "the voice stopped at once");
+  assert.equal(h.result.paused, true);
+  assert.equal(h.result.status, "idle");
+  await sleep(60);
+  assert.equal(rec.sessions, 0, "the mic never opened while paused");
+  const turnsBefore = h.result.turns.length;
+  // Resume: the question again, spoken, then the mic
+  const saidBefore = audio.said.length;
+  h.result.resume();
+  await untilListening(h, rec);
+  assert.equal(h.result.paused, false);
+  assert.ok(audio.said.length > saidBefore, "the question was spoken again");
+  assert.equal(h.result.turns.length, turnsBefore + 1, "and shown again in the chat");
+  assert.equal(rec.sessions, 1);
+  // paused while listening: the mic stops, and what it hears afterwards is ignored
+  h.result.pause();
+  await sleep(20);
+  assert.equal(rec.listening, 0, "the mic stopped");
+  assert.equal(h.result.reply?.session.step, "report", "nothing was answered");
+  assert.deepEqual(retries(h), [], "no 'I couldn't hear' for the stopped session");
+  // a tap is the farmer acting on purpose: it ends the pause and is answered
+  await tapQuick(h, "Prawns in Pond 2");
+  await sleep(40);
+  assert.equal(h.result.paused, false);
+  assert.equal(h.result.reply?.session.step, "confirm_pond");
+  h.unmount();
+});
+
+test("Item 16: a conversation brought back after a reload is exactly as it was, paused and silent; Resume repeats the question", async () => {
+  reset();
+  const first = mount({ mode: "emergency" });
+  await untilListening(first.h);
+  await tapQuick(first.h, "Prawns in Pond 2");
+  await sleep(60);
+  const snap = { session: first.h.result.reply!.session, reply: first.h.result.reply!, turns: first.h.result.turns, used: first.h.result.used };
+  first.h.unmount();
+  // the reload
+  reset();
+  const rec = new PhoneRecognizer();
+  const speaker = new LocalSpeaker(manifest, new FakePlayer() as never);
+  const h = renderHook(() =>
+    useConversation({ ctx, recognizer: rec, speaker, mode: "emergency", pondId: null, onSaved: () => {}, restore: JSON.parse(JSON.stringify(snap)) }),
+  );
+  await sleep(40);
+  assert.equal(h.result.paused, true, "paused");
+  assert.equal(audio.said.length, 0, "nothing spoken");
+  assert.equal(rec.sessions, 0, "nothing heard");
+  assert.equal(h.result.reply?.session.step, "confirm_pond", "at the same step");
+  assert.deepEqual(h.result.turns.map((t) => t.id), snap.turns.map((t) => t.id), "the same chat");
+  h.result.resume();
+  await untilListening(h, rec);
+  assert.ok(audio.said.length >= 1, "the question was repeated");
+  assert.equal(h.result.reply?.session.step, "confirm_pond");
+  h.unmount();
+});
+
+test("Item 16: only an unfinished conversation from today's demo date is kept; Back to Home and Reset forget it", async () => {
+  const { loadConvo, storeConvo, clearConvo, savedKey } = await import("./saved.ts");
+  const mem = new Map<string, string>();
+  const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+  const V = "a".repeat(32);
+  const base = { v: 1 as const, key: 1, mode: "emergency" as const, pondId: null, today: "2026-11-30", turns: [], used: [] };
+  const at = (step: string) => {
+    const session = { step } as never;
+    return { ...base, session, reply: { session } as never };
+  };
+  storeConvo(at("ask_since"), store, V);
+  assert.ok(mem.has(savedKey(V)));
+  assert.equal(loadConvo("2026-11-30", store, V)?.session.step, "ask_since");
+  assert.equal(loadConvo("2026-12-01", store, V), null, "another demo day: not brought back");
+  assert.equal(loadConvo("2026-11-30", store, "b".repeat(32)), null, "another visitor: nothing");
+  storeConvo(at("done"), store, V);
+  assert.equal(mem.has(savedKey(V)), false, "finished: forgotten");
+  storeConvo(at("saving"), store, V);
+  assert.equal(loadConvo("2026-11-30", store, V), null, "waiting on a save: not brought back");
+  clearConvo(store, V);
+  assert.equal(mem.size, 0);
+  const { readFileSync } = await import("node:fs");
+  const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
+  assert.match(app, /onHome=\{\(\) => \{\s*clearHash\(\);\s*clearConvo\(\);/, "Back to Home forgets it");
 });

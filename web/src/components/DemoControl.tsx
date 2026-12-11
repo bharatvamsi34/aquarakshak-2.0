@@ -4,6 +4,7 @@ import { useJudge } from "../judge.ts";
 import type { AppConfig } from "../../../shared/types.ts";
 import { dateTe, dayIso } from "../format.ts";
 import { ProviderBadges } from "./Badges.tsx";
+import { ArrowLeftIcon, ArrowRightIcon, CloseIcon, MicIcon, ResetIcon } from "./Icons.tsx";
 
 const weekdayEn = (date: string) => new Date(dayIso(date)).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 
@@ -15,7 +16,7 @@ export function DemoDate({ today, offset, busy, onPrev, onNext }: { today: strin
   return (
     <div className="demo-date" aria-label="Demo date">
       <button type="button" className="date-arrow" onClick={onPrev} disabled={busy || offset <= 0} aria-label="Back one day (not before today)">
-        ←
+        <ArrowLeftIcon />
       </button>
       <span className="te-pair" role="status">
         <span className="te" lang="te">డెమో తేదీ: {dateTe(dayIso(today))}</span>
@@ -25,7 +26,7 @@ export function DemoDate({ today, offset, busy, onPrev, onNext }: { today: strin
         </span>
       </span>
       <button type="button" className="date-arrow" onClick={onNext} disabled={busy} aria-label="Forward one day">
-        →
+        <ArrowRightIcon />
       </button>
     </div>
   );
@@ -85,7 +86,7 @@ export function DemoSheet(p: DemoControlProps & { onClose: () => void }) {
           <span className="en">Demo controls (for testing)</span>
         </h2>
         <button type="button" className="sheet-close" onClick={p.onClose} aria-label="Close">
-          ✕
+          <CloseIcon />
         </button>
       </div>
       <p className="demo-note te-pair" role="note">
@@ -94,8 +95,12 @@ export function DemoSheet(p: DemoControlProps & { onClose: () => void }) {
       </p>
       {p.config && <DemoDate today={p.config.today} offset={offset} busy={p.busy} onPrev={p.onPrevDay} onNext={p.onNextDay} />}
       <p className="demo-hint te-pair">
-        <span className="te" lang="te">← → తో తేదీ మార్చి, మరుసటి రోజు ఫాలో-అప్ చూడవచ్చు.</span>
-        <span className="en">Move the date with ← → to try the next-day follow-up.</span>
+        <span className="te" lang="te">
+          <ArrowLeftIcon size={14} className="icon inline" /> <ArrowRightIcon size={14} className="icon inline" /> తో తేదీ మార్చి, మరుసటి రోజు ఫాలో-అప్ చూడవచ్చు.
+        </span>
+        <span className="en">
+          Move the date with <ArrowLeftIcon size={14} className="icon inline" /> <ArrowRightIcon size={14} className="icon inline" /> to try the next-day follow-up.
+        </span>
       </p>
       <button
         type="button"
@@ -106,7 +111,8 @@ export function DemoSheet(p: DemoControlProps & { onClose: () => void }) {
           p.onResetDemo();
         }}
       >
-        <span lang="te">↺ డెమో రీసెట్</span> <span className="en">Reset demo</span>
+        <ResetIcon size={18} />
+        <span lang="te">డెమో రీసెట్</span> <span className="en">Reset demo</span>
       </button>
       <div className="demo-status">
         <span className="demo-status-label te-pair">
@@ -117,7 +123,7 @@ export function DemoSheet(p: DemoControlProps & { onClose: () => void }) {
       </div>
       {p.config?.recorder && (
         <a className="link-btn small" href="#/record" onClick={p.onClose}>
-          🎙 Record Telugu voice clips (one-time setup, not part of the demo)
+          <MicIcon size={18} /> Record Telugu voice clips (one-time setup, not part of the demo)
         </a>
       )}
     </section>

@@ -104,7 +104,8 @@ test("Home, Today: one line per pond with its crop day and its latest oxygen, co
 });
 
 test("Telugu only in Telugu mode: every English word on Home and in a farmer's bubble is a gloss the Telugu view hides", () => {
-  assert.match(theme, /\.app-root:not\(\.judge\) :is\(\.topbar, \.bottom-nav, \.home, \.convo, \.footer\) \.en,\s*\.app-root:not\(\.judge\) \.footer \[lang="en"\],\s*\.demo-layer:not\(\.judge\) \.en \{ display: none !important; \}/);
+  // Telugu mode hides every English gloss, on every screen and in the Demo sheet
+  assert.match(theme, /\.app-root:not\(\.judge\) \.en:not\(\.recorder \.en\),\s*\.demo-layer:not\(\.judge\) \.en \{ display: none !important; \}/);
   const due = { id: 1, pondId: "pond-2", openedAt: "2026-11-28T09:00:00.000Z", status: "open", symptoms: [], summaryEn: "Off-feed", summaryTe: "మేత తినడం లేదు", closedAt: null, isSample: false } as Concern;
   for (const html of [home(), home({ followups: [due] }), home({ onAsk: noop, selectedPondId: "pond-1", openTasks: 2 })]) {
     // left after hiding the glosses: Telugu, digits, and the unit mg/L
@@ -132,42 +133,58 @@ test("one accent colour, the bundled Telugu typeface (no font from the internet)
   for (const src of sources) assert.doesNotMatch(src, /fonts\.googleapis|fonts\.gstatic/);
 });
 
-test("touch targets: every control added or restyled is at least 48 px", () => {
-  const rule = (sel: string) => {
-    const at = theme.indexOf(`${sel} {`);
-    assert.ok(at >= 0, sel);
-    return theme.slice(at, theme.indexOf("}", at));
+test("touch targets: every control is at least 44 px to the touch (a smaller control has an invisible ::after around it)", () => {
+  const css = read("../styles.css");
+  const rule = (head: string) => {
+    const at = css.indexOf(`\n${head} {`);
+    assert.ok(at >= 0, head);
+    return css.slice(at, css.indexOf("}", at));
   };
-  const px = (body: string, prop: string) => Number(new RegExp(`(?:^|[\\s;{])${prop}: (\\d+)px`).exec(body)?.[1] ?? 0);
-  for (const sel of [".judge-toggle", ".demo-chip", ".action-card", ".checklist-card", ".nav-tab", ".bubble.farmer .edit-btn", ".row-mini button", ".type-row input", '.type-row button[type="submit"]', ".big-btn", ".demo-phrase", ".link-btn, .link-btn.small", ".safety-strip > summary"]) {
-    assert.ok(px(rule(sel), "min-height") >= 48, `${sel} min-height`);
+  const px = (body: string, prop: string) => {
+    const m = new RegExp(`(?:^|[\\s;{])${prop}: (\\d+px|var\\(--tap\\))`).exec(body)?.[1];
+    return !m ? 0 : m === "var(--tap)" ? 44 : Number(m.replace("px", ""));
+  };
+  assert.match(theme, /--tap: 44px;/);
+  /** The touch height: the rule's height plus what its ::after adds above and below. */
+  const touch = (head: string, prop = "min-height") => {
+    const own = Math.max(px(rule(head), prop), px(rule(head), "height"));
+    const afterHead = head.split(", ").map((x) => `${x}::after`).join(", ");
+    const at = css.indexOf(`${afterHead} {`);
+    if (at < 0) return own;
+    const inset = /inset: -(\d+)px/.exec(css.slice(at, css.indexOf("}", at)))?.[1];
+    return own + 2 * Number(inset ?? 0);
+  };
+  for (const head of [".judge-toggle, .demo-chip", ".action-card", ".checklist-card", ".nav-tab", ".bubble.farmer .edit-btn", ".row-mini button",
+    ".type-row input", '.type-row button[type="submit"]', ".type-btn", ".big-btn", ".sample-answer", ".link-btn", ".primary-btn, .secondary-btn",
+    ".back-pill", ".tick", ".sheet-close", ".date-arrow", ".mic-mid", ".entry-summary-btn", ".aftercall-intro .start-btn", ".today-pond"]) {
+    assert.ok(touch(head) >= 44, `${head}: ${touch(head)} px`);
   }
-  for (const sel of [".sheet-close", ".demo-sheet .date-arrow", ".dock .mic-mid"]) {
-    const body = rule(sel);
-    assert.ok(px(body, "height") >= 48 && px(body, "width") >= 48, `${sel} size`);
-  }
-  assert.ok(px(rule(".today-pond"), "min-height") >= 48);
+  assert.doesNotMatch(css + theme, /safety-strip/, "the Safety rules strip is gone");
 });
 
-test("Home: three text sizes only (22, 18 and 16 px), so no Telugu below 16 px", () => {
-  assert.match(theme, /\.home \{ --fs-xs: 16px; --fs-sm: 16px; --fs-md: 18px; --fs-lg: 22px; --fs-xl: 22px; \}\n/);
-  // every font size the redesign sets for Home is one of the three
-  const homeRules = theme.slice(theme.indexOf("   Home: greeting"), theme.indexOf("   Conversation: a chat."));
-  const sizes = new Set((homeRules.match(/font-size: ([^;!]+)/g) ?? []).map((x) => x.replace("font-size: ", "").trim()));
-  for (const s of sizes) assert.ok(["var(--fs-lg)", "var(--fs-md)", "var(--fs-sm)", "0", "inherit"].includes(s), s);
+test("text sizes: four only (12, 14, 16 and 18 px), set once in the theme and used by name", () => {
+  assert.match(theme, /--fs-note: 12px;[^\n]*\n\s*--fs-body: 14px;[^\n]*\n\s*--fs-title: 16px;[^\n]*\n\s*--fs-head: 18px;/);
+  assert.match(theme, /font-size: var\(--fs-body\);/, "body text is 14 px");
+  // every font size in the stylesheet is one of the four (or 0 / inherit)
+  const css = read("../styles.css");
+  const sizes = new Set((css.match(/font-size: ([^;!}]+)/g) ?? []).map((x) => x.replace("font-size: ", "").trim()));
+  for (const sz of sizes) assert.ok(["var(--fs-note)", "var(--fs-body)", "var(--fs-title)", "var(--fs-head)", "0", "inherit"].includes(sz), sz);
 });
 
 test("the conversation is a chat: the assistant on the left with its mark, the farmer on the right in the accent colour", () => {
   const css = read("../styles.css");
-  assert.match(css, /\.bubble\.app \{ align-self: flex-start;/);
-  assert.match(css, /\.bubble\.farmer \{ align-self: flex-end;/);
-  assert.match(theme, /\.bubble\.app::before \{\s*content: "ఆ"; position: absolute; left: -40px;/);
-  assert.match(theme, /\.bubble\.farmer \{ background: var\(--accent\); color: #fff;/);
-  // the reworded mark and the AI panels are still there, for Judge view
   const conversation = read("./Conversation.tsx");
+  // the assistant: a row with the app's logo (the same mark as the top bar), then the bubble
+  assert.match(css, /\.bubble-row\.app \{ display: flex; align-items: flex-start;/);
+  assert.match(conversation, /<span className="bubble-avatar" aria-hidden="true">\s*<LogoIcon size=\{16\} \/>/);
+  assert.match(css, /\.bubble-avatar \{[^}]*background: var\(--accent\);/);
+  // the farmer: on the right, solid accent colour, no dashed border
+  assert.match(css, /\.bubble\.farmer \{\s*align-self: flex-end;[^}]*background: var\(--accent\); color: #fff;/);
+  assert.doesNotMatch(css, /\.bubble\.farmer[^{]*\{[^}]*dashed/, "no dashed farmer bubble");
+  // the reworded mark and the AI panels are still there, for Judge view
   assert.match(conversation, /<RewordMark l=\{currentQ\} judge=\{judge\} \/>/);
-  assert.match(conversation, /<RewordMark l=\{l\} judge=\{!!props\.judge\} \/>/);
-  assert.match(conversation, /\{judge && <BrainPanel /);
+  assert.match(conversation, /<RewordMark l=\{l\} judge=\{judge\} \/>/);
+  assert.match(conversation, /\{judge && \(\s*<div className="convo-info">\s*<BrainPanel /, "the AI panel, in Judge view only");
   assert.match(conversation, /<NaturalVoicePanel/);
 });
 
@@ -183,4 +200,62 @@ test("Judge view: a free-text answer kept in the farmer's own words is tagged so
   assert.equal(wordsKept(farmer("ask_since", "understood: number 2"), app(["qFeed"])), false, "an understood answer keeps its gloss");
   const src = readFileSync(new URL("./Conversation.tsx", import.meta.url), "utf8");
   assert.match(src, /saved in the farmer's own words/);
+});
+
+test("Judge view (round 3, item 9): an answer the app used is never tagged 'not understood'; one it asked again for still is", async () => {
+  const { usedAnswer } = await import("./Conversation.tsx");
+  const farmer = (step: string, gloss: string) => ({ who: "farmer", gloss, before: { step } }) as any;
+  const app = (ids: string[]) => ({ who: "app", lines: ids.map((id) => ({ id })) }) as any;
+  assert.equal(usedAnswer(farmer("v2_history", "not understood by the app"), app(["ok", "q_feed"])), true, "read by the AI and used");
+  for (const id of ["not_understood", "not_heard", "ambiguous", "need_clear_yes"]) {
+    assert.equal(usedAnswer(farmer("ask_tested", "not understood by the app"), app([id])), false, id);
+  }
+  assert.equal(usedAnswer(farmer("ask_tested", "understood: no"), app(["ok"])), false, "an understood answer keeps its gloss");
+  const src = readFileSync(new URL("./Conversation.tsx", import.meta.url), "utf8");
+  assert.match(src, /props\.used \? "used by the app"/);
+});
+
+test("Home (round 3, item 4): a paused conversation offers two choices, continue it or start a new one; a new one discards it unsaved", async () => {
+  const calls: string[] = [];
+  const html = home({ convoInProgress: true, onStartNew: noop });
+  assert.match(html, /A conversation is paused\./);
+  assert.match(html, /Continue it/);
+  assert.match(html, /Start a new one/);
+  assert.match(html, /nothing from it is saved/);
+  assert.doesNotMatch(home(), /Start a new one/, "nothing paused: no choices");
+  // the two buttons call the mic (continue) and start-new
+  const found: { onClick: () => void; label: string }[] = [];
+  const walk = (el: unknown): void => {
+    if (Array.isArray(el)) el.forEach(walk);
+    else if (el && typeof el === "object" && "props" in el) {
+      const e = el as { type: unknown; props: Record<string, unknown> };
+      if (e.type === "button" && typeof e.props.onClick === "function" && String(e.props.className).match(/primary-btn|secondary-btn/)) found.push({ onClick: e.props.onClick as () => void, label: String(e.props.className) });
+      walk(e.props.children);
+    }
+  };
+  walk(Home(homeProps({ convoInProgress: true, onMic: () => calls.push("continue"), onStartNew: () => calls.push("new") }) as never));
+  found.forEach((b) => b.onClick());
+  assert.deepEqual(calls, ["continue", "new"]);
+  // start new: the paused one is discarded (not saved), and a new conversation opens
+  const nav = await import("../nav.ts");
+  const paused = { ...nav.initialNav({ name: "home" }), convo: { key: 1, mode: "emergency" as const, pondId: "pond-1", listenFirst: false } };
+  const n = nav.startNew(paused, 2, null, true);
+  assert.equal(n.convo?.key, 2);
+  assert.equal(n.convo?.mode, "home");
+  assert.deepEqual(n.view, { name: "conversation" });
+  assert.match(app, /onStartNew=\{\(\) => \{[\s\S]*?clearConvo\(\);[\s\S]*?nav\.startNew\(/, "its saved copy is cleared; nothing is sent to the server");
+});
+
+test("conversation (round 3, item 10): the guidance card's next steps are shown in the card only, not again as chat lines", async () => {
+  const { cardLineIds } = await import("./Conversation.tsx");
+  const { L, line } = await import("../../../shared/speech/lines.ts");
+  const ids = cardLineIds([line(L.stepCheckTray), line(L.stepTech)]);
+  const turn = { id: 1, who: "app", lines: [L.heardOk, L.nextHead, L.stepCheckTray, L.stepTech, L.qSave].map(line) } as any;
+  const bubble = plain(renderToString(h(TurnView, { turn, judge: false, editable: false, editing: null, onEdit: noop, onCancelEdit: noop, onSubmitEdit: noop, hideIds: ids })));
+  assert.doesNotMatch(bubble, /What to check or do next|check tray|qualified aquaculture/);
+  assert.match(bubble, /Okay\./);
+  assert.match(bubble, /Shall I save/);
+  assert.equal(cardLineIds(null).size, 0, "no card shown: every line stays in the chat");
+  const src = read("./Conversation.tsx");
+  assert.match(src, /const inCard = cardLineIds\(guidanceShown \?/);
 });

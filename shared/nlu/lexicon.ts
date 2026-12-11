@@ -14,6 +14,10 @@ export const YES_WEAK = [
 ];
 export const NO = [
   "కాదు", "కాదండి", "కాదు కాదు", "లేదు", "లేదండి", "వద్దు", "వద్దండి", "తప్పు", "no", "nope", "wrong", "kaadu", "ledu", "vaddu", "నో",
+  // the spoken forms of "don't / no need", as the speech services write them (testing, item 15)
+  "వద్దూ", "వద్దండీ", "వద్దులే", "వద్దులెండి", "వద్ధు", "వొద్దు", "వొద్దండి", "ఒద్దు", "ఒద్దండి", "ఒద్దులే", "ఒద్దూ",
+  "అక్కర్లేదు", "అక్కర్లేదండి", "అక్కర లేదు", "అక్కరలేదు", "అవసరం లేదు", "అవసరం లేదండి", "అవసరంలేదు",
+  "voddu", "oddu", "vaddhu", "vaddulee", "akkarledu", "avasaram ledu",
 ];
 
 /** Follow-up "are the prawns eating well now?": natural answers, not only yes/no. Live test 29 Nov: "మేత బాగా తింటున్నాయి". */

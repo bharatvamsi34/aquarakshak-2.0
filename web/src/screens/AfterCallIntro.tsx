@@ -1,14 +1,15 @@
 // After the call: an intro screen first. Opening the tab or the Home tile never speaks or listens;
 // the conversation begins only when Start is tapped. Display only: nothing here touches speech or the server.
 import { Te } from "../components/Te.tsx";
+import { PhoneIcon } from "../components/Icons.tsx";
+import { BackButton } from "../components/BackButton.tsx";
 
-export function AfterCallIntro({ onStart }: { onStart: () => void }) {
+export function AfterCallIntro({ onStart, onBack }: { onStart: () => void; onBack?: () => void }) {
   return (
     <main className="screen aftercall-intro">
+      {onBack && <BackButton te="వెనక్కి" en="Back" onClick={onBack} />}
       <span className="intro-icon" aria-hidden>
-        <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />
-        </svg>
+        <PhoneIcon size={26} />
       </span>
       <Te as="h2" te="టెక్నీషియన్ ఏం చెప్పారు?" en="What did the technician say?" className="section-title intro-title" />
       <Te

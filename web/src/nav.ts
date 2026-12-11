@@ -5,8 +5,11 @@
 // - "Check in now" opens the follow-up for that card's own pond.
 import type { Concern } from "../../shared/types.ts";
 import type { ChecklistItem, Mode } from "../../shared/engine/conversation.ts";
+import type { Snapshot } from "./conversation/useConversation.ts";
 
-export type Convo = { key: number; mode: Mode; pondId: string | null; concern?: Concern; checklist?: ChecklistItem[]; listenFirst: boolean };
+/** `listenFirst` is kept for older callers and ignored: every flow speaks first, then listens.
+ *  `restore`: a conversation brought back after a page reload, shown paused. */
+export type Convo = { key: number; mode: Mode; pondId: string | null; concern?: Concern; checklist?: ChecklistItem[]; listenFirst?: boolean; restore?: Snapshot };
 
 export type View =
   | { name: "home" }
@@ -43,9 +46,16 @@ export function go(n: Nav, view: View): Nav {
 /** Start a new conversation (replaces any other). */
 export const open = (n: Nav, c: Convo): Nav => ({ view: { name: "conversation" }, convo: c, convoDone: false });
 
-/** The big microphone: back to the conversation in progress if there is one, otherwise a new report. */
-export const mic = (n: Nav, key: number, pondId: string | null): Nav =>
-  inProgress(n) ? go(n, { name: "conversation" }) : open(n, { key, mode: "emergency", pondId, listenFirst: true });
+/** The big microphone: back to the conversation in progress if there is one, otherwise a new report.
+ *  With brain v2 the mic takes anything ("home"): a problem, a daily entry, a question or the technician's words. */
+export const mic = (n: Nav, key: number, pondId: string | null, open_ = false): Nav =>
+  inProgress(n) ? go(n, { name: "conversation" }) : open(n, { key, mode: open_ ? "home" : "emergency", pondId, listenFirst: false });
+
+/** "Start a new one" beside a paused conversation: the paused one is discarded, never saved, and a new one opens. */
+export const startNew = (n: Nav, key: number, pondId: string | null, open_ = false): Nav => mic(discard(n), key, pondId, open_);
+
+/** After a page reload: the unfinished conversation is kept, paused, and Home shows; the mic goes back to it. */
+export const restored = (n: Nav, c: Convo): Nav => (n.convo ? n : { view: n.view, convo: c, convoDone: false });
 
 /** "Check in now" on a follow-up card: the follow-up for that concern's own pond. */
 export const followUp = (n: Nav, key: number, c: Concern): Nav => open(n, { key, mode: "followup", pondId: c.pondId, concern: c, listenFirst: false });
