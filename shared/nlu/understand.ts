@@ -212,6 +212,17 @@ export function detectSincePhrase(text: string): number | null {
   return null;
 }
 
+/**
+ * A feed amount said plainly with "kg" ("ముప్పై కేజీల మేత వేశాను"): the one number in the one part of the sentence
+ * that has a kg word. Null when no part, or more than one, has one, or the number in it is not clear.
+ */
+export function detectFeedPhrase(text: string): number | null {
+  const parts = text.split(/[,.;!?।\n]+/).filter((p) => mentionsKg(p));
+  if (parts.length !== 1) return null;
+  const v = detectFeedKg(parts[0]);
+  return v.kind === "one" && v.value > 0 && v.value < 1000 ? v.value : null;
+}
+
 export function detectSinceDays(text: string): number | null {
   return detectSincePhrase(text) ?? sinceIn(text);
 }

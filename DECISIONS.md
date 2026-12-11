@@ -257,3 +257,42 @@ Stages 3 and 4 are one commit: the daily entry, the Home mic and the answers liv
   or do next" heading and steps are drawn only in the card, not also as chat lines. They are still spoken. Before the
   card shows (for example in a follow-up that has no card), the lines stay in the chat. In an urgent reply the warning
   line itself stays in the chat; its steps are in the card, in the urgent colour.
+
+## Fixes from testing (fourth round)
+
+- **Why the Judge sample lost its reading (item 1).** The sample "రెండో చెరువులో రొయ్యలు చనిపోతున్నాయి, ఆక్సిజన్ 2.8" was
+  sent to the AI like any spoken answer. The live model returned the kind, the pond and the sign, and left the reading
+  out; the engine used only the AI's readings when there was an AI answer, so there was no reading and the next missing
+  fact ("since when?") was asked. Typed "ఆక్సిజన్ 2.8 వచ్చింది" alone worked because the model did not miss it there.
+  The fix is in the check of every AI answer (`checkTurn`), not in the sample: a reading the farmer named plainly (a
+  reading word with one clear number after it, as code's own reader finds it) that the AI left out is taken by code. It
+  is still read back before anything else. The Judge trace says so ("The AI missed a reading the farmer named, so code's
+  own number reader took it"). The AI's own reading for that parameter is kept when it gave one, and a reading said as
+  two bare digits ("రెండు ఎనిమిది") is never taken. The same holds for a feed amount said with "kg" in one part of the
+  sentence ("ముప్పై కేజీల మేత వేశాను"): taken by code when the AI leaves it out, and read back. Neither is done for a
+  question. With no AI answer, a daily entry's "N kg" said at the first answer is now taken too.
+- **Every sample, tapped (item 1).** A new test taps every sample answer at its step in every flow it is offered in
+  (Home, report, daily, ask, follow-up, after the call, checklist), twice: with no AI answer, and with an AI answer that
+  missed every fact. It checks the outcome the label promises, and fails if a sample is added without a case. Two
+  outcomes differ with no AI answer, by the existing design: at the Home mic everything is a report, and questions need
+  the AI.
+- **Oxygen first for dying or at the edge (item 2).** When the report has prawns dying or at the edge and there is no
+  oxygen reading (none said, none confirmed, none in today's records, and the farmer did not say it was not measured),
+  the first question is the existing "please measure oxygen now and tell me the value, or say later" line. It comes
+  before the one-line history, since when and feed, because the reading decides the urgent path. "Did you test?" is then
+  not asked. A reading is read back; "not measured" or "later" goes on to the history line and the rest as before. The
+  other signs keep the old order.
+- **Follow-up, urgent at once (item 3).** In the follow-up, as soon as oxygen below 4 is confirmed (said with an answer,
+  or after "yes, I measured" and the unit), the urgent warning lines are spoken and the next question is "shall I save
+  this follow-up?". "Any other reading?" is not asked, and readings still waiting to be read back are dropped, as in the
+  report. At "any other reading?", "ఇంకేమీ లేదు", "ఇంకేం లేదు" (and "ఇంకేమి లేదు", "ఇంకా ఏమీ లేదు") and "అంతే" are a no;
+  they are also "that's all" in questions. This changes only brain v2 (a key is set); with no key the follow-up is as
+  before.
+- **Greetings at the Home mic (item 4).** A greeting (నమస్కారం, నమస్తే, హలో, hello…) or a question about the app (ఏం
+  చేయగలవు, మీరు ఎవరు, what can you do…), with no pond, sign or number in it, gets one fixed line: "I can note a
+  problem at a pond, save today's entry, or answer questions about your ponds", then the opening question again. No
+  linking sentence, no "which pond?". The AI's "nothing to note" with nothing told counts too. A greeting with a report
+  in it is the report, and a real question about the ponds is answered.
+- **Urgent from today's saved reading (item 5).** When the verdict is urgent because of an oxygen reading already saved
+  in the last three hours, the existing "today's oxygen is already in the records" line with its value is said first,
+  then the warning. It was computed before, but dropped on the urgent path.

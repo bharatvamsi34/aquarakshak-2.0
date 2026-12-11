@@ -141,7 +141,9 @@ test("today's records: feed already logged today and a recent oxygen reading are
   assert.match(en(r), /Not urgent by the oxygen rule/);
   // an older reading is not used: the farmer is asked
   const old = run(start(ctx, { mode: "emergency" }), [heard("రెండో చెరువులో ఈ రోజు నుంచి రొయ్యలు గట్టు దగ్గర ఉన్నాయి", T({ kind: "problem", pond: "pond-2", symptoms: ["at_edge"], sinceDays: 0 }))]);
-  assert.equal(last(old).session.step, "ask_feed", "yesterday's feed and oxygen are not today's: asked");
+  // prawns at the edge and no oxygen today: the oxygen reading is asked first (round 4, item 2)
+  assert.equal(last(old).session.step, "ask_reading", "yesterday's oxygen is not today's: asked, first");
+  assert.match(en(last(old)), /Please measure oxygen now/);
 });
 
 test("the short history: one line, then the full recall only on a clear yes", () => {
@@ -386,7 +388,8 @@ test("item 3: the same with no AI answer: a plain no to the history question mov
 test("item 4: 'the meter is broken, I cannot measure' skips the reading and goes to the no-reading verdict, never 'measure now'", () => {
   for (const turn of [T({ cannotMeasure: true, linkTe: "సరే, అర్థమైంది.", linkEn: "Okay." }), undefined]) {
     const rs = run(start(ctx, { mode: "emergency" }), [
-      heard("రెండో చెరువులో రొయ్యలు గట్టు దగ్గరకు వస్తున్నాయి", T({ kind: "problem", pond: "pond-2", symptoms: ["at_edge"] })),
+      // a sign that does not ask for oxygen first (dying or at the edge does: round 4, item 2)
+      heard("రెండో చెరువులో నీళ్ల రంగు మారింది", T({ kind: "problem", pond: "pond-2", symptoms: ["water_colour"] })),
       heard("ఈ రోజు నుంచి", T({ sinceDays: 0 })),
       heard("ఇరవై కేజీలు", T({ feedKg: 20 })),
       heard("అవును"),
@@ -683,4 +686,136 @@ test("round 3, item 5: 'ఆపు' while the app looks up a past incident stops 
   const r3 = step(r2.session, { type: "incident_result", incident: null }, c);
   assert.equal(r3.session.step, "done");
   assert.equal(r3.say.length, 0);
+});
+
+// ---------- fixes from testing, round 4 ----------
+
+test("round 4, item 1: the Judge sample 'prawns dying, oxygen 2.8' gives the urgent path even when the AI leaves the reading out", () => {
+  const words = "రెండో చెరువులో రొయ్యలు చనిపోతున్నాయి, ఆక్సిజన్ 2.8";
+  // what the live model returned: the kind, the pond and the sign, and no reading
+  const missed = T({ kind: "problem", pond: "pond-2", symptoms: ["mortality"], linkTe: "అయ్యో, రొయ్యలు చనిపోతున్నాయని చెప్పారు.", linkEn: "I'm sorry to hear the prawns are dying." });
+  const rs = run(start(ctxOf({ brain: true }), { mode: "home" }), [heard(words, missed), heard("అవును")], ctxOf({ brain: true }));
+  assert.equal(rs[1].session.step, "confirm_reading", "the reading is read back, never 'since when?'");
+  assert.match(en(rs[1]), /Pond 2 West: Oxygen \(DO\) 2\.8 mg\/L, measured now\. Correct\?/);
+  assert.ok(rs[1].turnTrace?.rules.includes("reading_from_words"), "the Judge trace says code took the reading");
+  assert.doesNotMatch(all(rs), /Since when/);
+  assert.equal(rs[2].say[0].id, "do_low", "the urgent warning first");
+  assert.equal(rs[2].session.step, "ask_save");
+  assert.equal(rs[2].session.v2?.verdict, "urgent");
+  // the AI's own reading is kept as it was (no second copy); a reading said as two bare digits is still never taken
+  const both = step(start(ctx, { mode: "home" }).session, heard(words, T({ kind: "problem", pond: "pond-2", symptoms: ["mortality"], readings: [{ param: "do", value: 2.8, unit: null, time: null, yesterday: false }] })), ctx);
+  assert.equal(both.session.v2?.confirms.length, 1);
+  assert.ok(!both.turnTrace?.rules.includes("reading_from_words"));
+  const unclear = step(start(ctx, { mode: "home" }).session, heard("రెండో చెరువులో రొయ్యలు చనిపోతున్నాయి, ఆక్సిజన్ రెండు ఎనిమిది", missed), ctx);
+  assert.equal(unclear.say[0].id, "ambiguous");
+  // a number with no reading word next to it is not made a reading
+  const kg = step(start(ctx, { mode: "home" }).session, heard("రెండో చెరువులో రొయ్యలు మేత తినడం లేదు, నిన్న 25 కేజీలు వేశాను", T({ kind: "problem", pond: "pond-2", symptoms: ["off_feed"] })), ctx);
+  assert.equal(kg.session.v2?.confirms.filter((c) => c.kind === "reading").length, 0);
+});
+
+test("round 4, item 2: prawns dying or at the edge with no oxygen reading: oxygen is asked first, before the history line, since when and feed", () => {
+  const c = ctxOf({ brain: true }, { lastDo: null });
+  for (const [words, sign] of [["రెండో చెరువులో రొయ్యలు చనిపోతున్నాయి", "mortality"], ["రెండో చెరువులో రొయ్యలు గట్టు దగ్గరకు వస్తున్నాయి", "at_edge"]] as const) {
+    const r1 = step(start(c, { mode: "home" }).session, heard(words, T({ kind: "problem", pond: "pond-2", symptoms: [sign] })), c);
+    assert.equal(r1.session.step, "ask_reading", sign);
+    assert.equal(r1.effect, null, "the history lookup waits");
+    assert.match(en(r1), /Please measure oxygen now and tell me the value, or say 'later'/);
+    assert.doesNotMatch(en(r1), /Since when|feed/i);
+    // the reading: read back, then urgent
+    const r2 = step(r1.session, heard("ఆక్సిజన్ 3.1", T({ readings: [{ param: "do", value: 3.1, unit: null, time: null, yesterday: false }] })), c);
+    assert.equal(r2.session.step, "confirm_reading");
+    const r3 = step(r2.session, heard("అవును"), c);
+    assert.equal(r3.say[0].id, "do_low");
+    assert.equal(r3.session.step, "ask_save");
+    // "not measured" or "later": the rest is asked as before, and the oxygen question is never asked again
+    for (const a of ["కొలవలేదు", "తర్వాత"]) {
+      const r = step(r1.session, heard(a), c);
+      assert.equal(r.effect?.type, "find_incident", `${a}: the history line comes next`);
+      const after = step(r.session, { type: "incident_result", incident: null }, c);
+      assert.equal(after.session.step, "ask_since", a);
+      const rest = run(after, [heard("ఈ రోజు నుంచి"), heard("తెలియదు")], c);
+      assert.doesNotMatch(all(rest.slice(1)), /Did you test|measure oxygen/i, `${a}: not asked again`);
+    }
+  }
+  // other signs keep the old order
+  const off = step(start(ctxOf({}, { lastDo: null }), { mode: "home" }).session, heard("రెండో చెరువులో నీళ్ల రంగు మారింది", T({ kind: "problem", pond: "pond-2", symptoms: ["water_colour"] })), ctxOf({}, { lastDo: null }));
+  assert.equal(off.session.step, "ask_since");
+  // the farmer already said it was not measured: not asked
+  const said = step(start(ctxOf({}, { lastDo: null }), { mode: "home" }).session, heard("రెండో చెరువులో రొయ్యలు చనిపోతున్నాయి, ఆక్సిజన్ ఇంకా కొలవలేదు", T({ kind: "problem", pond: "pond-2", symptoms: ["mortality"], tested: false })), ctxOf({}, { lastDo: null }));
+  assert.equal(said.session.step, "ask_since");
+});
+
+test("round 4, item 3: the follow-up gives the urgent warning as soon as oxygen below 4 is confirmed; 'ఇంకేమీ లేదు', 'ఇంకేం లేదు', 'అంతే' are a no", () => {
+  const first = start(ctx, { mode: "followup", concern: CONCERN });
+  const rs = run(first, [
+    heard("ఇంకా సరిగా తినడం లేదు", T({ symptoms: ["off_feed"], yesNo: "no" })),
+    heard("ఆక్సిజన్ 3.2", T({ readings: [{ param: "do", value: 3.2, unit: null, time: null, yesterday: false }] })),
+    heard("అవును"),
+  ]);
+  assert.equal(rs[2].session.step, "confirm_reading");
+  const u = last(rs);
+  assert.equal(u.say[0].id, "do_low", "the warning at once, never 'any other reading?'");
+  assert.equal(u.session.step, "ask_save");
+  assert.match(en(u), /Shall I save this follow-up/);
+  assert.doesNotMatch(en(u), /any other reading/i);
+  const saved = step(u.session, heard("అవును"), ctx);
+  assert.equal(saved.effect?.type, "save_followup");
+  if (saved.effect?.type === "save_followup") assert.equal(saved.effect.payload.readings[0].value, 3.2);
+  // the same through "yes, I measured", the reading and its unit (the follow-up's own questions)
+  const viaUnit = run(first, [
+    heard("ఇంకా సరిగా తినడం లేదు", T({ symptoms: ["off_feed"], yesNo: "no" })),
+    heard("అవును", T({ yesNo: "yes" })),
+    heard("ఆక్సిజన్ 3.2", T({ readings: [{ param: "do", value: 3.2, unit: null, time: null, yesterday: false }] })),
+    tap("unit:mg/L"),
+    heard("అవును"),
+  ]);
+  assert.equal(last(viaUnit).say[0].id, "do_low");
+  assert.equal(last(viaUnit).session.step, "ask_save");
+  // oxygen 4 or more: "any other reading?" as before, and the three ways of saying no
+  const ok = run(first, [
+    heard("ఇంకా సరిగా తినడం లేదు", T({ symptoms: ["off_feed"], yesNo: "no" })),
+    heard("ఆక్సిజన్ 5.2", T({ readings: [{ param: "do", value: 5.2, unit: null, time: null, yesterday: false }] })),
+    heard("అవును"),
+  ]);
+  assert.equal(last(ok).session.step, "ask_more");
+  for (const no of ["ఇంకేమీ లేదు", "ఇంకేం లేదు", "అంతే"]) {
+    for (const turn of [T({ yesNo: "no" }), T(), undefined]) {
+      const r = step(last(ok).session, heard(no, turn), ctx);
+      assert.equal(r.session.step, "ask_save", no);
+    }
+  }
+});
+
+test("round 4, item 4: a greeting or 'what can you do?' at the Home mic gets the one fixed line, then the opening question; never 'which pond?'", () => {
+  for (const [words, turn] of [
+    ["నమస్కారం", T({ kind: "none", linkTe: "నమస్కారం.", linkEn: "Hello." })],
+    ["నమస్కారం", undefined],
+    ["హలో, నువ్వు ఏం చేయగలవు?", T({ kind: "question" })],
+    ["నువ్వు ఏం చేయగలవు", undefined],
+    ["what can you do", T({ kind: "none" })],
+  ] as const) {
+    const r = step(start(ctx, { mode: "home" }).session, heard(words, turn), ctx);
+    assert.deepEqual(r.say.map((l) => l.id), ["v2_home_help", "v2_home_open"], words);
+    assert.match(en(r), /^I can note a problem at a pond, save today's entry, or answer questions about your ponds\. Go ahead/);
+    assert.equal(r.session.step, "home");
+    assert.doesNotMatch(en(r), /Which pond/);
+    // and the next thing said is taken as usual
+    const next = step(r.session, heard("రెండో చెరువులో రొయ్యలు మేత తినడం లేదు"), ctx);
+    assert.equal(next.session.mode, "emergency");
+  }
+  // a greeting with a report in it is the report; a real question is answered
+  const rep = step(start(ctx, { mode: "home" }).session, heard("నమస్కారం, రెండో చెరువులో రొయ్యలు మేత తినడం లేదు", T({ kind: "problem", pond: "pond-2", symptoms: ["off_feed"] })), ctx);
+  assert.equal(rep.session.mode, "emergency");
+  const q = step(start(ctx, { mode: "home" }).session, heard("హలో, ఈ వారం ఆక్సిజన్ ఎలా ఉంది?", T({ kind: "question", question: { kind: "trend", param: "do", ponds: [], recordIds: [] } })), ctx);
+  assert.equal(q.session.mode, "ask");
+});
+
+test("round 4, item 5: an urgent verdict from a reading saved today says 'today's oxygen is already in the records' with the value, then the warning", () => {
+  const c = ctxOf({}, { lastDo: { id: 9, pondId: "pond-2", takenAt: "2026-12-11T07:30:00.000Z", param: "do", value: 3.2, unit: "mg/L", source: "farmer", isSample: false } });
+  const r = step(start(c, { mode: "home" }).session, heard("రెండో చెరువులో రొయ్యలు మేత తినడం లేదు", T({ kind: "problem", pond: "pond-2", symptoms: ["off_feed"], linkTe: "సరే, అర్థమైంది.", linkEn: "Okay." })), c);
+  assert.equal(r.say[0].id, "v2_record_do");
+  assert.match(en(r), /^Today's oxygen is already in the records: 3\.2 mg\/L/);
+  assert.equal(r.say[1].id, "do_low", "then the warning");
+  assert.equal(r.session.step, "ask_save");
+  assert.equal(r.session.v2?.verdict, "urgent");
 });

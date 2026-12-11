@@ -7,7 +7,7 @@
 
 import type { Concern, Param, Unit } from "../types.ts";
 import { doStatus, isPossible } from "../safety.ts";
-import { detectCannotMeasure, detectFeeding, detectFeedKg, detectIntent, detectNotMeasured, detectParam, detectPond, detectReadings, detectSinceDays, detectSincePhrase, detectSymptoms, yesNo, type YesNo } from "../nlu/understand.ts";
+import { detectCannotMeasure, detectFeeding, detectFeedKg, detectFeedPhrase, detectIntent, detectNotMeasured, detectParam, detectPond, detectReadings, detectSinceDays, detectSincePhrase, detectSymptoms, yesNo, type YesNo } from "../nlu/understand.ts";
 import { SYMPTOMS } from "../nlu/lexicon.ts";
 import { normalize } from "../nlu/text.ts";
 import { checkSteps, checkTurn, parseTurn, TIME_WORDS, YESTERDAY_WORDS, timeToIso, type CheckedTurn, type TimeOfDay, type TurnRule } from "../brain/turn.ts";
@@ -57,6 +57,8 @@ const YES_NO: Step[] = ["confirm_pond", "confirm_feed", "confirm_reading", "ask_
 /** Where only a clear yes counts: anything that fixes a number, saves, or reads the past recall in full. */
 const STRONG: Step[] = [...STRONG_YES_STEPS, "daily_confirm", "v2_history"];
 const FEEDING = ["off_feed", "leftover_feed"];
+/** Signs that make oxygen the first question (testing, round 4, item 2). */
+const DANGER = ["mortality", "at_edge"];
 
 const freshV2 = (): V2State => ({
   pondSure: false, feedLeft: null, confirms: [], verdict: null, verdictSaid: false, historyDone: false, incident: null,
@@ -193,7 +195,8 @@ export function step(s: Session, input: Input, ctx: Ctx): Reply {
   // the linking sentence answers what the farmer told us: not before asking again, nor after a bare yes or no
   const toldNew = !YES_NO.includes(s.step) || h0(facts);
   // a question is answered directly, with no linking sentence first (testing, round 3, item 7)
-  const question = r.session.mode === "ask" || s.mode === "ask";
+  // the fixed answer to a greeting is said alone, with no linking sentence (testing, round 4, item 4)
+  const question = r.session.mode === "ask" || s.mode === "ask" || r.say.some((l) => l.id === "v2_home_help");
   const link = !question && facts?.link && (r.say.length || r.effect?.type === "find_incident") && toldNew && !r.say.some((l) => RETRY_IDS.includes(l.id)) ? [plain("v2_link", facts.link.te, facts.link.en)] : [];
   // the AI's linking sentence goes first, then code's own lines; never before an urgent warning
   const urgentNow = r.say.some((l) => l.tone === "urgent");
@@ -323,7 +326,7 @@ function absorb(s: Session, text: string, facts: CheckedTurn | null, ctx: Ctx, h
   if (!facts && n.step === "ask_feed") {
     const f = detectFeedKg(text);
     kg = f.kind === "one" && f.value > 0 && f.value < 1000 ? f.value : null;
-  }
+  } else if (!facts) kg = detectFeedPhrase(text); // "ముప్పై కేజీల మేత", said plainly with kg (testing round 4, item 1)
   if (kg !== null && !(kg > 0 && kg < 1000)) kg = null;
   if (n.tested === null && (facts?.tested != null || h.readings.length)) n = { ...n, tested: h.readings.length ? true : facts!.tested };
   if (n.mode === "daily") {
@@ -537,9 +540,9 @@ function onConfirm(s: Session, text: string, a: YesNo, facts: CheckedTurn | null
 }
 
 /** Confirmed oxygen below 4 mg/L: the warning at once, then straight to "shall I save?" (the user's choice 3). */
-function urgent(s: Session, ctx: Ctx): Reply {
+function urgent(s: Session, ctx: Ctx, before: Line[] = []): Reply {
   const n = withV2({ ...s, guidance: guidanceOf(s) }, { verdict: "urgent", verdictSaid: true, confirms: [] });
-  return goto(n, ctx, "ask_save", urgentLines());
+  return goto(n, ctx, "ask_save", [...before, ...urgentLines()]);
 }
 
 function guidanceOf(s: Session) {
@@ -619,7 +622,17 @@ function next(s0: Session, ctx: Ctx, before: Line[] = []): Reply {
   before = [...before, ...rec.say];
   if (s.mode === "daily") return nextDaily(s, ctx, before);
   const w = v2of(s);
-  if (w.recordDo && doStatus(w.recordDo.value, w.recordDo.unit) === "low" && !w.verdictSaid) return urgent(s, ctx);
+  // a low reading already saved today: "today's oxygen is already in the records" with its value, then the warning
+  // (testing, round 4, item 5)
+  if (w.recordDo && doStatus(w.recordDo.value, w.recordDo.unit) === "low" && !w.verdictSaid) return urgent(s, ctx, before);
+  // prawns dying or at the edge, and no oxygen reading yet: the oxygen reading is asked first, before the history
+  // line, since when and feed (testing, round 4, item 2)
+  const hasDo0 = s.readings.some((r) => r.param === "do") || !!w.recordDo;
+  const danger = !!s.report?.symptoms.some((c) => DANGER.includes(c));
+  if (danger && !hasDo0 && s.tested !== false && !w.asked.includes("reading") && !w.asked.includes("tested")) {
+    const n = withV2({ ...s, step: "ask_reading", failures: 0 }, { asked: [...w.asked, "tested", "reading"] });
+    return out(n, ctx, [...before, line(L.measureNow)]);
+  }
   // 4. the one-line history, once (the AI looks for a similar past incident)
   if (!w.historyDone && ctx.brain && s.report) {
     const payload = { pondId: s.pondId!, text: s.report.text, symptoms: s.report.symptoms };
@@ -738,6 +751,9 @@ function onIncident(s: Session, inc: Incident | null, ctx: Ctx): Reply {
 // ---------- the Home open mic ----------
 
 function fromHome(s: Session, text: string, facts: CheckedTurn | null, records: AskRecord[], ctx: Ctx): Reply {
+  // a greeting or "what can you do?": one fixed line on what the app does, then the opening question again; never
+  // "which pond?" (testing, round 4, item 4)
+  if (isSmallTalk(text, facts, ctx)) return out({ ...s, failures: 0 }, ctx, [V.homeHelp(), V.homeOpen()]);
   const kind = facts?.kind ?? "problem";
   if (kind === "question") return onQuestion({ ...s, mode: "ask", step: "ask_q" }, text, facts, records, ctx);
   if (kind === "technician") {
@@ -758,6 +774,28 @@ function fromHome(s: Session, text: string, facts: CheckedTurn | null, records: 
   const h = readingsIn(text, facts, n, ctx);
   if (h.ambiguous) return unclearReading(n, text, facts, ctx);
   return next(takeSide(absorb(n, text, facts, ctx, h), text, facts), ctx);
+}
+
+/** Greetings, and questions about the app itself, read by code (whole words only). */
+const GREETINGS = ["నమస్కారం", "నమస్కారమండి", "నమస్తే", "నమస్తేండి", "హలో", "హాయ్", "బాగున్నారా", "hello", "hi", "namaskaram", "namaste"];
+const ABOUT_APP = [
+  "ఏం చేయగలవు", "ఏమి చేయగలవు", "ఏం చేస్తావు", "ఏమి చేస్తావు", "ఏం చేయగలరు", "ఏమి చేయగలరు", "ఏం చేస్తారు", "ఏమి చేస్తారు",
+  "నువ్వు ఎవరు", "మీరు ఎవరు", "ఎలా పని చేస్తుంది", "what can you do", "who are you", "how does this work", "what do you do",
+];
+const hasWords = (norm: string, ws: string[]) => ws.some((w) => ` ${norm} `.includes(` ${normalize(w)} `));
+/**
+ * Small talk at the Home mic: a greeting or a question about the app, with nothing about a pond in it (no pond, no
+ * sign, no number). Code's own words decide; the AI's "nothing to note" counts too, when nothing at all was told.
+ */
+function isSmallTalk(text: string, facts: CheckedTurn | null, ctx: Ctx): boolean {
+  const norm = normalize(text);
+  const aboutPond = detectPond(text, ctx.ponds).kind !== "none" || detectSymptoms(text).length > 0 || detectReadings(text).some((h) => h.value.kind !== "none") || !!facts?.pond || h0(facts) || facts?.tested != null;
+  if (aboutPond) return false;
+  const about = hasWords(norm, ABOUT_APP);
+  // a real question about the ponds is answered; only a question about the app itself gets the fixed line
+  if (facts?.kind === "question") return about;
+  if (facts && facts.kind !== "none") return false;
+  return about || hasWords(norm, GREETINGS) || facts?.kind === "none";
 }
 
 /** Where an unclear reading inside a longer answer keeps everything else that was said (testing, item 1). */
@@ -844,6 +882,28 @@ export const stepAftercallFromHome = stepAftercallV2;
  * "the meter is broken" skips that question. Feeding in the farmer's own words is read as before.
  */
 function stepFollowupV2(s: Session, input: Input, ctx: Ctx): Reply {
+  return followupLow(s, followupTurn(s, input, ctx), ctx);
+}
+
+/**
+ * Oxygen below 4 confirmed in the follow-up: the urgent warning at once, then straight to "shall I save?", as in the
+ * report (testing, round 4, item 3). Readings still waiting to be read back are not asked, as in the report.
+ */
+function followupLow(s: Session, r: Reply, ctx: Ctx): Reply {
+  const fresh = r.session.readings.slice(s.readings.length);
+  const low = fresh.some((x) => x.param === "do" && doStatus(x.value, x.unit) === "low");
+  if (r.session.mode !== "followup" || !low || r.session.step === "ask_save" || r.session.step === "saving") return r;
+  const fin = stepOld({ ...r.session, step: "ask_more", pending: null, queue: [], failures: 0 }, { type: "tap", value: "no" }, ctx);
+  if (fin.session.step !== "ask_save") return r;
+  return { ...fin, session: withV2(fin.session, { verdict: "urgent", verdictSaid: true }), say: [...urgentLines(), line(L.qFuSave)], turnTrace: r.turnTrace };
+}
+
+function followupTurn(s: Session, input: Input, ctx: Ctx): Reply {
+  // "any other reading?" answered "ఇంకేమీ లేదు", "ఇంకేం లేదు" or "అంతే": a no (testing, round 4, item 3)
+  if (input.type === "heard" && s.step === "ask_more" && isThatsAll(input.text)) {
+    const { facts, rules } = readFacts(input, input.text.trim(), ctx);
+    return { ...afterFollowup(stepOld(s, { type: "tap", value: "no" }, ctx), ctx, []), turnTrace: { facts, rules, by: facts ? "model" : "parser" } };
+  }
   if (input.type !== "heard") return afterFollowup(stepOld(s, input, ctx), ctx, []);
   const text = input.text.trim();
   const intent = detectIntent(text);
@@ -910,7 +970,7 @@ function afterFollowup(r: Reply, ctx: Ctx, link: Line[]): Reply {
 
 // ---------- questions ----------
 
-const THATS_ALL = ["అంతే", "అంతేనండి", "అయిపోయింది", "ఇంకేం లేదు", "thats all", "that is all", "nothing else"];
+const THATS_ALL = ["అంతే", "అంతేనండి", "అయిపోయింది", "ఇంకేం లేదు", "ఇంకేమీ లేదు", "ఇంకేమి లేదు", "ఇంకా ఏమీ లేదు", "ఇంకేం లేదండి", "ఇంకేమీ లేదండి", "thats all", "that is all", "nothing else"];
 /** "That's all": the end of the questions, decided by code. */
 export const isThatsAll = (text: string) => THATS_ALL.some((w) => normalize(text).includes(normalize(w)));
 

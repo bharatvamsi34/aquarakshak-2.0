@@ -30,6 +30,8 @@ export function unitFor(param: Param, said: Unit | null): Unit {
 
 export const V = {
   /** The Home big mic, brain v2: it takes anything. */
+  // the one fixed answer to a greeting or "what can you do?" at the Home mic (testing, round 4, item 4)
+  homeHelp: () => plain("v2_home_help", "నేను చెరువులో సమస్యను నోట్ చేయగలను, ఈ రోజు వివరాలు సేవ్ చేయగలను, లేదా మీ చెరువుల గురించి ప్రశ్నలకు జవాబు చెప్పగలను.", "I can note a problem at a pond, save today's entry, or answer questions about your ponds."),
   homeOpen: () => plain("v2_home_open", "చెప్పండి. చెరువులో సమస్య, ఈ రోజు వివరాలు, లేదా ఏదైనా ప్రశ్న.", "Go ahead: a problem at a pond, today's entry, or any question."),
   dailyOpen: () => plain("v2_daily_open", "ఈ రోజు వివరాలు చెప్పండి. ఉదాహరణకు, రెండో చెరువులో మేత ఎంత వేశారు, ఆక్సిజన్ ఎంత.", "Tell me today's entry. For example: the feed you gave in Pond 2, and the oxygen."),
   qFeedLeft: () => plain("v2_q_feed_left", "చెక్ ట్రేలో మేత మిగిలిందా?", "Was any feed left in the check tray?"),
