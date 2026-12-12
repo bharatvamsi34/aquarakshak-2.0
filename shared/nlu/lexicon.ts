@@ -106,7 +106,7 @@ export const KG_WORDS = ["kg", "kgs", "kilo", "kilos", "కేజీ", "కే�
 
 export const INTENT_WORDS = {
   repeat: ["మళ్ళీ చెప్పండి", "మళ్లీ చెప్పండి", "మళ్ళీ చెప్పు", "మళ్లీ చెప్పు", "repeat", "ఏమన్నారు", "అర్థం కాలేదు", "say again"],
-  cancel: ["ఆపు", "ఆపండి", "cancel", "stop", "రద్దు"],
+  cancel: ["ఆపు", "ఆపండి", "cancel", "stop", "రద్దు", "ఆపేయండి", "ఆపేయి", "రద్దు చేయండి", "రద్దు చేయి"],
   skip: ["తర్వాత", "తరువాత", "later", "skip", "ఇప్పుడు కాదు", "తెలీదు", "తెలియదు", "don't know", "dont know"],
   medical: [
     "మందు", "మందులు", "medicine", "medicines", "mandu", "dose", "డోస్", "డోసు", "antibiotic", "యాంటీబయాటిక్", "tablet", "టాబ్లెట్",

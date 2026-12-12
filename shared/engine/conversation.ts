@@ -3,7 +3,7 @@
 
 import type { Concern, Param, PondOverview, Unit } from "../types.ts";
 import { isPossible, UNITS_FOR } from "../safety.ts";
-import { detectFeedKg, detectFeeding, detectIntent, detectParam, detectPond, detectReadings, detectSinceDays, detectSymptoms, detectUnit, saysThatsAllEn, yesNo, type HeardReading, type PondMatch, type YesNo } from "../nlu/understand.ts";
+import { detectFeedKg, detectFeeding, detectIntent, detectParam, detectPond, detectReadings, detectSinceDays, detectSymptoms, detectUnit, isOnlyPhrase, saysThatsAllEn, yesNo, type HeardReading, type PondMatch, type YesNo } from "../nlu/understand.ts";
 import { SYMPTOMS } from "../nlu/lexicon.ts";
 import { normalize } from "../nlu/text.ts";
 import { checkUnderstood, combineYesNo, parseUnderstood, type RuleCode, type Understood } from "../brain/understanding.ts";
@@ -759,7 +759,7 @@ const withRules = (r: Reply, rules: RuleCode[]): Reply => (rules.length ? { ...r
 // ---------- After the call and checklist ----------
 
 const THATS_ALL = ["అంతే", "అంతేనండి", "అయిపోయింది", "ఇంకేం లేదు", "ఇంకా ఏమీ లేదు", "thats all", "that is all", "nothing else"];
-const isThatsAll = (text: string) => THATS_ALL.some((w) => normalize(text).includes(normalize(w))) || saysThatsAllEn(text);
+const isThatsAll = (text: string) => isOnlyPhrase(text, THATS_ALL) || saysThatsAllEn(text);
 /** Steps where "that's all" (అంతే) ends the questions; there "stop" means the same, not "cancel". */
 const THATS_ALL_STEPS: Step[] = ["ask_q", "ac_step", "ac_more"];
 

@@ -44,8 +44,8 @@ export function skipTurn(step: Step, text: string, ponds: PondRef[]): SkipReason
   if (!norm) return "empty";
   const intent = detectIntent(text);
   if (intent && intent !== "medical") return "intent";
-  // "that's all" ends the questions: code decides
-  if ((step === "ask_q" || step === "ac_step" || step === "ac_more") && isThatsAll(text) && normalize(text).split(" ").length <= 3) return "intent";
+  // "that's all" as the whole answer ends the questions: code decides (a longer sentence goes to the AI)
+  if ((step === "ask_q" || step === "ac_step" || step === "ac_more") && isThatsAll(text)) return "intent";
   if (V2_YES_NO.includes(step)) {
     const yn = yesNo(text);
     const scan = scanNumbers(text);

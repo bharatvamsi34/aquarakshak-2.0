@@ -12,17 +12,41 @@ import { readSingleValue, scanNumbers, type ValueRead } from "./numbers.ts";
 
 /**
  * English ways to say "that's all" (అంతే), for visitors who do not speak Telugu. Accepted wherever అంతే ends the
- * questions. Only a short answer counts, so a question that merely contains "done" or "stop" is not taken as the end.
+ * questions. Only the whole answer counts, so a question that merely contains "done" or "stop" is not taken as the end.
  */
 export const THATS_ALL_EN_PHRASES = ["that's all", "that is all", "thats all", "nothing else", "no more"];
 export const THATS_ALL_EN_WORDS = ["done", "stop"];
 
 export function saysThatsAllEn(text: string): boolean {
-  const norm = normalize(text);
-  if (!norm) return false;
-  const n = norm.split(" ").length;
-  if (n <= 8 && hasAny(norm, THATS_ALL_EN_PHRASES.map(normalize))) return true;
-  return n <= 4 && hasAny(norm, THATS_ALL_EN_WORDS);
+  return isOnlyPhrase(text, [...THATS_ALL_EN_PHRASES, ...THATS_ALL_EN_WORDS]);
+}
+
+/**
+ * Words that may come with a steering word ("stop", "that's all", ఆపు, అంతే) without making the answer a longer
+ * sentence: "please stop", "I'm done, thanks", "సరే అంతే".
+ */
+const STEER_FILLERS = ["please", "plz", "ok", "okay", "now", "just", "it", "thanks", "thank you", "for now", "i m", "i am", "questions", "sir", "అండి", "సరే", "ఇక", "ఇంక", "ప్లీజ్"];
+
+/**
+ * True only when the whole answer is one of the phrases (repeated or with the fillers above), never when a phrase
+ * sits inside a longer sentence or question: "should I stop feeding pond 2 tonight" is a question, not "stop".
+ */
+export function isOnlyPhrase(text: string, phrases: readonly string[]): boolean {
+  const toks = normalize(text).split(" ").filter(Boolean);
+  if (!toks.length) return false;
+  const pieces = [
+    ...phrases.map((w) => ({ toks: normalize(w).split(" "), filler: false })),
+    ...STEER_FILLERS.map((w) => ({ toks: normalize(w).split(" "), filler: true })),
+  ].filter((p) => p.toks[0]).sort((a, b) => b.toks.length - a.toks.length);
+  let i = 0;
+  let found = false;
+  while (i < toks.length) {
+    const p = pieces.find((x) => x.toks.every((t, k) => toks[i + k] === t));
+    if (!p) return false;
+    found ||= !p.filler;
+    i += p.toks.length;
+  }
+  return found;
 }
 
 // ---------- yes / no ----------
@@ -123,7 +147,8 @@ export type Intent = "repeat" | "cancel" | "skip" | "medical";
 export function detectIntent(text: string): Intent | null {
   const norm = normalize(text);
   if (hasAny(norm, INTENT_WORDS.medical)) return "medical";
-  if (hasAny(norm, INTENT_WORDS.cancel)) return "cancel";
+  // "stop" only as the whole answer: "should I stop feeding pond 2 tonight" is a question (live testing, fix 1)
+  if (isOnlyPhrase(text, INTENT_WORDS.cancel)) return "cancel";
   if (hasAny(norm, INTENT_WORDS.repeat)) return "repeat";
   if (hasAny(norm, INTENT_WORDS.skip)) return "skip";
   return null;
