@@ -1,6 +1,6 @@
 // The two verified rules, in the exact words the app's card uses, with their source (MPEDA Better Management
 // Practices). Shared by the card (GuidancePanel) and anything else that names a rule, so they can never word it
-// differently. docs/RULES.md lists the page's other values, which are not in the app.
+// differently. Docs/RULES.md lists the page's other values, which are not in the app.
 import { MPEDA_SOURCE } from "../../shared/safety.ts";
 
 export const MPEDA_RULE = {

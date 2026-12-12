@@ -1,5 +1,5 @@
 // The two verified water-quality rules the app knows. Everything else is "reference not yet configured".
-// Source for both: MPEDA Better Management Practices (docs/RULES.md lists the page's other values, not in the app).
+// Source for both: MPEDA Better Management Practices (Docs/RULES.md lists the page's other values, not in the app).
 //  1. Dissolved oxygen 4–6 ppm recommended, aeration advised below 4 ppm at night and early morning.
 //     ppm and mg/L are treated as the same. Below 4 is urgent.
 //  2. pH: optimum 7.5 to 8.3. Outside it is "watch", never urgent; the app names no treatment, medicine or dose.

@@ -283,3 +283,16 @@ test("fuzz, brain v2: 2,000 random conversations with random AI answers never sa
 });
 
 const prompt = (s: Session, c: Ctx) => v2.prompt(s, c).map((l) => l.en).join(" ");
+
+test("item 9: Docs/RULES.md lists the two live rules and the planned ones, with the source, and says no treatments or doses", () => {
+  const md = readFileSync(join(ROOT, "Docs", "RULES.md"), "utf8");
+  assert.match(md, /https:\/\/mpeda\.gov\.in\/\?page_id=728/);
+  assert.match(md, /\| Dissolved oxygen \| 4 to 6 ppm.*\| \*\*Live\*\*/);
+  assert.match(md, /\| pH \| 7\.5 to 8\.3 \|.*\| \*\*Live\*\*/);
+  assert.match(md, new RegExp(`${PH_RANGE.min} to ${PH_RANGE.max}`), "the file and the code agree");
+  for (const planned of ["Daily pH change", "Temperature", "Salinity", "Total alkalinity", "Total ammonia", "Transparency", "Water colour"]) {
+    assert.match(md, new RegExp(`\\| ${planned} \\|.*\\| Planned, not in the app \\|`), planned);
+  }
+  assert.match(md, /only with a published source and an expert's review/);
+  assert.match(md, /never gives treatments or doses/);
+});

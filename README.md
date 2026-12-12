@@ -234,7 +234,8 @@ control is hidden from the Demo sheet; the date code and the follow-up logic beh
     yes. Outside the range is **watch**, never urgent: "pH is outside the range MPEDA recommends, 7.5 to 8.3. Confirm
     with your technician." The app never suggests lime, molasses or any other treatment, medicine or dose for it.
   The card shows each rule with its source, the way oxygen is shown.
-- Every other parameter says **"reference not yet configured"**. No invented thresholds.
+- Every other parameter says **"reference not yet configured"**. No invented thresholds. [Docs/RULES.md](Docs/RULES.md)
+  lists MPEDA's other water values, planned but not in the app, and when a rule is added.
 - **No disease names, no medicines, no doses.** Asked, the app says it cannot and points to a technician.
 - **Numbers are never guessed.** "రెండు ఎనిమిది" ("two eight") is unclear, so the app asks again; 2.8 is never
   stored as 28. Impossible values (pH above 14, DO 28, negatives) are rejected. The server checks everything again
