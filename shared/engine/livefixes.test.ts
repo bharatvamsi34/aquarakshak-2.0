@@ -293,3 +293,30 @@ test("fix 4: Ask about my ponds reads a sample step with its meaning; a medicine
   const l = recordLine({ id: "t:4", pondId: "pond-2", at: "2026-10-30T13:30:00.000Z", kind: "tech", text: "రేపు నీళ్లు మార్చండి", medicine: false }, TODAY);
   assert.equal(l.meaning, undefined);
 });
+
+// ---------- fix 5: a correction that gives only a new value keeps the time already given ----------
+
+const DOAT = (value: number, time: string | null = null) => ({ param: "do", value, unit: null, time, yesterday: false });
+
+test("fix 5 (the bug): daily entry: 'no, the oxygen was four point six' keeps 'this morning', with and without the AI", () => {
+  for (const ai of [true, false]) {
+    const rs = run(v2.step, v2.start(ctx, { mode: "daily" }), [
+      heard("pond 2, feed 30 kg, oxygen was five point four this morning", ai ? T({ pond: "pond-2", feedKg: 30, readings: [DOAT(5.4, "morning")] }) : undefined),
+      heard("no, the oxygen was four point six", ai ? T({ yesNo: "no", readings: [DOAT(4.6)] }) : undefined),
+      heard("yes"),
+    ]);
+    assert.match(said(rs[1]), /Oxygen \(DO\) 5\.4 mg\/L, this morning/);
+    assert.match(said(rs[2]), /Oxygen \(DO\) 4\.6 mg\/L, this morning/, said(rs[2]));
+    const eff = last(rs).effect as { type: string; payload: { readings: Array<{ value: number; takenAt: string }> } };
+    assert.equal(eff.type, "save_daily");
+    assert.equal(eff.payload.readings[0].value, 4.6);
+    assert.notEqual(eff.payload.readings[0].takenAt, NOW, "saved with the morning time, not now");
+  }
+});
+
+test("fix 5: a correction that gives a new time takes it; the problem flow keeps the time too", () => {
+  const rs = run(v2.step, v2.start(ctx, { mode: "daily" }), [heard("pond 2, feed 30 kg, oxygen was five point four this morning"), heard("no, oxygen was four point six yesterday evening")]);
+  assert.match(said(rs[2]), /4\.6 mg\/L, yesterday evening/, said(rs[2]));
+  const e = run(v2.step, v2.start(ctx, { mode: "emergency" }), [heard("prawns in pond 2 not eating, oxygen was five point four this morning"), heard("no, the oxygen was four point six")]);
+  assert.match(said(e[2]), /4\.6 mg\/L, this morning/);
+});

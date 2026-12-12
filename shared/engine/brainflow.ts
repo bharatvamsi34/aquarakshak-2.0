@@ -334,7 +334,14 @@ function absorb(s: Session, text: string, facts: CheckedTurn | null, ctx: Ctx, h
   if (n.mode === "daily") {
     const d = { ...v.daily };
     if (kg !== null) d.feedKg = kg, d.feedText = text;
-    if (h.readings.length) d.readings = [...d.readings.filter((r) => r.kind === "reading" && !h.readings.some((x) => x.kind === "reading" && x.param === r.param)), ...h.readings];
+    if (h.readings.length) {
+      // a correction that gives only a new value keeps the time already given (live testing, fix 5)
+      const keepTime = (x: V2Confirm): V2Confirm => {
+        const was = d.readings.find((r) => r.kind === "reading" && x.kind === "reading" && r.param === x.param);
+        return x.kind === "reading" && !x.time && was?.kind === "reading" && was.time ? { ...x, time: was.time, yesterday: was.yesterday, takenAt: was.takenAt } : x;
+      };
+      d.readings = [...d.readings.filter((r) => r.kind === "reading" && !h.readings.some((x) => x.kind === "reading" && x.param === r.param)), ...h.readings.map(keepTime)];
+    }
     v = { ...v, daily: d };
   } else {
     const queue = [...v.confirms];
