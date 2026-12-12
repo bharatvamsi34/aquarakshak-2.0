@@ -399,7 +399,7 @@ export function Conversation(p: ConversationProps) {
                     setTyping("");
                   }}
                 >
-                  <input value={typing} onChange={(e) => setTyping(e.target.value)} placeholder={judge ? "Type in Telugu" : "ఇక్కడ టైప్ చేయండి"} aria-label="Type instead" />
+                  <input value={typing} onChange={(e) => setTyping(e.target.value)} placeholder={judge ? "Type in Telugu or English" : "ఇక్కడ టైప్ చేయండి"} aria-label="Type instead" />
                   <button type="submit">
                     <span lang="te">పంపండి</span> <span className="en">Send</span>
                   </button>

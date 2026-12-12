@@ -101,3 +101,19 @@ test("'stop' elsewhere still cancels, as ఆపు does; Judge view glosses the 
   // the AI is not asked for a plain closing phrase in Ask
   for (const t of ["that's all", "done", "no more"]) assert.equal(skipTurn("ask_q", t, ctx.ponds), "intent", t);
 });
+
+// ---------- commit two: wording ----------
+
+test("a question outside prawn ponds: the English line is 'I can only help with prawn ponds for now.'; the Telugu line is unchanged", () => {
+  const first = v2.start(ctx, { mode: "ask", pondId: "pond-2" });
+  const turn = { turn: { kind: "none", pond: null, symptoms: [], sinceDays: null, feedKg: null, feedLeft: null, tested: null, readings: [], yesNo: null, cannotMeasure: null, steps: [], question: null, linkTe: null, linkEn: null }, records: [] };
+  const r = v2.step(first.session, { type: "heard", text: "what is the weather in Delhi", turn }, ctx);
+  const l = r.say.find((x) => x.id === "ask_not_ponds");
+  assert.ok(l);
+  assert.equal(l.en, "I can only help with prawn ponds for now.");
+  assert.equal(l.te, "నేను మీ చెరువుల రికార్డుల గురించి మాత్రమే చెప్పగలను.", "the farmer hears and sees exactly what they did before");
+  // the old lookup says the same
+  const q = old.step(old.start(ctx, { mode: "ask", pondId: "pond-2" }).session, heard("what is the weather"), ctx);
+  const a = old.step(q.session, { type: "ask_result", result: { about: "not_ponds", pondId: null, records: [], answer: null } as never }, ctx);
+  assert.equal(a.say[0].en, "I can only help with prawn ponds for now.");
+});

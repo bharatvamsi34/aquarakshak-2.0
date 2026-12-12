@@ -190,8 +190,8 @@ follow-up also gives the urgent warning at once when a low reading is confirmed.
 The app opens in Telugu, as a farmer would use it. Tap **Judge view (English labels)** in the top right to show English
 large with the Telugu small underneath.
 
-**Voice is Telugu only, by design: this is built for Telugu-speaking farmers. Don't speak Telugu? Tap a sample
-answer.** Judge view changes the labels, not the voice: the app still speaks and listens in Telugu.
+**Built for Telugu-speaking farmers. Don't speak Telugu? Switch the mic to English, type in English, or tap a sample
+answer.** The typing box says "Type in Telugu or English".
 
 - **Sample answers at every step** of every conversation: the main flow, the follow-up and After the call, as well as
   Home, today's entry, questions and the checklist. Each sample shows the Telugu phrase with its English meaning, and
@@ -199,8 +199,10 @@ answer.** Judge view changes the labels, not the voice: the app still speaks and
   warning. Tapping one answers the step exactly as speech would, and it is labelled as tapped, not spoken.
   The microphone stays on. A test taps every sample in every flow and checks that it reaches the outcome its label
   promises.
-- When the app cannot understand what it heard, the retry message adds **"Voice is Telugu only: tap a sample answer
-  below."**
+- When the app cannot understand what it heard, the retry message adds **"Don't speak Telugu? Switch the mic to
+  English, type in English, or tap a sample answer below."**
+- A question about anything other than the ponds gets "I can only help with prawn ponds for now." (the Telugu line is
+  unchanged).
 
 To try the next-day follow-up, open the demo date at the top of Home and tap → to move one day ahead.
 

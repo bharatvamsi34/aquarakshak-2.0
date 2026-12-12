@@ -14,9 +14,9 @@ export function JudgeToggle({ on, onChange }: { on: boolean; onChange: (on: bool
   );
 }
 
-/** The words a judge sees in Judge view: the voice stays Telugu, so an English speaker can tap a sample answer. */
-export const VOICE_NOTICE = "Voice is Telugu only, by design: this is built for Telugu-speaking farmers. Don't speak Telugu? Tap a sample answer.";
-export const RETRY_HINT = "Voice is Telugu only: tap a sample answer below.";
+/** The words a judge sees in Judge view: Telugu is the main language; an English speaker can switch the mic, type or tap a sample answer. */
+export const VOICE_NOTICE = "Built for Telugu-speaking farmers. Don't speak Telugu? Switch the mic to English, type in English, or tap a sample answer.";
+export const RETRY_HINT = "Don't speak Telugu? Switch the mic to English, type in English, or tap a sample answer below.";
 
 /** Judge view only: a compact notice at the top of Home and of the conversation screen. */
 export function VoiceNotice() {

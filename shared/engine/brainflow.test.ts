@@ -242,7 +242,7 @@ test("questions: latest and comparison computed by code; a pond that is not the 
   assert.match(en(cmp), /Pond 2 West: the last Oxygen \(DO\) was 4\.2/);
   assert.doesNotMatch(en(cmp), /1\.1/);
   const not = step(ask.session, heard("రేపు వర్షం పడుతుందా", T({ kind: "none" })), ctx);
-  assert.match(en(not), /I can only answer about your ponds' records/);
+  assert.match(en(not), /I can only help with prawn ponds for now/);
 });
 
 test("a failed AI answer: the keyword parser reads the words for the question asked; numbers it did not find are not taken", () => {

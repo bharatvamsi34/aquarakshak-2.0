@@ -141,7 +141,7 @@ const CASES: Case[] = [
       if (run === "no AI answer") return assert.equal(r.session.mode, "emergency");
       assert.equal(r.session.mode, "ask");
       assert.match(en(r), /4\.2/);
-      assert.doesNotMatch(en(r), /only answer about your ponds/);
+      assert.doesNotMatch(en(r), /only help with prawn ponds/);
     },
   },
   // ---- the report ----
@@ -263,7 +263,7 @@ const CASES: Case[] = [
   },
   {
     flow: "ask", step: "ask_q", te: "రేపు వర్షం పడుతుందా?", at: ask, ai: { kind: "none" },
-    expect: (r, run) => (run === "no AI answer" ? assert.equal(r.effect?.type, "ask_records") : assert.match(en(r), /I can only answer about your ponds' records/)),
+    expect: (r, run) => (run === "no AI answer" ? assert.equal(r.effect?.type, "ask_records") : assert.match(en(r), /I can only help with prawn ponds for now/)),
   },
   { flow: "ask", step: "ask_q", te: "అంతే", at: ask, expect: (r) => assert.equal(r.session.step, "done") },
   // ---- after the call ----

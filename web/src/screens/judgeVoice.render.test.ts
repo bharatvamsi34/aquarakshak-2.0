@@ -33,11 +33,11 @@ test("1. the toggle is named Judge view (English labels)", () => {
 });
 
 test("2. Judge view: a compact notice at the top of Home, with the exact words; not in Telugu mode", () => {
-  assert.equal(VOICE_NOTICE, "Voice is Telugu only, by design: this is built for Telugu-speaking farmers. Don't speak Telugu? Tap a sample answer.");
+  assert.equal(VOICE_NOTICE, "Built for Telugu-speaking farmers. Don't speak Telugu? Switch the mic to English, type in English, or tap a sample answer.");
   const on = home(true);
   assert.ok(on.includes(VOICE_NOTICE));
   assert.ok(on.indexOf("voice-notice") < on.indexOf("demo-date"), "at the top, above the demo date");
-  assert.doesNotMatch(home(false), /voice-notice|Voice is Telugu only/);
+  assert.doesNotMatch(home(false), /voice-notice|Built for Telugu-speaking farmers/);
   assert.match(plain(renderToString(h(VoiceNotice))), /^<div class="voice-notice" role="note">/);
 });
 
@@ -68,7 +68,8 @@ test("3. Judge view: the step's sample answers in the panel just under the quest
 });
 
 test("4. Judge view: after 'not understood' or 'not heard', the hint to tap a sample answer", () => {
-  assert.equal(RETRY_HINT, "Voice is Telugu only: tap a sample answer below.");
+  assert.match(conversation, /placeholder=\{judge \? "Type in Telugu or English" : "ఇక్కడ టైప్ చేయండి"\}/, "the typing box says English is fine too; Telugu mode unchanged");
+  assert.equal(RETRY_HINT, "Don't speak Telugu? Switch the mic to English, type in English, or tap a sample answer below.");
   assert.match(conversation, /const retried = judge && !done && [^\n]*isRetry\(lastApp\.lines\);/);
   assert.match(conversation, /\{retried && \(\s*<div className="judge-retry" role="note">\s*<span className="en">\{RETRY_HINT\}<\/span>/);
   // the hint is in the transcript, so the sample answers in the dock are below it
@@ -79,10 +80,10 @@ test("5. README: the Judge view section says the same", () => {
   const readme = readFileSync(new URL("../../../README.md", import.meta.url), "utf8");
   const section = readme.slice(readme.indexOf("## For judges: English view"), readme.indexOf("\n## ", readme.indexOf("## For judges: English view") + 5));
   assert.match(section, /Judge view \(English labels\)/);
-  assert.ok(section.includes("Voice is Telugu only, by design: this is built for Telugu-speaking farmers. Don't speak Telugu? Tap a sample\nanswer."));
+  assert.ok(section.replace(/\s+/g, " ").includes(VOICE_NOTICE));
   assert.match(section, /Sample answers at every step/);
   assert.match(section, /main flow, the follow-up and After the call/);
   assert.match(section, /labelled as tapped, not spoken/);
   assert.match(section, /The microphone stays on\./);
-  assert.ok(section.includes('"Voice is Telugu only: tap a sample answer\n  below."'));
+  assert.ok(section.replace(/\s+/g, " ").includes(`"${RETRY_HINT}"`));
 });
