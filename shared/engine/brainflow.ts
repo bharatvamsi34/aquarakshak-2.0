@@ -7,7 +7,7 @@
 
 import type { Concern, Param, Unit } from "../types.ts";
 import { doStatus, isPossible } from "../safety.ts";
-import { detectCannotMeasure, detectFeeding, detectFeedKg, detectFeedPhrase, detectIntent, detectNotMeasured, detectParam, detectPond, detectReadings, detectSinceDays, detectSincePhrase, detectSymptoms, yesNo, type YesNo } from "../nlu/understand.ts";
+import { detectCannotMeasure, detectFeeding, detectFeedKg, detectFeedPhrase, detectIntent, detectNotMeasured, detectParam, detectPond, detectReadings, detectSinceDays, detectSincePhrase, detectSymptoms, saysThatsAllEn, yesNo, type YesNo } from "../nlu/understand.ts";
 import { SYMPTOMS } from "../nlu/lexicon.ts";
 import { normalize } from "../nlu/text.ts";
 import { checkSteps, checkTurn, parseTurn, TIME_WORDS, YESTERDAY_WORDS, timeToIso, type CheckedTurn, type TimeOfDay, type TurnRule } from "../brain/turn.ts";
@@ -183,7 +183,8 @@ export function step(s: Session, input: Input, ctx: Ctx): Reply {
   const text = input.text.trim();
   if (!normalize(text)) return retry(s, ctx, line(L.notHeard));
   const intent = detectIntent(text);
-  if (intent === "cancel") return out({ ...s, step: "done", outcome: "cancelled" }, ctx, [line(L.cancelled)]);
+  // "stop" while asking questions ends the questions, as "that's all" (అంతే) does
+  if (intent === "cancel" && !(s.step === "ask_q" && isThatsAll(text))) return out({ ...s, step: "done", outcome: "cancelled" }, ctx, [line(L.cancelled)]);
   if (intent === "repeat") return out(s, ctx, prompt(s, ctx));
 
   const { facts, rules, records } = readFacts(input, text, ctx);
@@ -972,7 +973,7 @@ function afterFollowup(r: Reply, ctx: Ctx, link: Line[]): Reply {
 
 const THATS_ALL = ["అంతే", "అంతేనండి", "అయిపోయింది", "ఇంకేం లేదు", "ఇంకేమీ లేదు", "ఇంకేమి లేదు", "ఇంకా ఏమీ లేదు", "ఇంకేం లేదండి", "ఇంకేమీ లేదండి", "thats all", "that is all", "nothing else"];
 /** "That's all": the end of the questions, decided by code. */
-export const isThatsAll = (text: string) => THATS_ALL.some((w) => normalize(text).includes(normalize(w)));
+export const isThatsAll = (text: string) => THATS_ALL.some((w) => normalize(text).includes(normalize(w))) || saysThatsAllEn(text);
 
 function onQuestion(s: Session, text: string, facts: CheckedTurn | null, records: AskRecord[], ctx: Ctx): Reply {
   if (isThatsAll(text)) return out({ ...s, step: "done" }, ctx, [M.askDone()]);

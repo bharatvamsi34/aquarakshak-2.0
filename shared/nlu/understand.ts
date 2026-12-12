@@ -8,6 +8,23 @@ import {
 } from "./lexicon.ts";
 import { readSingleValue, scanNumbers, type ValueRead } from "./numbers.ts";
 
+// ---------- "that's all" in English ----------
+
+/**
+ * English ways to say "that's all" (అంతే), for visitors who do not speak Telugu. Accepted wherever అంతే ends the
+ * questions. Only a short answer counts, so a question that merely contains "done" or "stop" is not taken as the end.
+ */
+export const THATS_ALL_EN_PHRASES = ["that's all", "that is all", "thats all", "nothing else", "no more"];
+export const THATS_ALL_EN_WORDS = ["done", "stop"];
+
+export function saysThatsAllEn(text: string): boolean {
+  const norm = normalize(text);
+  if (!norm) return false;
+  const n = norm.split(" ").length;
+  if (n <= 8 && hasAny(norm, THATS_ALL_EN_PHRASES.map(normalize))) return true;
+  return n <= 4 && hasAny(norm, THATS_ALL_EN_WORDS);
+}
+
 // ---------- yes / no ----------
 
 export type YesNo = "yes" | "weak_yes" | "no" | null;

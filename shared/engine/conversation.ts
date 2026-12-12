@@ -3,7 +3,7 @@
 
 import type { Concern, Param, PondOverview, Unit } from "../types.ts";
 import { isPossible, UNITS_FOR } from "../safety.ts";
-import { detectFeedKg, detectFeeding, detectIntent, detectParam, detectPond, detectReadings, detectSinceDays, detectSymptoms, detectUnit, yesNo, type HeardReading, type PondMatch, type YesNo } from "../nlu/understand.ts";
+import { detectFeedKg, detectFeeding, detectIntent, detectParam, detectPond, detectReadings, detectSinceDays, detectSymptoms, detectUnit, saysThatsAllEn, yesNo, type HeardReading, type PondMatch, type YesNo } from "../nlu/understand.ts";
 import { SYMPTOMS } from "../nlu/lexicon.ts";
 import { normalize } from "../nlu/text.ts";
 import { checkUnderstood, combineYesNo, parseUnderstood, type RuleCode, type Understood } from "../brain/understanding.ts";
@@ -391,7 +391,7 @@ export function step(s: Session, input: Input, ctx: Ctx): Reply {
   // After the call the farmer is repeating the technician's words, which may name medicines: record, never answer.
   // In "Ask about my ponds" a medicine question is answered only from that pond's saved records (memory.ts).
   if (intent === "medical" && s.mode !== "aftercall" && s.mode !== "ask") return reply(s, ctx, [line(L.medical), ...prompt(s, ctx)]);
-  if (intent === "cancel") {
+  if (intent === "cancel" && !(THATS_ALL_STEPS.includes(s.step) && isThatsAll(text))) {
     if (s.mode === "aftercall" && s.techSaved) return finishAftercall(s, ctx);
     return reply({ ...s, step: "done", outcome: "cancelled" }, ctx, [line(L.cancelled)]);
   }
@@ -759,7 +759,9 @@ const withRules = (r: Reply, rules: RuleCode[]): Reply => (rules.length ? { ...r
 // ---------- After the call and checklist ----------
 
 const THATS_ALL = ["అంతే", "అంతేనండి", "అయిపోయింది", "ఇంకేం లేదు", "ఇంకా ఏమీ లేదు", "thats all", "that is all", "nothing else"];
-const isThatsAll = (text: string) => THATS_ALL.some((w) => normalize(text).includes(normalize(w)));
+const isThatsAll = (text: string) => THATS_ALL.some((w) => normalize(text).includes(normalize(w))) || saysThatsAllEn(text);
+/** Steps where "that's all" (అంతే) ends the questions; there "stop" means the same, not "cancel". */
+const THATS_ALL_STEPS: Step[] = ["ask_q", "ac_step", "ac_more"];
 
 function takeTechStep(s: Session, text: string, ctx: Ctx): Reply {
   const kind = classifyTechStep(text);
