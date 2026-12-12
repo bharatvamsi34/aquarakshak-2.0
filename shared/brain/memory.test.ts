@@ -81,17 +81,17 @@ test("values are spoken from the record in fixed sentences, digit by digit", () 
   assert.deepEqual(a.lines[1].parts.map((p) => p.te), ["నిన్న", "ఆక్సిజన్", "నాలుగు", "పాయింట్", "ఎనిమిది", "ఎం జి పర్ లీటర్"]);
 });
 
-test("a medicine question on the pond with the record: the stored words, with the confirm flag", () => {
+test("a medicine question on the pond with the record: the fixed refusal, never the stored medicine words (finale fix)", () => {
   const a = askAnswer(result([rec({ id: "t:3", pondId: "pond-2", kind: "tech", text: MEDICINE, medicine: true } as never)]), "మందు ఎంత వేయాలి?", P2, base.today);
-  const all = a.lines.map((l) => l.te).join(" ");
-  assert.ok(all.includes(`“${MEDICINE}”. టెక్నీషియన్‌తో మళ్ళీ నిర్ధారించుకోండి.`));
+  assert.deepEqual(a.lines.map((l) => l.id), ["medical_refusal"]);
+  assert.ok(!a.lines.map((l) => l.te).join(" ").includes(MEDICINE));
 });
 
 test("a medicine question on the wrong pond: the refusal, never the other pond's medicine", () => {
   const a = askAnswer(result([rec({ id: "t:3", pondId: "pond-2", kind: "tech", text: MEDICINE, medicine: true } as never)]), "ఒకటో చెరువుకు మందు ఎంత?", P1, base.today);
   assert.equal(a.lines.length, 1);
   assert.equal(a.lines[0].id, "medical_refusal");
-  assert.equal(a.lines[0].te, "నేను జబ్బు పేరు చెప్పలేను. మందు లేదా డోసు సూచించలేను. దయచేసి అర్హత ఉన్న ఆక్వా టెక్నీషియన్‌ను అడగండి.");
+  assert.equal(a.lines[0].te, "నేను మందులు లేదా డోసులు సూచించలేను. దయచేసి మీ టెక్నీషియన్‌ను అడగండి. నేను మీ చెరువుల రికార్డుల గురించి మాత్రమే సహాయం చేయగలను.");
   assert.equal(a.dropped, 1);
 });
 
@@ -172,14 +172,13 @@ test("a question goes to the brain with the pond it names; the answer is spoken 
   assert.equal(a.say[a.say.length - 1].te, "ఇంకా ఏమైనా అడగండి, లేకపోతే అంతే అనండి.");
 });
 
-test("in Ask, a medicine question is looked up in the records instead of refused at once", () => {
+test("in Ask, a medicine question is refused at once by code: nothing is looked up (finale fix)", () => {
   const first = start(brain, { mode: "ask", pondId: "pond-1" });
   const q = step(first.session, heard("మందు ఎంత వేయాలి?"), brain);
-  assert.equal(q.effect?.type, "ask_records");
-  // the model points at Pond 2's medicine step; the question was asked from Pond 1: refused
-  const a = step(q.session, { type: "ask_result", result: result([rec({ id: "t:3", pondId: "pond-2", kind: "tech", text: MEDICINE, medicine: true } as never)]) }, brain);
-  assert.equal(a.say[0].id, "medical_refusal");
-  assert.doesNotMatch(te(a), /లీటర్లు/);
+  assert.equal(q.effect, null);
+  assert.equal(q.say[0].id, "medical_refusal");
+  assert.equal(q.session.step, "ask_q");
+  assert.doesNotMatch(te(q), /లీటర్లు/);
 });
 
 test("no pond named and none on screen: the model's pond counts only if it is one of this farmer's", () => {

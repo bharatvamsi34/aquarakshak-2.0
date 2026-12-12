@@ -254,9 +254,10 @@ const CASES: Case[] = [
   {
     flow: "ask", step: "ask_q", te: "మందు ఎంత వేయాలి?", at: ask,
     ai: { kind: "question", question: { kind: "records", param: null, ponds: [], recordIds: [] } },
-    expect: (r, run) => {
-      // never a dose from the AI: only that pond's saved records (none here), or the old lookup with no AI answer
-      if (run === "no AI answer") return assert.equal(r.effect?.type, "ask_records");
+    expect: (r) => {
+      // the fixed refusal, decided by code, with or without an AI answer; nothing is looked up, no dose is said
+      assert.equal(r.say[0].id, "medical_refusal");
+      assert.equal(r.effect, null);
       assert.doesNotMatch(en(r), /\d+\s*(ml|litre|liter|kg|grams?)/i);
       assert.equal(r.session.step, "ask_q");
     },

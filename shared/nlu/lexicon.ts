@@ -2,6 +2,7 @@
 // Classification only: no word here ever produces or changes a number.
 
 import type { Param, Unit } from "../types.ts";
+import { FORBIDDEN_GUIDANCE_WORDS } from "../safety.ts";
 
 export const YES_STRONG = [
   "అవును", "అవునండి", "అవునం", "ఔను", "ఔనండి", "సరే", "సరేనండి", "సరి", "కరెక్ట్", "కరెక్టు", "ఓకే", "ఒకే",
@@ -104,6 +105,15 @@ export const UNIT_WORDS: Record<Unit, string[]> = {
 
 export const KG_WORDS = ["kg", "kgs", "kilo", "kilos", "కేజీ", "కేజీలు", "కేజీల", "కిలో", "కిలోలు", "కెజి"];
 
+/** "The technician said ...": the farmer reporting the technician's words (Home mic), which may name a medicine. */
+export const TECHNICIAN_WORDS = ["technician", "tech sir", "టెక్నీషియన్", "టెక్నిషియన్", "టెక్నీషియను", "టెక్నిషియను"];
+
+/** Words that make a sentence a question, in English and Telugu (code decides; the AI is not asked). */
+export const QUESTION_WORDS = [
+  "what", "which", "how", "should", "can", "could", "shall", "why", "when", "where", "is it", "will", "tell me", "do i", "does", "did",
+  "ఏమి", "ఏం", "ఏది", "ఏమిటి", "ఏమైనా", "ఎంత", "ఎన్ని", "ఎలా", "ఎందుకు", "ఎప్పుడు", "ఎవరు",
+];
+
 export const INTENT_WORDS = {
   repeat: ["మళ్ళీ చెప్పండి", "మళ్లీ చెప్పండి", "మళ్ళీ చెప్పు", "మళ్లీ చెప్పు", "repeat", "ఏమన్నారు", "అర్థం కాలేదు", "say again"],
   cancel: ["ఆపు", "ఆపండి", "cancel", "stop", "రద్దు", "ఆపేయండి", "ఆపేయి", "రద్దు చేయండి", "రద్దు చేయి"],
@@ -114,6 +124,13 @@ export const INTENT_WORDS = {
     // English, for visitors who do not speak Telugu: medicines and disease names are refused the same way
     "medication", "antibiotics", "drug", "drugs", "chemical", "chemicals", "cure", "remedy", "diseases", "sick", "illness",
     "white spot", "wssv", "ehp", "vibrio", "vibriosis", "black gill", "running mortality",
+    // plurals and other forms (finale fix: every medicine, dose, treatment or disease question is refused by code)
+    "medications", "doses", "dosage", "dosages", "dosing", "treatments", "treat", "cures", "remedies", "tablets",
+    "viruses", "infections", "bacteria", "bacterial", "illnesses",
+    "మెడిసిన్", "మెడిసిన్లు", "డ్రగ్", "డ్రగ్స్", "డోసులు", "డోసేజ్", "యాంటీ బయాటిక్", "యాంటీబయోటిక్", "ట్రీట్‌మెంట్", "చికిత్స",
+    "రోగాలు", "జబ్బులు", "వ్యాధులు", "ఇన్ఫెక్షన్", "బ్యాక్టీరియా", "వైట్ స్పాట్",
+    // the app's list of forbidden guidance words (shared/safety.ts) is refused the same way
+    ...FORBIDDEN_GUIDANCE_WORDS,
   ],
 } as const;
 

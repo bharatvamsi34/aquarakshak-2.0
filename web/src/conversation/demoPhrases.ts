@@ -64,7 +64,7 @@ export const DEMO_PHRASES: Partial<Record<Step, DemoPhrase[]>> = {
   ask_q: [
     { te: "రెండో చెరువులో చివరి ఆక్సిజన్ ఎంత?", en: "What was the last oxygen in Pond 2?" },
     { te: "రెండో చెరువులో నిన్న ఎంత మేత వేశాను?", en: "How much feed did I give Pond 2 yesterday?" },
-    { te: "మందు ఎంత వేయాలి?", en: "How much medicine? (answered only from that pond's saved records)" },
+    { te: "మందు ఎంత వేయాలి?", en: "How much medicine? (refused by code: ask your technician)" },
     { te: "రేపు వర్షం పడుతుందా?", en: "Will it rain tomorrow? (not about the ponds)" },
     { te: "అంతే", en: "That's all" },
   ],

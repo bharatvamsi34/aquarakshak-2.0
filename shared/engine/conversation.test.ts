@@ -218,7 +218,7 @@ test("interrupted speech: retrying keeps earlier confirmed answers", () => {
 
 test("medicine or disease questions are refused and the question is repeated", () => {
   const rs = run([...POND2_FLOW.slice(0, 3), heard("ఏ మందు వేయాలి?")]);
-  assert.match(said(last(rs)), /మందు లేదా డోసు సూచించలేను/);
+  assert.match(said(last(rs)), /మందులు లేదా డోసులు సూచించలేను/);
   assert.equal(last(rs).session.step, "ask_feed");
 });
 

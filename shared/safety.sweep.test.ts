@@ -26,7 +26,11 @@ function files(dir: string): string[] {
 const SOURCE = [...files(join(ROOT, "shared")), ...files(join(ROOT, "server", "src")), ...files(join(ROOT, "web", "src"))];
 
 /** Files whose word lists exist to DETECT these words in what the farmer says. They are never shown as advice. */
-const DETECTION_LISTS = ["shared/nlu/lexicon.ts", "shared/engine/aftercall.ts", "shared/safety.ts"];
+const DETECTION_LISTS = [
+  "shared/nlu/lexicon.ts", "shared/engine/aftercall.ts", "shared/safety.ts",
+  // farmer questions the app must refuse (test data, never shown)
+  "shared/engine/medicalQuestions.fixture.ts",
+];
 /** The demo phrase that plays a farmer repeating a technician's words (stored verbatim and flagged). */
 const FARMER_WORDS = ["ఎకరానికి 2 లీటర్లు మందు చల్లండి", "Spray 2 litres of medicine per acre (stored verbatim, flagged)"];
 
@@ -70,7 +74,7 @@ test("no string the app shows or says gives medicine or dose advice", () => {
 
 test("the refusal line says what the app cannot do, and points to a technician", () => {
   const r = line(L.medical);
-  assert.match(r.en, /cannot name a disease or suggest any medicine or dose/);
+  assert.equal(r.en, "I can't suggest medicines or doses. Please ask your technician. I can only help with your ponds' records.");
   assert.match(r.en, /technician/);
 });
 

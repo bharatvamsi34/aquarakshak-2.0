@@ -34,7 +34,8 @@ const MISS_EN: Record<BrainMiss, string> = {
 const SKIP_EN: Record<SkipReason, string> = {
   clear_yes_no: "a plain yes or no needs no AI",
   weak_yes: "a sound like \"హా\" is not a clear yes: code asks again, with no AI",
-  intent: "repeat, stop, later and medicine words are handled by code",
+  intent: "repeat, stop and later are handled by code",
+  medical: "a medicine, dose, treatment or disease question: code refuses it, with no AI",
   step_not_used: "the farmer's words are kept exactly as said here",
   empty: "nothing was said",
 };

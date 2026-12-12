@@ -23,6 +23,9 @@ import { reword } from "./brain/reword.ts";
 import { NEEDS, readTurn, TURN_MODES, type Need, type TurnInput, type TurnMode } from "./brain/turn.ts";
 import { canReword } from "../../shared/brain/reword.ts";
 import type { Step } from "../../shared/engine/conversation.ts";
+import { isMedicineQuestion } from "../../shared/brain/memory.ts";
+import { refusesMedical } from "../../shared/brain/medical.ts";
+import { isTechnicianReport } from "../../shared/nlu/understand.ts";
 
 /** Longest farmer utterance sent to the AI brain. */
 export const MAX_BRAIN_CHARS = 300;
@@ -293,6 +296,8 @@ export function createApp(deps: AppDeps) {
     const body = (req.body ?? {}) as { text?: unknown; step?: unknown };
     const text = brainText(body.text);
     if (typeof body.step !== "string" || !Object.hasOwn(STEP_QUESTION, body.step)) throw new HttpError(400, "step is not one the AI brain is used for");
+    // a medicine question is refused by code and never sent to the model (the technician's words still are)
+    if (refusesMedical(body.step as Step, text)) throw new HttpError(422, "a medicine question is refused by code, not sent to the AI brain");
     const v = visitorOf(res);
     brainSpend(req, v);
     // only this visitor's ponds, from the database: id, number and side
@@ -336,6 +341,9 @@ export function createApp(deps: AppDeps) {
     const text = brainText(body.text);
     const v = visitorOf(res);
     const askedPondId = typeof body.pondId === "string" ? pondOr404(v, body.pondId).id : null;
+    // a medicine, dose, treatment or disease question is never sent to the model: no records, and the engine
+    // answers with the fixed refusal (memory.ts)
+    if (isMedicineQuestion(text)) return void res.json({ result: { about: "ponds", pondId: askedPondId, records: [] }, dropped: 0 });
     brainSpend(req, v);
     const ponds = repo.listPonds(db, v.id, v.clock.today());
     const out = await brainCall(() => answerQuestion(client, db, v.id, ponds, v.clock.today(), text, askedPondId, config.brainTimeoutMs));
@@ -358,6 +366,11 @@ export function createApp(deps: AppDeps) {
       .map((h) => ({ who: h.who === "app" ? ("app" as const) : ("farmer" as const), text: h.text.slice(0, MAX_BRAIN_CHARS) }));
     const need = (Array.isArray(body.need) ? body.need : []).filter((n): n is Need => typeof n === "string" && (NEEDS as readonly string[]).includes(n));
     const input: TurnInput = { mode: body.mode as TurnMode, text, history, need, pondId };
+    // the same refusal, by code: only the technician's own words may name a medicine (After the call, or "the
+    // technician said ..." at the Home mic); a question about one is never sent to the model
+    if (isMedicineQuestion(text) && input.mode !== "technician" && !(input.mode === "home" && isTechnicianReport(text))) {
+      throw new HttpError(422, "a medicine question is refused by code, not sent to the AI brain");
+    }
     brainSpend(req, v);
     const today = v.clock.today();
     const ponds = repo.listPonds(db, v.id, today);

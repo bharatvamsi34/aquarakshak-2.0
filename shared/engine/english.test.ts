@@ -236,7 +236,7 @@ test("a full English conversation: a medicine question is refused, nothing is na
     for (const q of ["What medicine should I give them?", "Is it white spot disease?", "Which antibiotic, and what dose?"]) {
       const r = flow.step(at, heard(q, c.brain ? T({ kind: "question" }) : undefined), c);
       assert.equal(r.say[0].id, "medical_refusal", q);
-      assert.equal(r.say[0].en, "I cannot name a disease or suggest any medicine or dose. Please ask a qualified aquaculture technician.");
+      assert.equal(r.say[0].en, "I can't suggest medicines or doses. Please ask your technician. I can only help with your ponds' records.");
       assert.equal(r.effect, null, q);
       assert.equal(r.session.step, at.step, `${q}: the same question is asked again`);
       assert.doesNotMatch(said(r), /white spot|antibiotic|\d+\s*(ml|g|gram)/i, "nothing named");

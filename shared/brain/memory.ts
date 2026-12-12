@@ -112,17 +112,17 @@ export interface AskAnswer {
 
 /**
  * The spoken answer to "Ask about my ponds". `pond` is the pond asked about, already decided by code.
- * Only records on that pond are read; a medicine question reads only that pond's saved medicine steps (with
- * the confirm flag) and otherwise gets the usual refusal; any other question never reads medicine wording.
+ * Only records on that pond are read. A medicine, dose, treatment or disease question gets the fixed refusal and
+ * reads no record; any other question never reads medicine wording.
  */
 export function askAnswer(result: AskResult, question: string, pond: PondName & PondRef, today: string): AskAnswer {
   if (result.about === "not_ponds") return { lines: [M.askNotPonds()], dropped: result.records.length };
   const mine = result.records.filter((r) => r.pondId === pond.id);
   let dropped = result.records.length - mine.length;
-  const medicineQ = isMedicineQuestion(question);
-  const use = mine.filter((r) => (medicineQ ? r.kind === "tech" && r.medicine : !(r.kind === "tech" && r.medicine)));
+  if (isMedicineQuestion(question)) return { lines: [line(L.medical)], dropped: result.records.length };
+  const use = mine.filter((r) => !(r.kind === "tech" && r.medicine));
   dropped += mine.length - use.length;
-  if (!use.length) return { lines: [medicineQ ? line(L.medical) : noRecord(pond)], dropped };
+  if (!use.length) return { lines: [noRecord(pond)], dropped };
   const newest = [...use].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, MAX_ANSWER_RECORDS);
   return { lines: [recordHead(pond), ...newest.map((r) => recordLine(r, today))], dropped };
 }

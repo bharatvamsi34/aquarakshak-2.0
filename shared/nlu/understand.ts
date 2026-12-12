@@ -3,9 +3,7 @@
 
 import type { Param, Unit } from "../types.ts";
 import { findAll, findWord, hasAny, normalize } from "./text.ts";
-import {
-  CARDINALS, FEEDING_BETTER, FEEDING_WORSE, HEDGES_EN, INTENT_WORDS, KG_WORDS, NO, ORDINAL_ENDINGS, ORDINALS, PARAM_WORDS, POND_NOUNS, SIDES, SYMPTOMS, UNIT_WORDS, YES_STRONG, YES_WEAK,
-} from "./lexicon.ts";
+import { CARDINALS, FEEDING_BETTER, FEEDING_WORSE, HEDGES_EN, INTENT_WORDS, KG_WORDS, NO, ORDINAL_ENDINGS, ORDINALS, PARAM_WORDS, POND_NOUNS, SIDES, SYMPTOMS, UNIT_WORDS, YES_STRONG, YES_WEAK, TECHNICIAN_WORDS, QUESTION_WORDS } from "./lexicon.ts";
 import { readSingleValue, scanNumbers, type ValueRead } from "./numbers.ts";
 
 // ---------- "that's all" in English ----------
@@ -152,6 +150,23 @@ export function detectIntent(text: string): Intent | null {
   if (hasAny(norm, INTENT_WORDS.repeat)) return "repeat";
   if (hasAny(norm, INTENT_WORDS.skip)) return "skip";
   return null;
+}
+
+/** A question, by code: a question mark, a question word, or a Telugu yes-or-no question ("ఇవ్వాలా", "వాడొచ్చా"). */
+export function isQuestion(text: string): boolean {
+  if (/[?？]/.test(text)) return true;
+  const norm = normalize(text);
+  if (hasAny(norm, QUESTION_WORDS)) return true;
+  const last = norm.split(" ").pop() ?? "";
+  return /(ాలా|చ్చా|ందా|ారా|ాడా|ిందా|ునా)$/.test(last);
+}
+
+/**
+ * The technician-advice flow at the Home mic: the farmer reports what the technician said ("the technician told me
+ * to ..."), which may name a medicine and is saved as said. A question is never one, even if it names the technician.
+ */
+export function isTechnicianReport(text: string): boolean {
+  return hasAny(normalize(text), TECHNICIAN_WORDS) && !isQuestion(text);
 }
 
 // ---------- readings ----------

@@ -3,11 +3,12 @@
 
 import { BRAIN_STEPS, YES_NO_STEPS, type Step } from "../engine/conversation.ts";
 import { detectIntent, detectParam, detectPond, detectSymptoms, yesNo, type PondRef } from "../nlu/understand.ts";
+import { refusesMedical } from "./medical.ts";
 import { scanNumbers } from "../nlu/numbers.ts";
 import { normalize } from "../nlu/text.ts";
 import { isThatsAll } from "../engine/brainflow.ts";
 
-export type SkipReason = "step_not_used" | "clear_yes_no" | "intent" | "empty" | "weak_yes";
+export type SkipReason = "step_not_used" | "clear_yes_no" | "intent" | "empty" | "weak_yes" | "medical";
 
 /** null: ask the model. Otherwise, why not. */
 export function skipModel(step: Step, text: string, ponds: PondRef[]): SkipReason | null {
@@ -36,12 +37,13 @@ const V2_YES_NO: Step[] = [
 
 /**
  * Brain v2: whether to send an answer to the AI (item 1: every answer, unless code settles it at once).
- * Not sent: nothing said; "repeat", "stop" or "later" (code decides); a plain clear yes or no with nothing else in it.
- * A medicine word is sent: at the Home mic or in Ask it may be a question about the records or the technician's words.
+ * Not sent: nothing said; "repeat", "stop" or "later" (code decides); a plain clear yes or no with nothing else in it;
+ * a medicine, dose, treatment or disease question (code refuses it). Sent: the technician's words, which may name one.
  */
 export function skipTurn(step: Step, text: string, ponds: PondRef[]): SkipReason | null {
   const norm = normalize(text);
   if (!norm) return "empty";
+  if (refusesMedical(step, text)) return "medical";
   const intent = detectIntent(text);
   if (intent && intent !== "medical") return "intent";
   // "that's all" as the whole answer ends the questions: code decides (a longer sentence goes to the AI)

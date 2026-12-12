@@ -43,11 +43,17 @@ function fixed(id: string, te: string, en: string, tone?: Line["tone"]) {
   return id;
 }
 
+/** A fixed line with no recorded clip (yet): spoken by the Telugu voice, never by an old recording. */
+function unrecorded(id: string, te: string, en: string, tone?: Line["tone"]) {
+  fixedDefs.set(id, { te, en, tone });
+  return id;
+}
+
 /** A fixed line by id. */
 export function line(id: string): Line {
   const d = fixedDefs.get(id);
   if (!d) throw new Error(`unknown line ${id}`);
-  return { id, te: d.te, en: d.en, parts: [{ te: d.te, clip: id }], tone: d.tone };
+  return { id, te: d.te, en: d.en, parts: [CLIPS.has(id) ? { te: d.te, clip: id } : { te: d.te }], tone: d.tone };
 }
 
 const join = (parts: Part[]) => parts.map((p) => p.te).join(" ").replace(/\s+([?.,!])/g, "$1");
@@ -174,7 +180,13 @@ export const L = {
   exParam: fixed("ex_param", "ఆక్సిజన్ లేదా పీహెచ్ అని చెప్పండి.", "Say 'oxygen' or 'pH'."),
   exUnit: fixed("ex_unit", "ఎం జి పర్ లీటర్ లేదా పి పి ఎం అని చెప్పండి.", "Say 'mg per litre' or 'ppm'."),
   buttonsOffer: fixed("buttons_offer", "కింద ఉన్న బటన్ కూడా నొక్కవచ్చు.", "You can also tap a button below."),
-  medical: fixed("medical_refusal", "నేను జబ్బు పేరు చెప్పలేను. మందు లేదా డోసు సూచించలేను. దయచేసి అర్హత ఉన్న ఆక్వా టెక్నీషియన్‌ను అడగండి.", "I cannot name a disease or suggest any medicine or dose. Please ask a qualified aquaculture technician."),
+  // the fixed refusal for any medicine, dose, treatment or disease question, decided by code before the AI is called.
+  // Not recorded: the device's Telugu voice or Sarvam speaks it (no clip says this sentence yet).
+  medical: unrecorded(
+    "medical_refusal",
+    "నేను మందులు లేదా డోసులు సూచించలేను. దయచేసి మీ టెక్నీషియన్‌ను అడగండి. నేను మీ చెరువుల రికార్డుల గురించి మాత్రమే సహాయం చేయగలను.",
+    "I can't suggest medicines or doses. Please ask your technician. I can only help with your ponds' records.",
+  ),
   qSave: fixed("q_save", "ఈ వివరాలు చెరువు డైరీలో సేవ్ చేయనా?", "Shall I save these details to the pond diary?"),
   saving: fixed("saving", "సేవ్ చేస్తున్నాను.", "Saving."),
   saved: fixed("saved", "సేవ్ అయింది. ఈ సమస్య గురించి రేపు మళ్ళీ అడుగుతాను.", "Saved. I will check on this concern with you tomorrow.", "ok"),

@@ -5,6 +5,7 @@
 // words, only for the question that was asked. After the call, the checklist and the follow-up run in the old
 // engine unchanged (shared/engine/conversation.ts), as does everything when there is no key.
 
+import { refusesMedical } from "../brain/medical.ts";
 import type { Concern, Param, Unit } from "../types.ts";
 import { doStatus, isPossible, phStatus } from "../safety.ts";
 import { detectCannotMeasure, detectFeeding, detectFeedKg, detectFeedPhrase, feedPhraseValue, detectIntent, detectNotMeasured, detectParam, detectPond, detectReadings, detectSinceDays, detectSincePhrase, detectSymptoms, isOnlyPhrase, saysThatsAllEn, yesNo, type YesNo } from "../nlu/understand.ts";
@@ -188,10 +189,10 @@ export function step(s: Session, input: Input, ctx: Ctx): Reply {
   if (intent === "repeat") return out(s, ctx, prompt(s, ctx));
 
   const { facts, rules, records } = readFacts(input, text, ctx);
-  // ask about my ponds may ask about a medicine in the records; anywhere else, a medicine question is refused
-  // the technician's words (which may name a medicine) are stored as said, in After the call
-  const allowed = s.mode === "ask" || (s.step === "home" && (facts?.kind === "question" || facts?.kind === "technician"));
-  if (intent === "medical" && !allowed) return { ...out(s, ctx, [line(L.medical), ...prompt(s, ctx)]), turnTrace: { facts, rules, by: facts ? "model" : "parser" } };
+  // a medicine, dose, treatment or disease question gets the fixed refusal, decided by code (the AI was not asked:
+  // gate.ts), in Ask and everywhere else. Only the technician's own words at the Home mic go on, to be saved as said.
+  const techWords = !refusesMedical(s.step, text) && facts?.kind === "technician";
+  if (intent === "medical" && !techWords) return { ...out(s, ctx, [line(L.medical), ...prompt(s, ctx)]), turnTrace: { facts, rules, by: facts ? "model" : "parser" } };
   const r = onHeard(s, text, intent, facts, records, ctx);
   // the linking sentence answers what the farmer told us: not before asking again, nor after a bare yes or no
   const toldNew = !YES_NO.includes(s.step) || h0(facts);

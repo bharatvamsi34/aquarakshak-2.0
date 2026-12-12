@@ -389,8 +389,8 @@ export function step(s: Session, input: Input, ctx: Ctx): Reply {
 
   const intent = detectIntent(text);
   // After the call the farmer is repeating the technician's words, which may name medicines: record, never answer.
-  // In "Ask about my ponds" a medicine question is answered only from that pond's saved records (memory.ts).
-  if (intent === "medical" && s.mode !== "aftercall" && s.mode !== "ask") return reply(s, ctx, [line(L.medical), ...prompt(s, ctx)]);
+  // Everywhere else, "Ask about my ponds" included, a medicine question gets the fixed refusal, decided by code.
+  if (intent === "medical" && s.mode !== "aftercall") return reply(s, ctx, [line(L.medical), ...prompt(s, ctx)]);
   if (intent === "cancel" && !(THATS_ALL_STEPS.includes(s.step) && isThatsAll(text))) {
     if (s.mode === "aftercall" && s.techSaved) return finishAftercall(s, ctx);
     return reply({ ...s, step: "done", outcome: "cancelled" }, ctx, [line(L.cancelled)]);

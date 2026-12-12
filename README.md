@@ -236,7 +236,10 @@ control is hidden from the **Info** sheet ("About this app"), which lists the li
   The card shows each rule with its source, the way oxygen is shown.
 - Every other parameter says **"reference not yet configured"**. No invented thresholds. [Docs/RULES.md](Docs/RULES.md)
   lists MPEDA's other water values, planned but not in the app, and when a rule is added.
-- **No disease names, no medicines, no doses.** Asked, the app says it cannot and points to a technician.
+- **No disease names, no medicines, no doses.** A question about a medicine, antibiotic, drug, dose, treatment or a
+  disease name, in English or Telugu, gets one fixed refusal, decided by code before the AI is called, in Ask about my
+  ponds and everywhere else: *"I can't suggest medicines or doses. Please ask your technician. I can only help with
+  your ponds' records."* Only saving what the technician said is exempt: those words are stored as said.
 - **Numbers are never guessed.** "రెండు ఎనిమిది" ("two eight") is unclear, so the app asks again; 2.8 is never
   stored as 28. Impossible values (pH above 14, DO 28, negatives) are rejected. The server checks everything again
   before saving.
