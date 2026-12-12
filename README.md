@@ -200,6 +200,13 @@ answer.** The typing box says "Type in Telugu or English".
   confirm), impossible values refused, medicine and disease questions refused. If English speech-to-text fails or
   times out, the app gives the same "please say it again" line as in Telugu and opens the typing box. Outside Judge
   view the mic is always Telugu.
+- **English replies (Judge view, mic set to English).** The app speaks each line's English instead of its Telugu:
+  the device's English voice first (Indian English if there is one), then Sarvam's English voice
+  (`SARVAM_TTS_SPEAKER_EN`, default `simran_en_customer`), then the usual Telugu voice as a last resort. The screen
+  is unchanged: English, with the Telugu line under it. Only code's own English is spoken: a line the AI reworded is
+  spoken as the fixed line it replaced, and the AI's English linking sentence passes the same checks as the Telugu one
+  (no number, pond, medicine, dose, disease or verdict) or "Okay, I understand." is used. With the mic set to Telugu,
+  nothing changes.
 
 - **Sample answers at every step** of every conversation: the main flow, the follow-up and After the call, as well as
   Home, today's entry, questions and the checklist. Each sample shows the Telugu phrase with its English meaning, and

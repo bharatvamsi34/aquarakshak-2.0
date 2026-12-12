@@ -179,7 +179,7 @@ export function parseTurn(raw: unknown): Turn | null {
 /** Why code dropped a fact, or decided something itself. Shown in Judge view. */
 export type TurnRule =
   | "bad_shape" | "pond_unknown" | "number_not_said" | "time_not_said" | "time_in_future" | "unit_not_valid"
-  | "since_not_said" | "since_from_phrase" | "reading_from_words" | "feed_from_words" | "link_failed" | "link_not_said" | "question_pond_unknown" | "steps_not_exact";
+  | "since_not_said" | "since_from_phrase" | "reading_from_words" | "feed_from_words" | "link_failed" | "link_en_failed" | "link_not_said" | "question_pond_unknown" | "steps_not_exact";
 
 export const TURN_RULE_EN: Record<TurnRule, string> = {
   bad_shape: "The AI answer was not in the expected form, so the keyword parser was used",
@@ -193,6 +193,7 @@ export const TURN_RULE_EN: Record<TurnRule, string> = {
   reading_from_words: "The AI missed a reading the farmer named, so code's own number reader took it (it is still read back)",
   feed_from_words: "The AI missed a feed amount the farmer said with 'kg', so code's own number reader took it (it is still read back)",
   link_failed: "The AI's linking sentence failed a check, so it is not spoken",
+  link_en_failed: "The English of the AI's linking sentence failed a check, so a plain \"Okay, I understand.\" is shown and spoken in English",
   link_not_said: "The AI's linking sentence named something the farmer did not say, so it is not spoken",
   question_pond_unknown: "The AI named a pond in the question that is not one of this farmer's, so it was ignored",
   steps_not_exact: "The AI's split of the technician's advice was not exact pieces of the farmer's words, so it is kept as one step",
@@ -317,7 +318,14 @@ export function checkTurn(t: Turn, text: string, ponds: PondRef[], ctx: { now: s
     const fail = checkLink(t.linkTe);
     if (fail) notes.push("link_failed");
     else if (!linkGrounded(t.linkTe, text, factTopics({ feedKg, sinceDays, readings }))) notes.push("link_not_said");
-    else link = { te: t.linkTe.trim(), en: (t.linkEn ?? "").trim() };
+    else {
+      // the English meaning is shown in Judge view and spoken by its English voice: it passes the same checks,
+      // or a plain acknowledgement is used instead
+      const en = (t.linkEn ?? "").trim();
+      const enFail = en ? checkLinkEn(en) : "empty";
+      if (en && enFail) notes.push("link_en_failed");
+      link = { te: t.linkTe.trim(), en: enFail ? LINK_EN_FALLBACK : en };
+    }
   }
   const { linkTe: _te, linkEn: _en, ...rest } = t;
   return { ...rest, pond, feedKg, sinceDays, readings, question, link };
@@ -358,6 +366,32 @@ export function checkLink(te: string): LinkFail | null {
   if (toks.some((t) => MEDICINE.some((m) => t === m || (m.length > 2 && !m.includes(" ") && t.startsWith(m))))) return "medicine";
   if (MEDICINE.some((m) => m.includes(" ") && norm.includes(m))) return "medicine";
   if (VERDICT_WORDS.some((w) => norm.includes(normalize(w)))) return "health";
+  return null;
+}
+
+/** Said in English when the AI's English linking sentence fails a check. */
+export const LINK_EN_FALLBACK = "Okay, I understand.";
+const EN_NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "twenty", "thirty", "forty", "fifty", "hundred", "thousand", "half", "quarter", "first", "second", "third", "fourth"];
+
+/**
+ * The same checks on the English meaning of a linking sentence: no number, pond side, medicine, dose, disease or
+ * verdict, at most two short sentences, never a question. Null: it passes.
+ */
+export function checkLinkEn(en: string): LinkFail | null {
+  const text = en.trim();
+  if (!text) return "empty";
+  const sentences = text.split(/[.?!]+/).map((s) => s.trim()).filter(Boolean);
+  if (sentences.length > MAX_LINK_SENTENCES) return "too_many_sentences";
+  if (text.split(/\s+/).filter(Boolean).length > MAX_LINK_WORDS + 4) return "too_long";
+  if (text.includes("?")) return "question";
+  if (/[0-9]/.test(text)) return "number";
+  const norm = normalize(text);
+  const toks = norm.split(" ");
+  if (toks.some((t) => EN_NUMBER_WORDS.includes(t))) return "number";
+  if (Object.values(SIDES).flat().some((s) => toks.includes(s.toLowerCase()))) return "pond";
+  const latin = (w: string) => /^[a-z ]+$/.test(w);
+  if (MEDICINE.some((m) => latin(m) && (m.includes(" ") ? norm.includes(m) : toks.some((t) => t === m || (m.length > 3 && t.startsWith(m)))))) return "medicine";
+  if (VERDICT_WORDS.some((w) => latin(w) && toks.includes(w))) return "health";
   return null;
 }
 

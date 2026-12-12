@@ -77,3 +77,16 @@ test("App: English is used only when Judge view is on and English was chosen, th
   assert.match(a, /new FallbackRecognizer\(new SarvamRecognizer\(\), browserRecognizer,/);
   assert.match(a, /const browserRecognizer = useMemo\(\(\) => new BrowserRecognizer\(\), \[\]\);/);
 });
+
+test("App: English replies are spoken only when the mic is set to English in Judge view; otherwise the Telugu voice, as before", () => {
+  const a = read("../App.tsx");
+  assert.match(a, /new EnglishSpeaker\(speaker, \{ sarvam: useSarvam,/);
+  assert.match(a, /const voice: Speaker \| null = englishMic && englishSpeaker \? englishSpeaker : speaker;/);
+  assert.match(a, /speech\.current = \{ recognizer, speaker: voice \};/);
+  // the Telugu speaker is built exactly as before
+  assert.match(a, /setSpeaker\(useSarvam \? new SarvamSpeaker\(localSpeaker, \(\) => setTtsDown\(true\), \{ onRecover: \(\) => setTtsDown\(false\) \}\) : localSpeaker\);/);
+  // the on-screen text is unchanged: the conversation screen still shows each line's Telugu and English
+  const c = read("./Conversation.tsx");
+  assert.match(c, /<span lang="te">\{currentQ\.te\}<\/span>\s*<span className="en">\{currentQ\.en\}<\/span>/);
+  assert.match(c, /\(micLang === "en" \? VOICE_LABEL_EN : VOICE_LABEL\)\[p\.speaker\.mode\(\)\]/);
+});

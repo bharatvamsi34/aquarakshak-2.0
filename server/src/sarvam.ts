@@ -13,6 +13,8 @@ export interface SarvamOptions {
   sttModel?: string;
   ttsModel?: string;
   ttsSpeaker?: string;
+  /** Judge view's English voice (bulbul:v4-flash personas are per language: an "_en_" one for en-IN). */
+  ttsSpeakerEn?: string;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
 }
@@ -67,19 +69,24 @@ export async function sarvamStt(o: SarvamOptions, audio: Buffer, contentType: st
   return typeof body.transcript === "string" ? body.transcript.trim() : "";
 }
 
-export async function sarvamTts(o: SarvamOptions, text: string): Promise<Buffer> {
+/** Judge view's English voice when none is set: the en-IN persona Sarvam's own docs use as their example. */
+export const DEFAULT_EN_SPEAKER = "simran_en_customer";
+
+export async function sarvamTts(o: SarvamOptions, text: string, lang: SpeechLang = "te-IN"): Promise<Buffer> {
+  const en = lang === "en-IN";
   const res = await call(o, "/text-to-speech", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       text,
-      language_code: "te-IN",
+      language_code: lang,
       model: o.ttsModel ?? "bulbul:v4-flash",
-      speaker: o.ttsSpeaker ?? "kavitha_te_conversation",
+      speaker: en ? (o.ttsSpeakerEn ?? DEFAULT_EN_SPEAKER) : (o.ttsSpeaker ?? "kavitha_te_conversation"),
       pace: 0.95,
       output_audio_codec: "mp3",
-      // Our lines already spell numbers out as Telugu words; do not let the service re-normalise them.
-      enable_preprocessing: false,
+      // Our Telugu lines already spell numbers out as Telugu words; do not let the service re-normalise them.
+      // The English lines carry digits ("2.8 mg/L"): Sarvam reads those out in English.
+      enable_preprocessing: en,
     }),
   });
   const body = (await res.json()) as { audios?: unknown };

@@ -387,7 +387,7 @@ test("Reset demo discards any paused or in-progress conversation, stops audio an
   const { readFileSync } = await import("node:fs");
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   // ...and forgets the conversation kept for a reload (item 16)
-  assert.match(app, /const resetDemo = \(\) => \{\s*convoSpeech\?\.pause\(\);\s*recognizer\.abort\(\);\s*speaker\?\.stop\(\);\s*setNav\(nav\.discard\);\s*clearConvo\(\);\s*return demo\(api\.resetDemo\);\s*\};/);
+  assert.match(app, /const resetDemo = \(\) => \{\s*convoSpeech\?\.pause\(\);\s*recognizer\.abort\(\);\s*voice\?\.stop\(\);\s*setNav\(nav\.discard\);\s*clearConvo\(\);\s*return demo\(api\.resetDemo\);\s*\};/);
   assert.match(app, /onResetDemo=\{resetDemo\}/);
   // the discarded conversation unmounts: its hook stops listening and speaking (as on any unmount)
   reset();

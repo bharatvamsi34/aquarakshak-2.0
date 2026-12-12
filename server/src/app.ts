@@ -206,7 +206,7 @@ export function createApp(deps: AppDeps) {
 
   // ---- Sarvam speech proxy (only when SARVAM_API_KEY is set) ----
   const sarvam = config.sarvamApiKey
-    ? { apiKey: config.sarvamApiKey, ttsModel: config.sarvamTtsModel, ttsSpeaker: config.sarvamTtsSpeaker, fetchImpl: deps.fetchImpl }
+    ? { apiKey: config.sarvamApiKey, ttsModel: config.sarvamTtsModel, ttsSpeaker: config.sarvamTtsSpeaker, ttsSpeakerEn: config.sarvamTtsSpeakerEn, fetchImpl: deps.fetchImpl }
     : null;
   const ttsCache = new TtsCache();
   const needKey = () => {
@@ -244,15 +244,18 @@ export function createApp(deps: AppDeps) {
   app.post("/api/speech/tts", async (req, res) => {
     const o = needKey();
     const text = (req.body as { text?: unknown })?.text;
+    // "en-IN": Judge view's English voice; anything else is Telugu, as before
+    const lang = speechLang((req.body as { lang?: unknown })?.lang);
     if (typeof text !== "string" || !text.trim()) throw new HttpError(400, "text is required");
     if (text.length > MAX_TTS_CHARS) throw new HttpError(413, `text longer than ${MAX_TTS_CHARS} characters`);
     // a line already spoken costs nothing: served from the cache without touching any limit
-    let audio = ttsCache.get(text);
+    const cacheKey = lang === "te-IN" ? text : `${lang}:${text}`;
+    let audio = ttsCache.get(cacheKey);
     if (!audio) {
       rateLimit(req, res);
       dailyCap();
-      audio = await sarvamTts(o, text);
-      ttsCache.set(text, audio);
+      audio = await sarvamTts(o, text, lang);
+      ttsCache.set(cacheKey, audio);
     }
     res.type("audio/mpeg").set("cache-control", "private, max-age=86400").send(audio);
   });

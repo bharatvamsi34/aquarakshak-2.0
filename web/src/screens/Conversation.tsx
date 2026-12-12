@@ -58,6 +58,15 @@ const VOICE_LABEL: Record<VoiceMode, string> = {
   none: "No Telugu voice on this device: please read the screen",
 };
 
+/** Judge view, mic set to English: the voice speaks each line's English. */
+const VOICE_LABEL_EN: Record<VoiceMode, string> = {
+  device: "Voice: English (this device's English voice)",
+  server: "Voice: English (Sarvam)",
+  clips: "Voice: recorded Telugu (no English voice on this device)",
+  "partial-clips": "Voice: recorded Telugu for numbers and key words (no English voice on this device)",
+  none: "No voice on this device: please read the screen",
+};
+
 export interface ConversationProps {
   ponds: PondOverview[];
   ctx: () => Ctx;
@@ -263,7 +272,7 @@ export function Conversation(p: ConversationProps) {
                 />
               )}
               <div className="voice-note en">
-                {VOICE_LABEL[p.speaker.mode()]}
+                {(micLang === "en" ? VOICE_LABEL_EN : VOICE_LABEL)[p.speaker.mode()]}
                 {p.speaker.note?.() ? ` · last sentence: recorded Telugu (device voice error: ${p.speaker.note?.()})` : ""}
               </div>
             </div>

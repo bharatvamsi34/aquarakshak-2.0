@@ -22,6 +22,7 @@ import { LocalSpeaker, loadManifest, voicesReady } from "./speech/speaker.ts";
 import type { Recognizer, Speaker } from "./speech/types.ts";
 import { SarvamRecognizer, SarvamSpeaker } from "./speech/sarvam.ts";
 import { FallbackRecognizer } from "./speech/fallback.ts";
+import { EnglishSpeaker } from "./speech/englishSpeaker.ts";
 
 const fromHash = (): nav.View => (window.location.hash === "#/record" ? { name: "record" } : { name: "home" });
 
@@ -151,11 +152,19 @@ export function App() {
     setNav((n) => nav.open(n, { key: Date.now(), mode, ...opts }));
 
   // The conversation's mic and voice, through a pause switch: while another tab shows, it neither listens nor speaks.
-  const speech = useRef({ recognizer, speaker });
-  speech.current = { recognizer, speaker };
+  // Judge view with the mic set to English: each line's English is spoken (device English voice, then Sarvam's);
+  // with Telugu, or outside Judge view, the voice is exactly the Telugu one
+  const englishSpeaker = useMemo(
+    () => (speaker ? new EnglishSpeaker(speaker, { sarvam: useSarvam, onFail: () => setTtsDown(true), onRecover: () => setTtsDown(false) }) : null),
+    [speaker, useSarvam],
+  );
+  const voice: Speaker | null = englishMic && englishSpeaker ? englishSpeaker : speaker;
+  const speech = useRef({ recognizer, speaker: voice });
+  speech.current = { recognizer, speaker: voice };
   // switching the mic's language stops any listening in progress, so the next tap listens in the new language
   const micLangCtx = useMemo(() => ({ lang: micLang, set: (l: "te" | "en") => {
     speech.current.recognizer.abort();
+    speech.current.speaker?.stop();
     setMicLang(l);
   } }), [micLang]); // eslint-disable-line react-hooks/exhaustive-deps
   const convoKey = navState.convo?.key ?? null;
@@ -174,7 +183,7 @@ export function App() {
   const resetDemo = () => {
     convoSpeech?.pause();
     recognizer.abort();
-    speaker?.stop();
+    voice?.stop();
     setNav(nav.discard);
     clearConvo();
     return demo(api.resetDemo);
@@ -262,7 +271,7 @@ export function App() {
             // the paused conversation is discarded without saving: its voice and mic stop, its saved copy is cleared
             convoSpeech?.pause();
             recognizer.abort();
-            speaker?.stop();
+            voice?.stop();
             clearConvo();
             setNav((n) => nav.startNew(n, Date.now(), selectedPondId, !!config?.brainKeySet && config?.brainFlow === "v2"));
           }}

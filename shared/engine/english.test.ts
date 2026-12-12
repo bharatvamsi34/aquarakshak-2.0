@@ -243,3 +243,23 @@ test("a full English conversation: a medicine question is refused, nothing is na
     }
   }
 });
+
+// ---------- commit four: English spoken replies ----------
+
+import { checkLinkEn, checkTurn, LINK_EN_FALLBACK, type TurnRule } from "../brain/turn.ts";
+
+test("the AI's English linking sentence passes the same checks as its Telugu one, or a plain acknowledgement is used", () => {
+  for (const ok of ["Oh, I see.", "Okay, you said the prawns are dying.", "I understand, the feed was left over."]) assert.equal(checkLinkEn(ok), null, ok);
+  for (const [bad, why] of [
+    ["Oxygen is 2.8, that is low.", "number"], ["You gave twenty kilos.", "number"], ["Okay, the west pond.", "pond"],
+    ["Give them some antibiotics.", "medicine"], ["It may be white spot.", "medicine"], ["Is it bad?", "question"],
+    ["The pond looks healthy.", "health"], ["This is urgent.", "health"], ["Use a probiotic dose.", "medicine"],
+  ] as const) assert.equal(checkLinkEn(bad), why, bad);
+  const notes: TurnRule[] = [];
+  const t = { kind: "problem", pond: "pond-2", symptoms: ["mortality"], sinceDays: null, feedKg: null, feedLeft: null, tested: null, readings: [], yesNo: null, cannotMeasure: null, steps: [], question: null, linkTe: "అయ్యో, అర్థమైంది.", linkEn: "Oh no, it may be white spot." } as const;
+  const c = checkTurn(t as never, "pond two prawns are dying", ctx.ponds, ctx, notes);
+  assert.deepEqual(c.link, { te: "అయ్యో, అర్థమైంది.", en: LINK_EN_FALLBACK }, "the Telugu line is kept; the English one is replaced");
+  assert.ok(notes.includes("link_en_failed"));
+  const good = checkTurn({ ...t, linkEn: "Oh, I see." } as never, "pond two prawns are dying", ctx.ponds, ctx, []);
+  assert.deepEqual(good.link, { te: "అయ్యో, అర్థమైంది.", en: "Oh, I see." });
+});

@@ -157,3 +157,25 @@ test("Judge view's English mic: when English speech-to-text fails, the route fai
     assert.equal(en.status, 503);
   });
 });
+
+test("Judge view's English voice: lang en-IN asks Sarvam for English with an English persona; Telugu is sent exactly as before", async () => {
+  const sent: Record<string, unknown>[] = [];
+  const fake: typeof fetch = async (_url, init) => {
+    sent.push(JSON.parse(String(init?.body)));
+    return new Response(JSON.stringify({ audios: [Buffer.from("ID3-fake-mp3").toString("base64")] }), { status: 200 });
+  };
+  await withApp(FAKE_KEY, fake, async (base) => {
+    const post = (body: object) => vfetch(base + "/api/speech/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    assert.equal((await post({ text: "Okay." })).status, 200);
+    assert.equal((await post({ text: "Okay.", lang: "en-IN" })).status, 200);
+    await post({ text: "Okay.", lang: "en-IN" });
+    await post({ text: "Okay.", lang: "fr-FR" });
+    assert.equal(sent.length, 2, "Telugu and English are cached apart; an unknown language is Telugu (already cached)");
+    assert.deepEqual([sent[0].language_code, sent[0].speaker, sent[0].enable_preprocessing], ["te-IN", "kavitha_te_conversation", false]);
+    assert.deepEqual([sent[1].language_code, sent[1].speaker, sent[1].enable_preprocessing], ["en-IN", "simran_en_customer", true]);
+  });
+  // SARVAM_TTS_SPEAKER_EN chooses another English voice
+  const config = { ...loadConfig({ SARVAM_API_KEY: FAKE_KEY, SARVAM_TTS_SPEAKER_EN: "neha_en_customer" }), webDist: "does-not-exist" };
+  assert.equal(config.sarvamTtsSpeakerEn, "neha_en_customer");
+  assert.equal(loadConfig({}).sarvamTtsSpeakerEn, undefined);
+});

@@ -11,6 +11,8 @@ export interface ServerConfig {
   sarvamApiKey: string | null;
   sarvamTtsModel?: string;
   sarvamTtsSpeaker?: string;
+  /** Judge view's English voice (SARVAM_TTS_SPEAKER_EN); default simran_en_customer. */
+  sarvamTtsSpeakerEn?: string;
   speechProvider: "browser" | "sarvam";
   /** Local clip recording (npm run record). Off in Docker. */
   recorder: boolean;
@@ -56,6 +58,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] 
     sarvamApiKey: key,
     sarvamTtsModel: env.SARVAM_TTS_MODEL?.trim() || undefined,
     sarvamTtsSpeaker: env.SARVAM_TTS_SPEAKER?.trim() || undefined,
+    sarvamTtsSpeakerEn: env.SARVAM_TTS_SPEAKER_EN?.trim() || undefined,
     speechProvider,
     recorder: argv.includes("--recorder"),
     clipsDir: env.CLIPS_DIR || resolve("web", "public", "audio", "te"),
