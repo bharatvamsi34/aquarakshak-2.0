@@ -1,20 +1,18 @@
 // Brain v2: the daily entry on the server. Re-checked like every other save; it lands in the feed log and readings.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { AddressInfo } from "node:net";
 import { openDb } from "./db.ts";
 import { createApp } from "./app.ts";
 import { loadConfig } from "./config.ts";
 import type { DiaryItem } from "../../shared/types.ts";
+import { listenForTest } from "./test-visitor.ts";
 
 const A = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
 async function serve() {
   const db = openDb(":memory:");
   const { app, stop } = createApp({ db, config: { ...loadConfig({}), webDist: "does-not-exist" } });
-  const server = app.listen(0);
-  await new Promise((r) => server.once("listening", r));
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const { server, base } = await listenForTest(app);
   const call = (path: string, body?: unknown) =>
     fetch(base + path, { method: body === undefined ? "GET" : "POST", headers: { "content-type": "application/json", "x-visitor-id": A }, body: body === undefined ? undefined : JSON.stringify(body) });
   return { call, close: () => (stop(), server.close()) };

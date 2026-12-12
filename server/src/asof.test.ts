@@ -1,10 +1,9 @@
 // After the demo date is moved back, a conversation reads back each pond's latest records as of the selected
 // date: a record dated after it is left out (it still shows, marked later-dated, on Home and in the diary).
-import { vfetch } from "./test-visitor.ts";
+import { vfetch, listenForTest } from "./test-visitor.ts";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { openDb } from "./db.ts";
 import { createApp } from "./app.ts";
@@ -20,9 +19,7 @@ const DAY = 86_400_000;
 
 before(async () => {
   const { app } = createApp({ db: openDb(":memory:"), config: { ...loadConfig({}), webDist: "does-not-exist" }, realNow: () => REAL_NOW });
-  server = app.listen(0);
-  await new Promise((r) => server.once("listening", r));
-  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  ({ server, base } = await listenForTest(app));
 });
 after(() => server.close());
 

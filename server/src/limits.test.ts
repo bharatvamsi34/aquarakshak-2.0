@@ -5,13 +5,13 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AddressInfo } from "node:net";
 import { openDb, type Db } from "./db.ts";
 import { createApp } from "./app.ts";
 import { loadConfig } from "./config.ts";
 import { audioSeconds } from "./audio.ts";
 import { DEFAULT_DAILY_CAP, ipKey, msUntilIstMidnight, PER_IP, PER_VISITOR, usedToday } from "./limits.ts";
 import { MAX_STT_SECONDS, MAX_TTS_CHARS } from "../../shared/speech/limits.ts";
+import { listenForTest } from "./test-visitor.ts";
 
 const T0 = Date.parse("2026-11-30T04:30:00.000Z"); // 10 am IST
 const MIN = 60_000;
@@ -68,14 +68,12 @@ async function start(opts: { cap?: number; trustProxy?: number; db?: Db; now?: (
   if (opts.trustProxy) env.TRUST_PROXY = String(opts.trustProxy);
   const db = opts.db ?? openDb(":memory:");
   const { app, stop } = createApp({ db, config: { ...loadConfig(env), webDist: "does-not-exist" }, fetchImpl: fake, realNow: opts.now ?? (() => T0) });
-  const server = app.listen(0);
-  await new Promise((r) => server.once("listening", r));
+  const { server, base } = await listenForTest(app);
   const close = () => {
     stop();
     server.close();
   };
   stops.push(close);
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const stt = (visitor: string, body: Uint8Array = WEBM_2S, headers: Record<string, string> = {}) =>
     fetch(base + "/api/speech/stt", { method: "POST", headers: { "content-type": "audio/webm;codecs=opus", "x-visitor-id": visitor, ...headers }, body: new Uint8Array(body) });
   const tts = (visitor: string, text: string, headers: Record<string, string> = {}) =>

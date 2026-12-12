@@ -1,7 +1,6 @@
-import { vfetch } from "./test-visitor.ts";
+import { vfetch, listenForTest } from "./test-visitor.ts";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { openDb } from "./db.ts";
 import { createApp } from "./app.ts";
@@ -16,9 +15,7 @@ before(async () => {
   const db = openDb(":memory:");
   const config = { ...loadConfig({}), webDist: "does-not-exist" };
   const { app } = createApp({ db, config });
-  server = app.listen(0);
-  await new Promise((r) => server.once("listening", r));
-  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  ({ server, base } = await listenForTest(app));
 });
 after(() => server.close());
 

@@ -1,11 +1,10 @@
 // The AI brain's server side, with a fake model client: no key and no network needed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { AddressInfo } from "node:net";
 import { openDb } from "./db.ts";
 import { createApp } from "./app.ts";
 import { loadConfig, type ServerConfig } from "./config.ts";
-import { vfetch } from "./test-visitor.ts";
+import { vfetch, listenForTest } from "./test-visitor.ts";
 import { usedToday } from "./limits.ts";
 import { BrainError, openAiClient, type BrainClient, type BrainRequest } from "./brain/client.ts";
 
@@ -17,9 +16,7 @@ async function serve(over: Partial<ServerConfig> = {}, brainClient?: BrainClient
   const db = openDb(":memory:");
   const config = { ...loadConfig({}), webDist: "does-not-exist", ...over };
   const { app, stop } = createApp({ db, config, brainClient });
-  const server = app.listen(0);
-  await new Promise((r) => server.once("listening", r));
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const { server, base } = await listenForTest(app);
   const ask = (body: unknown, visitor?: string) =>
     vfetch(base + "/api/brain/understand", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, visitor);
   const close = () => {

@@ -1,13 +1,13 @@
 // Stage three on the server, with a fake model: the switch, the allowed list, the checks, one retry, the time limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { AddressInfo } from "node:net";
 import { openDb } from "./db.ts";
 import { createApp } from "./app.ts";
 import { loadConfig, type ServerConfig } from "./config.ts";
 import type { BrainClient, BrainRequest } from "./brain/client.ts";
 import { reword } from "./brain/reword.ts";
 import type { AppConfig } from "../../shared/types.ts";
+import { listenForTest } from "./test-visitor.ts";
 
 const A = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
@@ -31,9 +31,7 @@ async function serve(over: Partial<ServerConfig>, brainClient?: BrainClient) {
   const db = openDb(":memory:");
   const config = { ...loadConfig({}), webDist: "does-not-exist", ...over };
   const { app, stop } = createApp({ db, config, brainClient });
-  const server = app.listen(0);
-  await new Promise((r) => server.once("listening", r));
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const { server, base } = await listenForTest(app);
   const call = (path: string, body?: unknown) =>
     fetch(base + path, { method: body === undefined ? "GET" : "POST", headers: { "content-type": "application/json", "x-visitor-id": A }, body: body === undefined ? undefined : JSON.stringify(body) });
   return { call, close: () => (stop(), server.close()) };

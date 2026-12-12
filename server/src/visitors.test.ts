@@ -5,13 +5,13 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AddressInfo } from "node:net";
 import { DatabaseSync } from "node:sqlite";
 import { openDb, type Db } from "./db.ts";
 import { createApp } from "./app.ts";
 import { loadConfig } from "./config.ts";
 import { ensureVisitor, IDLE_MS, purgeIdleVisitors } from "./visitors.ts";
 import type { AppConfig, Concern, DiaryItem, PondOverview } from "../../shared/types.ts";
+import { listenForTest } from "./test-visitor.ts";
 
 const A = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const B = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
@@ -23,13 +23,11 @@ after(() => stops.forEach((s) => s()));
 
 async function start(db: Db = openDb(":memory:"), now: () => number = () => T0) {
   const { app, stop } = createApp({ db, config: { ...loadConfig({}), webDist: "does-not-exist" }, realNow: now });
-  const server = app.listen(0);
-  await new Promise((r) => server.once("listening", r));
+  const { server, base } = await listenForTest(app);
   stops.push(() => {
     stop();
     server.close();
   });
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const call = (visitor: string | null, path: string, init: RequestInit = {}) =>
     fetch(base + path, { ...init, headers: { "content-type": "application/json", ...(visitor !== null ? { "x-visitor-id": visitor } : {}) } });
   const get = async <T>(v: string, path: string) => (await call(v, path)).json() as Promise<T>;

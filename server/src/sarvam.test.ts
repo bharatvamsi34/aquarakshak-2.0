@@ -1,9 +1,8 @@
 // Sarvam is tested against a stand-in for the network: no key and no internet needed.
-import { vfetch } from "./test-visitor.ts";
+import { vfetch, listenForTest } from "./test-visitor.ts";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import type { AddressInfo } from "node:net";
 import { openDb } from "./db.ts";
 import { createApp } from "./app.ts";
 import { loadConfig } from "./config.ts";
@@ -16,10 +15,9 @@ const MP3 = new Uint8Array(readFileSync(new URL("../../web/public/audio/te/q_sav
 async function withApp(key: string | null, fetchImpl: typeof fetch, fn: (base: string) => Promise<void>) {
   const config = { ...loadConfig(key ? { SARVAM_API_KEY: key } : {}), webDist: "does-not-exist" };
   const { app } = createApp({ db: openDb(":memory:"), config, fetchImpl });
-  const server = app.listen(0);
-  await new Promise((r) => server.once("listening", r));
+  const { server, base } = await listenForTest(app);
   try {
-    await fn(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+    await fn(base);
   } finally {
     server.close();
   }

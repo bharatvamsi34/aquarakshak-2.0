@@ -1,10 +1,9 @@
 // Fixes from the live next-day follow-up test on Android (29 Nov 2026): one test per finding.
 // Findings 1, 2 and 3 run the real state machine against the real server; 5 checks the diary;
 // 4 (device voice) is in web/src/speech/speaker.browser.test.ts.
-import { vfetch } from "./test-visitor.ts";
+import { vfetch, listenForTest } from "./test-visitor.ts";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { openDb } from "./db.ts";
 import { createApp } from "./app.ts";
@@ -21,9 +20,7 @@ const REAL_NOW = Date.parse("2026-11-29T13:30:00.000Z");
 
 before(async () => {
   const { app } = createApp({ db: openDb(":memory:"), config: { ...loadConfig({}), webDist: "does-not-exist" }, realNow: () => REAL_NOW });
-  server = app.listen(0);
-  await new Promise((r) => server.once("listening", r));
-  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  ({ server, base } = await listenForTest(app));
 });
 after(() => server.close());
 

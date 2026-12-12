@@ -3,20 +3,19 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AddressInfo } from "node:net";
 import { openDb } from "./db.ts";
 import { createApp } from "./app.ts";
 import { loadConfig } from "./config.ts";
 import { CLIPS } from "../../shared/speech/lines.ts";
+import { listenForTest } from "./test-visitor.ts";
 
 async function withServer(recorder: boolean, fn: (base: string, dir: string) => Promise<void>) {
   const dir = mkdtempSync(join(tmpdir(), "clips-"));
   const config = { ...loadConfig({}), webDist: join(dir, "no-dist"), clipsDir: dir, recorder };
   const { app } = createApp({ db: openDb(":memory:"), config });
-  const server = app.listen(0);
-  await new Promise((r) => server.once("listening", r));
+  const { server, base } = await listenForTest(app);
   try {
-    await fn(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, dir);
+    await fn(base, dir);
   } finally {
     server.close();
     rmSync(dir, { recursive: true, force: true });
