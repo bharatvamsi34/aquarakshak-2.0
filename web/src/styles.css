@@ -737,6 +737,8 @@ input { font: inherit; color: inherit; }
    ===================================================================================================== */
 .judge .line > .en { order: 1; font-size: var(--fs-body); color: var(--ink); }
 .judge .line > [lang="te"] { order: 2; font-size: var(--fs-note); color: var(--muted); font-weight: 400; }
+/* Judge view with the mic in English: English only, no Telugu line under it (the farmer's own words stay) */
+.app-root.judge.english-only [lang="te"]:not(.said):not(.farmer-words) { display: none !important; }
 /* the hand-written English meaning of a demo-data technician step: under the Telugu words */
 .judge .line > .en.meaning { order: 2; font-size: var(--fs-body); color: var(--ink); }
 .judge .line > .reworded-mark { order: 3; }

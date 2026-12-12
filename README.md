@@ -193,7 +193,9 @@ large with the Telugu small underneath.
 **Built for Telugu-speaking farmers. Don't speak Telugu? Switch the mic to English, type in English, or tap a sample
 answer.** The typing box says "Type in Telugu or English".
 
-- **English mic (Judge view only).** A small switch beside the mic chooses Telugu (the default) or English. English
+- **English mic (Judge view only).** In Judge view the mic and the voice are English by default, and the screen shows
+  English only, with no Telugu line under it. A small switch under the Home mic chooses Telugu instead, to demo
+  Telugu speech with English labels; the Telugu line then shows under the English again. English
   sends the recording to Sarvam as Indian English through the same server route (`/api/speech/stt?lang=en-IN`), or
   to the browser's English recognition without a Sarvam key. Everything after that is the same: the same brain, the
   same checks, every number read back, nothing saved without a clear yes ("uh huh", "maybe" or "I think so" never
@@ -203,7 +205,7 @@ answer.** The typing box says "Type in Telugu or English".
 - **English replies (Judge view, mic set to English).** The app speaks each line's English instead of its Telugu:
   the device's English voice first (Indian English if there is one), then Sarvam's English voice
   (`SARVAM_TTS_SPEAKER_EN`, default `simran_en_customer`), then the usual Telugu voice as a last resort. The screen
-  is unchanged: English, with the Telugu line under it. Only code's own English is spoken: a line the AI reworded is
+  shows English only. Only code's own English is spoken: a line the AI reworded is
   spoken as the fixed line it replaced, and the AI's English linking sentence passes the same checks as the Telugu one
   (no number, pond, medicine, dose, disease or verdict) or "Okay, I understand." is used. With the mic set to Telugu,
   nothing changes.

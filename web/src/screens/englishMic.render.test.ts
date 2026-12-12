@@ -1,4 +1,4 @@
-// Judge view's mic switch: Telugu (the default) or English, beside the mic. Outside Judge view nothing changes.
+// Judge view's mic switch, on Home only: English (the default in Judge view) or Telugu. Outside Judge view nothing changes.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -42,25 +42,26 @@ test("Home: the switch is beside the big mic in Judge view; the farmer's Home is
   assert.doesNotMatch(home(false, "en"), /mic-lang/);
 });
 
-test("the mic's language: Telugu unless Judge view is on and English was chosen; remembered per visitor, Telugu by default", () => {
+test("the mic's language: English by default in Judge view, Telugu if chosen there, always Telugu outside it; remembered per visitor", () => {
   assert.equal(effectiveMicLang(false, "en"), "te");
   assert.equal(effectiveMicLang(false, "te"), "te");
   assert.equal(effectiveMicLang(true, "te"), "te");
   assert.equal(effectiveMicLang(true, "en"), "en");
   const m = new Map<string, string>();
   const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+  assert.equal(loadMicLang(store, "v1"), "en", "English by default (in Judge view)");
+  saveMicLang("te", store, "v1");
+  assert.equal(m.get(micLangKey("v1")), "te");
   assert.equal(loadMicLang(store, "v1"), "te");
-  saveMicLang("en", store, "v1");
-  assert.equal(m.get(micLangKey("v1")), "en");
-  assert.equal(loadMicLang(store, "v1"), "en");
-  assert.equal(loadMicLang(store, "v2"), "te", "another visitor starts in Telugu");
-  assert.equal(loadMicLang(null, "v1"), "te", "no storage: Telugu");
+  assert.equal(loadMicLang(store, "v2"), "en", "another visitor starts in English");
+  assert.equal(loadMicLang(null, "v1"), "en", "no storage: English");
+  // the farmer's view is always Telugu, whatever the default
+  assert.equal(effectiveMicLang(false, loadMicLang(store, "v2")), "te");
 });
 
-test("the conversation screen: the switch sits in the mic row, and the mic's label and status follow the language", () => {
+test("the conversation screen has no language switch (it is on Home only); the mic's label and status follow the language", () => {
   const c = read("./Conversation.tsx");
-  const row = c.slice(c.indexOf('<div className="mic-row">'), c.indexOf('<div className="type-row">'));
-  assert.ok(row.indexOf("mic-mid") < row.indexOf("<MicLangSwitch />"), "beside the mic");
+  assert.ok(!c.includes("MicLangSwitch"), "no switch on the conversation screen");
   assert.match(c, /judge \? \(micLang === "en" \? "Speak in English" : "Speak in Telugu"\) : "Speak"/);
   assert.match(c, /`Tap the mic and speak \$\{micLang === "en" \? "English" : "Telugu"\}`/);
   // English speech-to-text failed: after the same retry line, the typing box opens
@@ -89,4 +90,13 @@ test("App: English replies are spoken only when the mic is set to English in Jud
   const c = read("./Conversation.tsx");
   assert.match(c, /<span lang="te">\{currentQ\.te\}<\/span>\s*<span className="en">\{currentQ\.en\}<\/span>/);
   assert.match(c, /\(micLang === "en" \? VOICE_LABEL_EN : VOICE_LABEL\)\[p\.speaker\.mode\(\)\]/);
+});
+
+test("Judge view with the mic in English shows English only: the Telugu lines are hidden; with Telugu chosen they show as before", () => {
+  const a = read("../App.tsx");
+  assert.match(a, /\$\{englishMic \? "english-only" : ""\}/);
+  const css = read("../styles.css");
+  assert.match(css, /\.app-root\.judge\.english-only \[lang="te"\]:not\(\.said\):not\(\.farmer-words\) \{ display: none !important; \}/);
+  // english-only needs Judge view and English: the farmer's view never gets it
+  assert.match(a, /const englishMic = effectiveMicLang\(judge, micLang\) === "en";/);
 });

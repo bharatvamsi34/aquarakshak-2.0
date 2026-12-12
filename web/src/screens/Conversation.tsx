@@ -8,7 +8,7 @@ import { isRetry, judgeSamples } from "../conversation/judgeSamples.ts";
 import { cannotListen, type Line } from "../../../shared/speech/lines.ts";
 import { useConversation, type Snapshot, type Source, type Turn } from "../conversation/useConversation.ts";
 import { GuidancePanel } from "../components/GuidancePanel.tsx";
-import { BrainPanel, MicLangSwitch, NaturalVoicePanel, REWORD_OUTCOME_EN, RETRY_HINT, VoiceNotice } from "../components/Judge.tsx";
+import { BrainPanel, NaturalVoicePanel, REWORD_OUTCOME_EN, RETRY_HINT, VoiceNotice } from "../components/Judge.tsx";
 import { ChatIcon, CloseIcon, KeyboardIcon, LogoIcon, MicIcon, PauseIcon, PencilIcon, PlayIcon, StopIcon, TapIcon } from "../components/Icons.tsx";
 import { explainBrain } from "../../../shared/brain/explain.ts";
 import { useJudge, useMicLang } from "../judge.ts";
@@ -392,7 +392,6 @@ export function Conversation(p: ConversationProps) {
               >
                 {c.status === "listening" ? <StopIcon size={20} /> : <MicIcon size={24} />}
               </button>
-              <MicLangSwitch />
               <div className={`mic-status ${c.paused ? "paused" : micState}`} role="status">
                 <span lang="te">{statusTe}</span>
                 <span className="en">{statusEn}</span>

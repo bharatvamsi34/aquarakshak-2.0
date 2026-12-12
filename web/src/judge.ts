@@ -53,16 +53,19 @@ export const useJudge = () => useContext(JudgeContext);
 
 // ---------- the mic's language (Judge view only) ----------
 
-/** Judge view's mic switch: Telugu (the default) or English. Outside Judge view the mic is always Telugu. */
+/**
+ * Judge view's mic switch, on the Home screen: English (the default in Judge view) or Telugu. Outside Judge view the
+ * mic and the voice are always Telugu.
+ */
 export type MicLang = "te" | "en";
 export const micLangKey = (visitor: string) => `aquarakshak.miclang.${visitor}`;
 
-/** Telugu unless this visitor chose English. */
+/** English unless this visitor chose Telugu (it only takes effect in Judge view). */
 export function loadMicLang(store: Store | null = storage(), visitor = visitorId()): MicLang {
   try {
-    return store?.getItem(micLangKey(visitor)) === "en" ? "en" : "te";
+    return store?.getItem(micLangKey(visitor)) === "te" ? "te" : "en";
   } catch {
-    return "te";
+    return "en";
   }
 }
 
@@ -88,7 +91,7 @@ export function useMicLangToggle(): [MicLang, (l: MicLang) => void] {
 /** The language the mic listens in: English only when Judge view is on and English was chosen. */
 export const effectiveMicLang = (judge: boolean, lang: MicLang): MicLang => (judge && lang === "en" ? "en" : "te");
 
-export const MicLangContext = createContext<{ lang: MicLang; set: (l: MicLang) => void }>({ lang: "te", set: () => {} });
+export const MicLangContext = createContext<{ lang: MicLang; set: (l: MicLang) => void }>({ lang: "en", set: () => {} });
 /** The mic's language now: Telugu outside Judge view, whatever was chosen. */
 export const useMicLang = () => {
   const judge = useJudge();

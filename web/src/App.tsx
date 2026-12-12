@@ -212,7 +212,7 @@ export function App() {
   return (
     <JudgeContext.Provider value={judge}>
     <MicLangContext.Provider value={micLangCtx}>
-    <div className={`app-root ${judge ? "judge" : ""} ${showingConvo ? "in-convo" : ""}`}>
+    <div className={`app-root ${judge ? "judge" : ""} ${englishMic ? "english-only" : ""} ${showingConvo ? "in-convo" : ""}`}>
       <header className="topbar">
         {/* In a conversation the tabs are hidden: this goes back to Home, and an unfinished conversation stays paused */}
         {showingConvo && (
