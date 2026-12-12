@@ -5,6 +5,7 @@
 // The answer is shape-checked here (parseTurn) and checked again against the farmer's words by the engine.
 
 import type { Db } from "../db.ts";
+import { settleQuestion } from "../../../shared/brain/answers.ts";
 import type { Param, Pond } from "../../../shared/types.ts";
 import type { AskRecord } from "../../../shared/brain/memory.ts";
 import { parseTurn, TURN_SCHEMA, type Turn } from "../../../shared/brain/turn.ts";
@@ -112,9 +113,12 @@ export function turnUser(input: TurnInput, ponds: Pond[], records: unknown): str
 }
 
 /** The records a question needs, computed by code from the model's pick: kind, param and ponds. */
-export function questionRecords(db: Db, v: string, ponds: Pond[], today: string, q: Turn["question"]): AskRecord[] {
-  if (!q) return [];
-  const mine = q.ponds.filter((id) => ponds.some((p) => p.id === id));
+export function questionRecords(db: Db, v: string, ponds: Pond[], today: string, q0: Turn["question"], text = ""): AskRecord[] {
+  if (!q0) return [];
+  // "compare both ponds": the latest oxygen of every pond asked about, or of all of them (live testing, fix 6)
+  const q = settleQuestion(q0, text);
+  const named = q.ponds.filter((id) => ponds.some((p) => p.id === id));
+  const mine = q.kind === "compare" && named.length < 2 ? ponds.map((p) => p.id) : named;
   const all = askCandidates(db, v, ponds);
   if (q.param && mine.length) {
     const param: Param = q.param;
@@ -145,5 +149,5 @@ export async function readTurn(client: BrainClient, db: Db, v: string, ponds: Po
   }
   const turn = parseTurn(json);
   if (!turn) throw new BrainError("empty", "AI brain answer had the wrong shape");
-  return { turn, records: turn.kind === "question" ? questionRecords(db, v, ponds, today, turn.question) : [] };
+  return { turn, records: turn.kind === "question" ? questionRecords(db, v, ponds, today, turn.question, input.text) : [] };
 }

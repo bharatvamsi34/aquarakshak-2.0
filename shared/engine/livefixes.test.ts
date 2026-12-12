@@ -320,3 +320,42 @@ test("fix 5: a correction that gives a new time takes it; the problem flow keeps
   const e = run(v2.step, v2.start(ctx, { mode: "emergency" }), [heard("prawns in pond 2 not eating, oxygen was five point four this morning"), heard("no, the oxygen was four point six")]);
   assert.match(said(e[2]), /4\.6 mg\/L, this morning/);
 });
+
+// ---------- fix 6: "compare both ponds" compares the latest oxygen ----------
+
+import { answerLines } from "../brain/answers.ts";
+import type { AskRecord } from "../brain/memory.ts";
+
+const RECS: AskRecord[] = [
+  { id: "r:1", pondId: "pond-1", at: "2026-12-11T00:30:00.000Z", kind: "reading", param: "do", value: 5.1, unit: "mg/L" },
+  { id: "r:2", pondId: "pond-2", at: "2026-12-11T00:30:00.000Z", kind: "reading", param: "do", value: 3.6, unit: "mg/L" },
+  { id: "r:3", pondId: "pond-2", at: "2026-12-10T00:30:00.000Z", kind: "reading", param: "do", value: 4.4, unit: "mg/L" },
+];
+const Q = (over: Record<string, unknown> = {}) => ({ kind: "compare", param: null, ponds: ["pond-1", "pond-2"], recordIds: [], ...over }) as never;
+
+test("fix 6 (the bug): 'Compare both ponds' compares the latest oxygen, as 'which pond has lower oxygen' does", () => {
+  const ref = answerLines(Q({ param: "do" }), RECS, "which pond has lower oxygen", ctx).map((l) => l.en);
+  for (const [text, q] of [
+    ["Compare both ponds", Q()],
+    ["compare the ponds", Q({ ponds: [] })],
+    ["రెండు చెరువులను పోల్చండి", Q()],
+  ] as const) {
+    const lines = answerLines(q, RECS, text, ctx);
+    assert.deepEqual(lines.map((l) => l.en), ref, text);
+    assert.ok(!lines.some((l) => l.id === "ask_no_record"), text);
+    assert.ok(lines.some((l) => l.id === "v2_compare_lower"), text);
+  }
+  assert.match(ref.join(" "), /Pond 2 West/);
+});
+
+test("fix 6: in the conversation, 'Compare both ponds' answers with both ponds' oxygen", () => {
+  const first = v2.start(ctx, { mode: "ask", pondId: null } as never);
+  const r = v2.step(first.session, { type: "heard", text: "Compare both ponds", turn: { turn: T({ kind: "question", question: Q() }), records: RECS } } as Input, ctx);
+  const en = said(r);
+  assert.match(en, /Pond 1 East/);
+  assert.match(en, /Pond 2 West/);
+  assert.match(en, /lower in Pond 2 West/);
+  assert.ok(!en.includes("the records have nothing on this"), en);
+  // a comparison that names what to compare is unchanged; feed is not turned into oxygen
+  assert.ok(!answerLines(Q(), RECS, "compare the feed in both ponds", ctx).some((l) => l.id === "v2_compare_lower"));
+});

@@ -4,6 +4,7 @@
 // read for the pond it was given for (askAnswer in memory.ts).
 
 import type { Param, Unit } from "../types.ts";
+import { hasAny, normalize } from "../nlu/text.ts";
 import type { Ctx } from "../engine/conversation.ts";
 import type { TurnQuestion } from "./turn.ts";
 import { askAnswer, type AskRecord } from "./memory.ts";
@@ -65,8 +66,25 @@ export function trendLines(p: PondName, param: Param, recs: ReadingRec[], today:
   ];
 }
 
+const COMPARE_WORDS = ["compare", "comparison", "both ponds", "difference between", "పోల్చ", "పోలిక", "రెండు చెరువుల"];
+const FEED_WORDS = ["feed", "మేత"];
+
+/**
+ * A request to compare the ponds that does not name what to compare ("Compare both ponds") compares the latest
+ * oxygen, as "which pond has lower oxygen" does (live testing, fix 6). Decided by code from the words and the AI's
+ * kind; a comparison of feed is left as it is.
+ */
+export function settleQuestion(q: TurnQuestion, text: string): TurnQuestion {
+  if (q.param) return q;
+  const norm = normalize(text);
+  const compare = q.kind === "compare" || hasAny(norm, COMPARE_WORDS);
+  if (!compare || hasAny(norm, FEED_WORDS)) return q;
+  return { ...q, kind: "compare", param: "do" };
+}
+
 /** The answer, in fixed sentences, from the records the server fetched for the AI's pick. */
-export function answerLines(q: TurnQuestion, records: AskRecord[], text: string, ctx: Ctx): Line[] {
+export function answerLines(q0: TurnQuestion, records: AskRecord[], text: string, ctx: Ctx): Line[] {
+  const q = settleQuestion(q0, text);
   const mine = (id: string) => ctx.ponds.find((p) => p.id === id) ?? null;
   const asked = q.ponds.map(mine).filter((p): p is NonNullable<typeof p> => !!p);
   const recs = records.filter((r) => mine(r.pondId) && (!asked.length || asked.some((p) => p.id === r.pondId)));
