@@ -64,9 +64,12 @@ export class BrowserRecognizer implements Recognizer {
   private aborted = false;
   private quickEnds = 0;
   readonly continuous: boolean;
+  /** te-IN for farmers; en-IN only for Judge view's English mic. */
+  readonly lang: "te-IN" | "en-IN";
 
-  constructor(opts: { continuous?: boolean } = {}) {
+  constructor(opts: { continuous?: boolean; lang?: "te-IN" | "en-IN" } = {}) {
     this.continuous = opts.continuous ?? !/Android/i.test(navigator.userAgent);
+    this.lang = opts.lang ?? "te-IN";
   }
 
   get phase(): Phase {
@@ -98,7 +101,7 @@ export class BrowserRecognizer implements Recognizer {
     return new Promise<ListenResult>((resolve) => {
       const rec = new C();
       this.rec = rec;
-      rec.lang = "te-IN";
+      rec.lang = this.lang;
       rec.interimResults = true;
       rec.maxAlternatives = 1;
       rec.continuous = this.continuous;

@@ -193,6 +193,14 @@ large with the Telugu small underneath.
 **Built for Telugu-speaking farmers. Don't speak Telugu? Switch the mic to English, type in English, or tap a sample
 answer.** The typing box says "Type in Telugu or English".
 
+- **English mic (Judge view only).** A small switch beside the mic chooses Telugu (the default) or English. English
+  sends the recording to Sarvam as Indian English through the same server route (`/api/speech/stt?lang=en-IN`), or
+  to the browser's English recognition without a Sarvam key. Everything after that is the same: the same brain, the
+  same checks, every number read back, nothing saved without a clear yes ("uh huh", "maybe" or "I think so" never
+  confirm), impossible values refused, medicine and disease questions refused. If English speech-to-text fails or
+  times out, the app gives the same "please say it again" line as in Telugu and opens the typing box. Outside Judge
+  view the mic is always Telugu.
+
 - **Sample answers at every step** of every conversation: the main flow, the follow-up and After the call, as well as
   Home, today's entry, questions and the checklist. Each sample shows the Telugu phrase with its English meaning, and
   its label says where it leads. For example, "Pond 2: prawns dying, oxygen 2.8 (urgent)" leads to the urgent

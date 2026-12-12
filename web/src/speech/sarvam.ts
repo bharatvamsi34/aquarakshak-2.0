@@ -17,6 +17,12 @@ export class SarvamRecognizer implements Recognizer {
   private stream: MediaStream | null = null;
   private discard = false;
   private inFlight = false;
+  /** te-IN for farmers; en-IN only for Judge view's English mic (the same server route, with ?lang=en-IN). */
+  readonly lang: "te-IN" | "en-IN";
+
+  constructor(opts: { lang?: "te-IN" | "en-IN" } = {}) {
+    this.lang = opts.lang ?? "te-IN";
+  }
 
   busy(): boolean {
     return this.inFlight && this.rec === null;
@@ -57,7 +63,7 @@ export class SarvamRecognizer implements Recognizer {
   async transcribe(blob: Blob): Promise<ListenResult> {
     let res: Response;
     try {
-      res = await fetch("/api/speech/stt", { method: "POST", headers: withVisitor({ "content-type": blob.type || "audio/webm" }), body: blob });
+      res = await fetch(this.lang === "en-IN" ? "/api/speech/stt?lang=en-IN" : "/api/speech/stt", { method: "POST", headers: withVisitor({ "content-type": blob.type || "audio/webm" }), body: blob });
     } catch {
       return { ok: false, reason: navigator.onLine ? "network" : "offline" };
     }

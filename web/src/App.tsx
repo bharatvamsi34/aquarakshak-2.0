@@ -14,7 +14,7 @@ import { clearConvo, loadConvo, storeConvo } from "./conversation/saved.ts";
 import * as nav from "./nav.ts";
 import { JudgeToggle } from "./components/Judge.tsx";
 import { ChevronLeftIcon, LogoIcon } from "./components/Icons.tsx";
-import { JudgeContext, useJudgeToggle } from "./judge.ts";
+import { effectiveMicLang, JudgeContext, MicLangContext, useJudgeToggle, useMicLangToggle } from "./judge.ts";
 import { Diary } from "./screens/Diary.tsx";
 import { Summary } from "./screens/Summary.tsx";
 import { BrowserRecognizer } from "./speech/browserRecognizer.ts";
@@ -71,7 +71,16 @@ export function App() {
     [browserRecognizer],
   );
   const useSarvam = config?.speechProvider === "sarvam";
-  const recognizer: Recognizer = useSarvam ? sarvamWithFallback : browserRecognizer;
+  // Judge view's English mic: Sarvam as Indian English (same server route), browser English if Sarvam fails or has
+  // no key. Outside Judge view, or with Telugu chosen, the mic is exactly the Telugu one above.
+  const [micLang, setMicLang] = useMicLangToggle();
+  const englishMic = effectiveMicLang(judge, micLang) === "en";
+  const browserEnglish = useMemo(() => new BrowserRecognizer({ lang: "en-IN" }), []);
+  const sarvamEnglish = useMemo(
+    () => new FallbackRecognizer(new SarvamRecognizer({ lang: "en-IN" }), browserEnglish, () => setSttDown(true), { onRecover: () => setSttDown(false) }),
+    [browserEnglish],
+  );
+  const recognizer: Recognizer = englishMic ? (useSarvam ? sarvamEnglish : browserEnglish) : useSarvam ? sarvamWithFallback : browserRecognizer;
   const [localSpeaker, setLocalSpeaker] = useState<LocalSpeaker | null>(null);
   useEffect(() => {
     // Wait for the device's voices first: a phone with a Telugu voice speaks with it and never downloads
@@ -144,6 +153,11 @@ export function App() {
   // The conversation's mic and voice, through a pause switch: while another tab shows, it neither listens nor speaks.
   const speech = useRef({ recognizer, speaker });
   speech.current = { recognizer, speaker };
+  // switching the mic's language stops any listening in progress, so the next tap listens in the new language
+  const micLangCtx = useMemo(() => ({ lang: micLang, set: (l: "te" | "en") => {
+    speech.current.recognizer.abort();
+    setMicLang(l);
+  } }), [micLang]); // eslint-disable-line react-hooks/exhaustive-deps
   const convoKey = navState.convo?.key ?? null;
   const convoSpeech = useMemo(
     () => (convoKey === null ? null : pausable(() => speech.current.recognizer, () => speech.current.speaker!)),
@@ -188,6 +202,7 @@ export function App() {
 
   return (
     <JudgeContext.Provider value={judge}>
+    <MicLangContext.Provider value={micLangCtx}>
     <div className={`app-root ${judge ? "judge" : ""} ${showingConvo ? "in-convo" : ""}`}>
       <header className="topbar">
         {/* In a conversation the tabs are hidden: this goes back to Home, and an unfinished conversation stays paused */}
@@ -342,6 +357,7 @@ export function App() {
         />
       )}
     </div>
+    </MicLangContext.Provider>
     </JudgeContext.Provider>
   );
 }

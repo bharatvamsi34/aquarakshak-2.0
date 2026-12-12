@@ -1,6 +1,6 @@
 // Judge view (English) pieces: the header toggle, the voice notice and the AI brain panels.
 import { PencilIcon, SpeakIcon } from "./Icons.tsx";
-import { useJudge } from "../judge.ts";
+import { useJudge, useMicLang } from "../judge.ts";
 import type { BrainExplained } from "../../../shared/brain/explain.ts";
 
 /** Small switch in the header. It shows "Judge"; its full name, read by screen readers, is "Judge view (English labels)". */
@@ -30,6 +30,25 @@ export function VoiceNotice() {
 /** The notice, shown only when Judge view is on. */
 export function JudgeVoiceNotice() {
   return useJudge() ? <VoiceNotice /> : null;
+}
+
+/**
+ * Judge view only: a small switch beside the mic, Telugu (the default) or English. English sends the recording to
+ * Sarvam as Indian English through the same server route; everything after that is the same brain and the same checks.
+ */
+export function MicLangSwitch() {
+  const judge = useJudge();
+  const { lang, set } = useMicLang();
+  if (!judge) return null;
+  return (
+    <div className="mic-lang en" role="radiogroup" aria-label="Microphone language">
+      {(["te", "en"] as const).map((l) => (
+        <button key={l} type="button" role="radio" aria-checked={lang === l} className={lang === l ? "on" : ""} onClick={() => set(l)}>
+          {l === "te" ? "Telugu" : "English"}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 /** What the AI understood in the last answer, and which rule decided. Display only. */

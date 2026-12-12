@@ -13,7 +13,7 @@ import { saveDaily, saveFollowup, saveSession, saveTechStep, techSteps, tickTech
 import { dailyFrom, followupFrom, sessionFrom } from "./validate.ts";
 import { clipExt, isClipId, saveClip } from "./clips.ts";
 import { technicianSummary } from "./summary.ts";
-import { sarvamStt, sarvamTts, TtsCache } from "./sarvam.ts";
+import { sarvamStt, sarvamTts, speechLang, TtsCache } from "./sarvam.ts";
 import { CLIPS } from "../../shared/speech/lines.ts";
 import type { AppConfig } from "../../shared/types.ts";
 import { BrainError, openAiClient, type BrainClient } from "./brain/client.ts";
@@ -236,7 +236,8 @@ export function createApp(deps: AppDeps) {
     if (seconds === null) throw new HttpError(415, "audio format not recognised");
     if (seconds > MAX_STT_SECONDS) throw new HttpError(413, `audio longer than ${MAX_STT_SECONDS} seconds`);
     dailyCap();
-    const text = await sarvamStt(o, req.body, String(req.headers["content-type"] ?? "audio/webm"));
+    // ?lang=en-IN: Judge view's English mic; anything else is Telugu, as before
+    const text = await sarvamStt(o, req.body, String(req.headers["content-type"] ?? "audio/webm"), speechLang(req.query.lang));
     res.json({ text });
   });
 

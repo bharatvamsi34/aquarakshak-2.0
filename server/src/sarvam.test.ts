@@ -122,3 +122,38 @@ test("an MP3 sent for listening is uploaded to Sarvam as .mp3", async () => {
     assert.equal(fileName, "speech.mp3");
   });
 });
+
+test("Judge view's English mic: the same STT route with ?lang=en-IN asks Sarvam for Indian English; anything else stays Telugu", async () => {
+  const langs: unknown[] = [];
+  const fake: typeof fetch = async (_url, init) => {
+    langs.push((init?.body as FormData).get("language_code"));
+    return new Response(JSON.stringify({ transcript: " Oxygen is 2.8. " }), { status: 200 });
+  };
+  await withApp(FAKE_KEY, fake, async (base) => {
+    const post = (q: string) => vfetch(base + "/api/speech/stt" + q, { method: "POST", headers: { "content-type": "audio/webm;codecs=opus" }, body: WEBM });
+    const res = await post("?lang=en-IN");
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { text: "Oxygen is 2.8." });
+    await post("");
+    await post("?lang=hi-IN");
+    await post("?lang=en-US");
+    assert.deepEqual(langs, ["en-IN", "te-IN", "te-IN", "te-IN"]);
+  });
+});
+
+test("Judge view's English mic: when English speech-to-text fails, the route fails the same way as Telugu (the app then asks again)", async () => {
+  for (const [status, want] of [[500, 502], [429, 429]] as const) {
+    const fake: typeof fetch = async () => new Response("{}", { status });
+    await withApp(FAKE_KEY, fake, async (base) => {
+      const te = await vfetch(base + "/api/speech/stt", { method: "POST", headers: { "content-type": "audio/mpeg" }, body: MP3 });
+      const en = await vfetch(base + "/api/speech/stt?lang=en-IN", { method: "POST", headers: { "content-type": "audio/mpeg" }, body: MP3 });
+      assert.equal(te.status, want);
+      assert.equal(en.status, want);
+    });
+  }
+  // no key: English is refused exactly as Telugu, and nothing is sent anywhere
+  await withApp(null, noNetwork, async (base) => {
+    const en = await vfetch(base + "/api/speech/stt?lang=en-IN", { method: "POST", headers: { "content-type": "audio/mpeg" }, body: MP3 });
+    assert.equal(en.status, 503);
+  });
+});

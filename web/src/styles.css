@@ -814,3 +814,9 @@ input { font: inherit; color: inherit; }
 .turn-rule { margin-top: 4px; color: #7a4b00; }
 .mode-tag.daily { background: #e3f4ea; color: #1f6a3c; }
 .mode-tag.home { background: #e6f2f3; color: #0e5e66; }
+
+/* Judge view only: the mic's language switch (Telugu or English), small, beside the mic */
+.mic-lang { display: inline-flex; flex: none; border: 1px solid var(--accent); border-radius: var(--r-pill); overflow: hidden; font-size: var(--fs-note); }
+.mic-lang button { border: 0; background: transparent; color: var(--accent-ink); padding: 4px 10px; font: inherit; font-weight: 700; cursor: pointer; min-height: 32px; }
+.mic-lang button.on { background: var(--accent); color: #fff; }
+.mic-zone .mic-lang { margin-top: var(--sp-2); }

@@ -4,7 +4,7 @@
 import type { Param, Unit } from "../types.ts";
 import { findAll, findWord, hasAny, normalize } from "./text.ts";
 import {
-  CARDINALS, FEEDING_BETTER, FEEDING_WORSE, INTENT_WORDS, KG_WORDS, NO, ORDINAL_ENDINGS, ORDINALS, PARAM_WORDS, POND_NOUNS, SIDES, SYMPTOMS, UNIT_WORDS, YES_STRONG, YES_WEAK,
+  CARDINALS, FEEDING_BETTER, FEEDING_WORSE, HEDGES_EN, INTENT_WORDS, KG_WORDS, NO, ORDINAL_ENDINGS, ORDINALS, PARAM_WORDS, POND_NOUNS, SIDES, SYMPTOMS, UNIT_WORDS, YES_STRONG, YES_WEAK,
 } from "./lexicon.ts";
 import { readSingleValue, scanNumbers, type ValueRead } from "./numbers.ts";
 
@@ -43,10 +43,13 @@ export function yesNo(text: string): YesNo {
   const toks = norm.split(" ");
   const no = matchesShort(norm, toks, NO) || toks.some((t) => t.length > 4 && NEG_VERB.test(t));
   const yes = matchesShort(norm, toks, YES_STRONG) || toks.some((t) => DID_WORDS.includes(t));
-  const weak = matchesShort(norm, toks, YES_WEAK);
+  // English: "yes, maybe" or "not sure" is never a clear yes
+  const weak = matchesShort(norm, toks, YES_WEAK) || (yes && hasAny(norm, HEDGES_EN));
+  if (yes && !no && hasAny(norm, HEDGES_EN)) return "weak_yes";
   if (no && (yes || weak)) {
     // "కాదు, ..." at the start is a no followed by a correction; anything else is unclear.
-    return NO.includes(toks[0]) ? "no" : null;
+    // English "not correct" / "not right" starts with "not": a no as well
+    return NO.includes(toks[0]) || toks[0] === "not" ? "no" : null;
   }
   if (no) return "no";
   if (yes) return "yes";

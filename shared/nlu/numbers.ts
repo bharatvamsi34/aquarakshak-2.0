@@ -76,12 +76,32 @@ export function scanNumbers(text: string): ScanResult {
       flush();
       return;
     }
+    // English: "two and a half" is 2.5; "a quarter" is never guessed (it adds a second number, so it is asked again)
+    if (t === "half") {
+      flush();
+      const prev = numbers[numbers.length - 1];
+      if (prev && prev.last === i - 3 && toks[i - 2] === "and" && toks[i - 1] === "a" && !prev.decimal) {
+        numbers[numbers.length - 1] = { ...prev, value: prev.value + 0.5, last: i, decimal: true, kind: "half" };
+      } else numbers.push({ value: 0.5, first: i, last: i, decimal: true, kind: "half" });
+      return;
+    }
+    if (t === "quarter" || t === "quarters") { flush(); numbers.push({ value: 0.25, first: i, last: i, decimal: true, kind: "half" }); return; }
+    // English: "one hundred and twenty" is 120
+    if (t === "hundred" && cur && cur.dec === null && cur.value < 10) { cur.value *= 100; cur.last = i; return; }
+    // "thousand" closes its number: "two thousand five hundred" becomes two numbers, so it is asked again, never guessed
+    if (t === "thousand" && cur && cur.dec === null && cur.value < 1000) { cur.value *= 1000; cur.last = i; flush(); return; }
+    if (t === "and" && cur && cur.dec === null && cur.value >= 100 && cur.value % 100 === 0) return;
     if (!has(WORDS, t)) { flush(); return; }
     const v = WORDS[t];
     if (cur && cur.dec !== null) {
       if (v < 10) { cur.dec += String(v); cur.last = i; return; }
       flush();
       cur = { value: v, first: i, last: i, dec: null };
+      return;
+    }
+    if (cur && cur.value >= 100 && cur.value % 100 === 0 && v < 100 && cur.last >= i - 2) {
+      cur.value += v;
+      cur.last = i;
       return;
     }
     if (cur && cur.value >= 20 && cur.value % 10 === 0 && v < 10 && cur.last === i - 1) {

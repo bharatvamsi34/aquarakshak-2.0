@@ -7,10 +7,10 @@ import { isRetry, judgeSamples } from "../conversation/judgeSamples.ts";
 import { cannotListen, type Line } from "../../../shared/speech/lines.ts";
 import { useConversation, type Snapshot, type Source, type Turn } from "../conversation/useConversation.ts";
 import { GuidancePanel } from "../components/GuidancePanel.tsx";
-import { BrainPanel, NaturalVoicePanel, REWORD_OUTCOME_EN, RETRY_HINT, VoiceNotice } from "../components/Judge.tsx";
+import { BrainPanel, MicLangSwitch, NaturalVoicePanel, REWORD_OUTCOME_EN, RETRY_HINT, VoiceNotice } from "../components/Judge.tsx";
 import { ChatIcon, CloseIcon, KeyboardIcon, LogoIcon, MicIcon, PauseIcon, PencilIcon, PlayIcon, StopIcon, TapIcon } from "../components/Icons.tsx";
 import { explainBrain } from "../../../shared/brain/explain.ts";
-import { useJudge } from "../judge.ts";
+import { useJudge, useMicLang } from "../judge.ts";
 import { TechChecklist } from "../components/TechChecklist.tsx";
 import type { ListenFailure, Recognizer, Speaker, VoiceMode } from "../speech/types.ts";
 
@@ -147,6 +147,8 @@ export function Conversation(p: ConversationProps) {
   // Judge view: the sample answers open in a sheet, so the chat stays visible (item 15)
   const [samplesOpen, setSamplesOpen] = useState(false);
   const judge = useJudge();
+  // Judge view's mic switch: "en" listens in English; outside Judge view always "te"
+  const micLang = useMicLang().lang;
   // How the mic looks: listening (pulse), thinking (the recording is being turned into text, or saving),
   // speaking (sound waves). Display only.
   const micState = c.status === "listening" ? (c.interim === "…" ? "thinking" : "listening") : c.status === "speaking" ? "speaking" : c.status === "saving" || c.status === "understanding" ? "thinking" : "";
@@ -201,6 +203,10 @@ export function Conversation(p: ConversationProps) {
   const judgePhrases = judgeSamples(s?.step, judge, done, c.used, c.reply?.buttons ?? []);
   // Judge view: after "I didn't understand" / "I couldn't hear", point to the sample answers.
   const retried = judge && !done && !!lastApp && lastApp.who === "app" && lastApp === c.turns[c.turns.length - 1] && isRetry(lastApp.lines);
+  // English mic: after "I couldn't hear" (English speech-to-text failed or timed out), the typing box opens
+  useEffect(() => {
+    if (retried && micLang === "en") setShowType(true);
+  }, [retried, micLang]);
   // the hook stops any listening and speaking first, and ignores the cancelled listening session
   const sampleSay = (te: string, en: string) => c.demoSay(te, en);
   // a new message, new answers, or the question moving into the panel: the newest line lands just above the panel
@@ -210,7 +216,7 @@ export function Conversation(p: ConversationProps) {
 
   const thinking = c.status === "understanding" || (micState === "thinking" && c.status === "listening");
   const statusTe = c.paused ? "ఆపాను. కొనసాగించడానికి ప్లే నొక్కండి." : thinking ? "అర్థం చేసుకుంటున్నాను…" : c.status === "listening" ? "వింటున్నాను… మాట్లాడండి" : speaking ? "చెబుతున్నాను…" : c.status === "saving" ? "సేవ్ చేస్తున్నాను…" : "మైక్ నొక్కి మాట్లాడండి";
-  const statusEn = c.paused ? "Paused. Tap play to go on." : thinking ? "Understanding what you said…" : c.status === "listening" ? "Listening… tap stop when done" : speaking ? "Speaking…" : c.status === "saving" ? "Saving…" : "Tap the mic and speak Telugu";
+  const statusEn = c.paused ? "Paused. Tap play to go on." : thinking ? "Understanding what you said…" : c.status === "listening" ? "Listening… tap stop when done" : speaking ? "Speaking…" : c.status === "saving" ? "Saving…" : `Tap the mic and speak ${micLang === "en" ? "English" : "Telugu"}`;
 
   return (
     <main className="screen convo">
@@ -372,10 +378,11 @@ export function Conversation(p: ConversationProps) {
                 className={`mic-mid ${micState}`}
                 onClick={c.micTap}
                 disabled={c.status === "saving" || !p.recognizer.available()}
-                aria-label={c.status === "listening" ? "Stop listening" : judge ? "Speak in Telugu" : "Speak"}
+                aria-label={c.status === "listening" ? "Stop listening" : judge ? (micLang === "en" ? "Speak in English" : "Speak in Telugu") : "Speak"}
               >
                 {c.status === "listening" ? <StopIcon size={20} /> : <MicIcon size={24} />}
               </button>
+              <MicLangSwitch />
               <div className={`mic-status ${c.paused ? "paused" : micState}`} role="status">
                 <span lang="te">{statusTe}</span>
                 <span className="en">{statusEn}</span>

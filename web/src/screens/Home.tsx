@@ -5,7 +5,7 @@ import { doStatus } from "../../../shared/safety.ts";
 import { Te } from "../components/Te.tsx";
 import { dateEn, dateTe, dayIso } from "../format.ts";
 import { isLaterDated } from "../components/LaterDated.tsx";
-import { JudgeVoiceNotice } from "../components/Judge.tsx";
+import { JudgeVoiceNotice, MicLangSwitch } from "../components/Judge.tsx";
 import { AlertIcon, ArrowRightIcon, AskIcon, ChevronRightIcon, ListCheckIcon, MicIcon, PhoneIcon } from "../components/Icons.tsx";
 
 export interface HomeProps {
@@ -69,6 +69,7 @@ export function Home(p: HomeProps) {
           <MicIcon size={40} />
         </button>
         <Te te="నొక్కి మాట్లాడండి" en="Tap and speak" className="mic-caption" />
+        <MicLangSwitch />
         <Te te="ఉదా: “రెండో చెరువులో రొయ్యలు మేత తినడం లేదు”" en="e.g. “Prawns in Pond 2 are off-feed”" className="mic-hint" />
       </section>
 

@@ -17,6 +17,11 @@ export interface SarvamOptions {
   timeoutMs?: number;
 }
 
+/** The languages the speech routes accept: Telugu (the default, for farmers) and Indian English (Judge view's English mic). */
+export type SpeechLang = "te-IN" | "en-IN";
+/** The language asked for, or Telugu: anything else is never passed on to Sarvam. */
+export const speechLang = (raw: unknown): SpeechLang => (raw === "en-IN" ? "en-IN" : "te-IN");
+
 /** Farm words to bias recognition (saaras:v4 keyterms, max 50). */
 export const KEYTERMS = ["DO", "pH", "ppm", "mg per litre", "check tray", "aerator", "feed", "oxygen", "Vannamei", "pond", "tank", "salinity", "ammonia"];
 
@@ -47,7 +52,7 @@ async function call(o: SarvamOptions, path: string, init: RequestInit): Promise<
   }
 }
 
-export async function sarvamStt(o: SarvamOptions, audio: Buffer, contentType: string): Promise<string> {
+export async function sarvamStt(o: SarvamOptions, audio: Buffer, contentType: string, lang: SpeechLang = "te-IN"): Promise<string> {
   const form = new FormData();
   const type = contentType.split(";")[0].trim() || "audio/webm";
   const EXT: Record<string, string> = { "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/x-m4a": "m4a", "audio/mp4": "m4a", "audio/x-wav": "wav", "audio/wave": "wav" };
@@ -55,7 +60,7 @@ export async function sarvamStt(o: SarvamOptions, audio: Buffer, contentType: st
   form.append("file", new Blob([new Uint8Array(audio)], { type }), `speech.${ext}`);
   form.append("model", o.sttModel ?? "saaras:v4");
   form.append("mode", "transcribe");
-  form.append("language_code", "te-IN");
+  form.append("language_code", lang);
   form.append("keyterms", JSON.stringify(KEYTERMS));
   const res = await call(o, "/speech-to-text", { method: "POST", body: form });
   const body = (await res.json()) as { transcript?: unknown };

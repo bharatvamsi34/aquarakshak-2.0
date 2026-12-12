@@ -6,18 +6,26 @@ import type { Param, Unit } from "../types.ts";
 export const YES_STRONG = [
   "అవును", "అవునండి", "అవునం", "ఔను", "ఔనండి", "సరే", "సరేనండి", "సరి", "కరెక్ట్", "కరెక్టు", "ఓకే", "ఒకే",
   "ఎస్", "యస్", "yes", "yeah", "ok", "okay", "correct", "right", "avunu", "aunu", "sare", "save చేయండి", "సేవ్ చేయండి", "చేయండి",
+  // English, for visitors who do not speak Telugu (Judge view's English mic)
+  "yep", "yup", "sure", "yes please", "save it", "please save", "go ahead", "absolutely", "of course",
 ];
 /** One-syllable answers. M0 showed these are often misheard, so they never confirm a save or a reading. */
 export const YES_WEAK = [
   "హా", "హాం", "హ", "హో", "ఆ", "ఆఁ", "ఆం", "ఆఆ", "ఆహా", "అ", "ఊ", "ఊఁ", "ఉ", "హు", "హూ", "హాఁ", "అహా",
   "ha", "haa", "hmm", "hm", "mm", "aa", "aah", "ah", "aaa", "haan", "హా అండి", "హాండి", "ఆ అండి",
+  // English sounds of agreement that are not a clear yes
+  "uh huh", "uh-huh", "mhm", "mm hmm", "mmhmm", "um", "uh", "huh",
 ];
+/** English hedges: an answer with one of these is at most a weak yes, never a clear one ("yes, maybe", "not sure"). */
+export const HEDGES_EN = ["maybe", "probably", "i think", "i guess", "not sure", "kind of", "sort of", "perhaps", "might be"];
 export const NO = [
   "కాదు", "కాదండి", "కాదు కాదు", "లేదు", "లేదండి", "వద్దు", "వద్దండి", "తప్పు", "no", "nope", "wrong", "kaadu", "ledu", "vaddu", "నో",
   // the spoken forms of "don't / no need", as the speech services write them (testing, item 15)
   "వద్దూ", "వద్దండీ", "వద్దులే", "వద్దులెండి", "వద్ధు", "వొద్దు", "వొద్దండి", "ఒద్దు", "ఒద్దండి", "ఒద్దులే", "ఒద్దూ",
   "అక్కర్లేదు", "అక్కర్లేదండి", "అక్కర లేదు", "అక్కరలేదు", "అవసరం లేదు", "అవసరం లేదండి", "అవసరంలేదు",
   "voddu", "oddu", "vaddhu", "vaddulee", "akkarledu", "avasaram ledu",
+  // English
+  "nah", "no thanks", "incorrect", "not right", "not correct", "don t save", "do not save", "dont save",
 ];
 
 /** Follow-up "are the prawns eating well now?": natural answers, not only yes/no. Live test 29 Nov: "మేత బాగా తింటున్నాయి". */
@@ -31,7 +39,7 @@ export const FEEDING_WORSE = [
   "తినడం లేదు", "తినట్లేదు", "తినటం లేదు", "తినడంలేదు", "తినటంలేదు", "తింటలేవు", "తినలేదు", "తినవు", "తక్కువగా తింటున్నాయి",
   "తక్కువ", "మెరుగుపడలేదు", "మెరుగు కాలేదు", "మెరుగవలేదు", "అలాగే ఉంది", "అలానే ఉంది", "మారలేదు", "ఇంకా లేదు",
   "tinadam ledu", "tinatledu", "tinatle", "tintaledu", "taggindi", "takkuva",
-  "not eating", "not improved", "no improvement", "still not", "same as before", "less", "worse",
+  "not eating", "not feeding", "stopped eating", "aren t eating", "not improved", "no improvement", "still not", "same as before", "less", "worse",
 ];
 
 export const POND_NOUNS = ["చెరువు", "చెరువులో", "చెరువుకు", "చేరువు", "cheruvu", "pond", "పాండ్", "పాండు", "tank", "ట్యాంక్", "ట్యాంకు", "ట్యాంకులో", "గుంట"];
@@ -68,11 +76,11 @@ export interface SymptomDef {
 }
 
 export const SYMPTOMS: SymptomDef[] = [
-  { code: "off_feed", te: "రొయ్యలు మేత తినడం లేదు", en: "Prawns off-feed", words: ["తినడం లేదు", "తినట్లేదు", "తినటం లేదు", "తినడంలేదు", "మేత తగ్గింది", "not eating", "off feed", "off-feed", "feed తినడం లేదు"] },
+  { code: "off_feed", te: "రొయ్యలు మేత తినడం లేదు", en: "Prawns off-feed", words: ["తినడం లేదు", "తినట్లేదు", "తినటం లేదు", "తినడంలేదు", "మేత తగ్గింది", "not eating", "off feed", "off-feed", "feed తినడం లేదు", "not feeding", "stopped eating", "aren t eating"] },
   { code: "leftover_feed", te: "చెక్ ట్రేలో మేత మిగిలింది", en: "Feed left in check tray", words: ["మిగిలింది", "మిగులుతోంది", "leftover", "left over", "మిగిలిపోయింది"] },
   { code: "water_colour", te: "నీళ్ల రంగు మారింది", en: "Water colour changed", words: ["రంగు మారింది", "రంగు మారుతోంది", "కలర్ మారింది", "colour changed", "color changed", "colour change", "రంగు మారి", "ఆకుపచ్చ", "నల్లగా", "ఎర్రగా", "green", "black", "brown", "బ్రౌన్"] },
-  { code: "at_edge", te: "రొయ్యలు గట్టు దగ్గర / పైకి వస్తున్నాయి", en: "Prawns at the edge or surface", words: ["గట్టు దగ్గర", "గట్టుకు", "పైకి వస్తున్నాయి", "పైకి వచ్చాయి", "తేలుతున్నాయి", "edge", "surface", "surfacing", "ఒడ్డుకు"] },
-  { code: "mortality", te: "రొయ్యలు చనిపోతున్నాయి", en: "Prawns dying", words: ["చనిపోతున్నాయి", "చనిపోయాయి", "చచ్చిపోతున్నాయి", "చచ్చి", "dead", "dying", "mortality", "చనిపోయిన"] },
+  { code: "at_edge", te: "రొయ్యలు గట్టు దగ్గర / పైకి వస్తున్నాయి", en: "Prawns at the edge or surface", words: ["గట్టు దగ్గర", "గట్టుకు", "పైకి వస్తున్నాయి", "పైకి వచ్చాయి", "తేలుతున్నాయి", "edge", "surface", "surfacing", "ఒడ్డుకు", "floating", "gasping"] },
+  { code: "mortality", te: "రొయ్యలు చనిపోతున్నాయి", en: "Prawns dying", words: ["చనిపోతున్నాయి", "చనిపోయాయి", "చచ్చిపోతున్నాయి", "చచ్చి", "dead", "dying", "mortality", "చనిపోయిన", "died", "deaths"] },
   { code: "slow", te: "రొయ్యలు నీరసంగా ఉన్నాయి", en: "Prawns sluggish", words: ["నీరసంగా", "మెల్లగా", "weak", "slow", "sluggish", "నీరసం"] },
   { code: "smell", te: "నీళ్ల నుంచి వాసన", en: "Bad smell from water", words: ["వాసన", "smell", "దుర్వాసన"] },
 ];
@@ -88,10 +96,10 @@ export const PARAM_WORDS: Record<Param, string[]> = {
 export const UNIT_WORDS: Record<Unit, string[]> = {
   "mg/L": ["mg/l", "mg per litre", "mg per liter", "milligram", "milligrams", "mg", "ఎంజీ", "ఎం జి", "ఎం.జి", "మిల్లీగ్రామ్", "మిల్లీగ్రాములు", "పర్ లీటర్", "పర్ లీటరు"],
   // "పేటీఎం" is how Android Chrome heard "ppm" in M0. ppm and mg/L are treated as the same, and the value is confirmed anyway.
-  ppm: ["ppm", "p p m", "పీపీఎం", "పిపిఎం", "పి పి ఎం", "పీ పీ ఎం", "పి పి యం", "పేటీఎం"],
+  ppm: ["ppm", "parts per million", "p p m", "పీపీఎం", "పిపిఎం", "పి పి ఎం", "పీ పీ ఎం", "పి పి యం", "పేటీఎం"],
   pH: [],
   "°C": ["degree", "degrees", "డిగ్రీ", "డిగ్రీలు", "celsius"],
-  ppt: ["ppt", "పి పి టి", "పీపీటీ"],
+  ppt: ["ppt", "parts per thousand", "పి పి టి", "పీపీటీ"],
 };
 
 export const KG_WORDS = ["kg", "kgs", "kilo", "kilos", "కేజీ", "కేజీలు", "కేజీల", "కిలో", "కిలోలు", "కెజి"];
@@ -103,6 +111,9 @@ export const INTENT_WORDS = {
   medical: [
     "మందు", "మందులు", "medicine", "medicines", "mandu", "dose", "డోస్", "డోసు", "antibiotic", "యాంటీబయాటిక్", "tablet", "టాబ్లెట్",
     "రోగం", "జబ్బు", "వ్యాధి", "disease", "వైరస్", "virus", "infection", "ఏ రోగం", "ఏం జబ్బు", "treatment", "ట్రీట్మెంట్",
+    // English, for visitors who do not speak Telugu: medicines and disease names are refused the same way
+    "medication", "antibiotics", "drug", "drugs", "chemical", "chemicals", "cure", "remedy", "diseases", "sick", "illness",
+    "white spot", "wssv", "ehp", "vibrio", "vibriosis", "black gill", "running mortality",
   ],
 } as const;
 
