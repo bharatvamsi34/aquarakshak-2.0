@@ -3,7 +3,7 @@
 
 import { BRAIN_STEPS, YES_NO_STEPS, type Step } from "../engine/conversation.ts";
 import { detectIntent, detectParam, detectPond, detectSymptoms, yesNo, type PondRef } from "../nlu/understand.ts";
-import { refusesMedical } from "./medical.ts";
+import { onlyMedical, textForAi } from "./medical.ts";
 import { scanNumbers } from "../nlu/numbers.ts";
 import { normalize } from "../nlu/text.ts";
 import { isThatsAll } from "../engine/brainflow.ts";
@@ -40,10 +40,12 @@ const V2_YES_NO: Step[] = [
  * Not sent: nothing said; "repeat", "stop" or "later" (code decides); a plain clear yes or no with nothing else in it;
  * a medicine, dose, treatment or disease question (code refuses it). Sent: the technician's words, which may name one.
  */
-export function skipTurn(step: Step, text: string, ponds: PondRef[]): SkipReason | null {
+export function skipTurn(step: Step, said: string, ponds: PondRef[]): SkipReason | null {
+  if (!normalize(said)) return "empty";
+  // a request for a medicine is refused by code; a report said with it goes on, without the request (textForAi)
+  if (onlyMedical(step, said)) return "medical";
+  const text = textForAi(step, said);
   const norm = normalize(text);
-  if (!norm) return "empty";
-  if (refusesMedical(step, text)) return "medical";
   const intent = detectIntent(text);
   if (intent && intent !== "medical") return "intent";
   // "that's all" as the whole answer ends the questions: code decides (a longer sentence goes to the AI)

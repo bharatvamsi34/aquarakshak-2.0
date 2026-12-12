@@ -3,7 +3,7 @@
 
 import type { Param, Unit } from "../types.ts";
 import { findAll, findWord, hasAny, normalize } from "./text.ts";
-import { CARDINALS, FEEDING_BETTER, FEEDING_WORSE, HEDGES_EN, INTENT_WORDS, KG_WORDS, NO, ORDINAL_ENDINGS, ORDINALS, PARAM_WORDS, POND_NOUNS, SIDES, SYMPTOMS, UNIT_WORDS, YES_STRONG, YES_WEAK, TECHNICIAN_WORDS, QUESTION_WORDS } from "./lexicon.ts";
+import { CARDINALS, FEEDING_BETTER, FEEDING_WORSE, HEDGES_EN, INTENT_WORDS, KG_WORDS, NO, ORDINAL_ENDINGS, ORDINALS, PARAM_WORDS, POND_NOUNS, SIDES, SYMPTOMS, UNIT_WORDS, YES_STRONG, YES_WEAK, TECHNICIAN_WORDS, ASK_WORDS, ASK_STARTS, ASK_ENDINGS_TE, CLAUSE_JOINS } from "./lexicon.ts";
 import { readSingleValue, scanNumbers, type ValueRead } from "./numbers.ts";
 
 // ---------- "that's all" in English ----------
@@ -144,7 +144,8 @@ export type Intent = "repeat" | "cancel" | "skip" | "medical";
 
 export function detectIntent(text: string): Intent | null {
   const norm = normalize(text);
-  if (hasAny(norm, INTENT_WORDS.medical)) return "medical";
+  // only when the farmer asks for one: "I gave medicine" is a report, "which medicine should I give" a request
+  if (isMedicalRequest(text)) return "medical";
   // "stop" only as the whole answer: "should I stop feeding pond 2 tonight" is a question (live testing, fix 1)
   if (isOnlyPhrase(text, INTENT_WORDS.cancel)) return "cancel";
   if (hasAny(norm, INTENT_WORDS.repeat)) return "repeat";
@@ -152,13 +153,49 @@ export function detectIntent(text: string): Intent | null {
   return null;
 }
 
-/** A question, by code: a question mark, a question word, or a Telugu yes-or-no question ("ఇవ్వాలా", "వాడొచ్చా"). */
+/**
+ * The clauses of what the farmer said: split after "?" and "!", at a full stop, comma or semicolon followed by a
+ * space (never inside "2.8"), and before "but", "and", "కానీ" and the like. Each keeps its own words.
+ */
+export function clauses(text: string): string[] {
+  const joins = CLAUSE_JOINS.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  const re = new RegExp(`(?<=[?？!])\\s*|(?<=[.,;।])\\s+|\\s+(?=(?:${joins})(?:\\s|$))`, "i");
+  return text.split(re).map((c) => c.trim()).filter((c) => normalize(c));
+}
+
+/** Whether one clause asks the app for something: a question mark, a question or request word, an English clause
+ *  that starts as a question ("is this ...", "did it ..."), or a Telugu question or request ending ("వేయాలా"). */
+export function asksClause(clause: string): boolean {
+  if (/[?？]/.test(clause)) return true;
+  const norm = normalize(clause);
+  if (hasAny(`${norm} `, ASK_WORDS)) return true;
+  const words = norm.split(" ");
+  if (CLAUSE_JOINS.includes(words[0])) words.shift();
+  if (ASK_STARTS.includes(words[0]) || words.includes("ఏ")) return true;
+  return ASK_ENDINGS_TE.test(words[words.length - 1] ?? "");
+}
+
+/** A question or a request, by code: any clause that asks something. */
 export function isQuestion(text: string): boolean {
-  if (/[?？]/.test(text)) return true;
-  const norm = normalize(text);
-  if (hasAny(norm, QUESTION_WORDS)) return true;
-  const last = norm.split(" ").pop() ?? "";
-  return /(ాలా|చ్చా|ందా|ారా|ాడా|ిందా|ునా)$/.test(last);
+  return clauses(text).some(asksClause);
+}
+
+/** The clauses that ask the app for a medicine, antibiotic, drug, dose, treatment or disease (the app's own word
+ *  list, English and Telugu). A clause that only tells what the farmer did or saw ("I gave medicine") is not one. */
+function medicalRequests(text: string): string[] {
+  return clauses(text).filter((c) => asksClause(c) && hasAny(normalize(c), INTENT_WORDS.medical));
+}
+
+/** Whether the farmer asks the app for a medicine, dose, treatment or disease anywhere in what they said. */
+export function isMedicalRequest(text: string): boolean {
+  return medicalRequests(text).length > 0;
+}
+
+/** What the farmer said without the clauses that ask for a medicine: the report part, to be taken as before. "" if
+ *  nothing else was said. */
+export function withoutMedicalRequest(text: string): string {
+  const asked = new Set(medicalRequests(text));
+  return clauses(text).filter((c) => !asked.has(c)).join(" ").replace(/[,;]\s*$/, "").trim();
 }
 
 /**

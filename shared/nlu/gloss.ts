@@ -6,12 +6,27 @@ import { scanNumbers } from "./numbers.ts";
 import { SYMPTOMS } from "./lexicon.ts";
 import { PARAM_EN } from "../speech/lines.ts";
 import { normalize } from "./text.ts";
+import { refusesMedical, textForAi } from "../brain/medical.ts";
+import type { Step } from "../engine/conversation.ts";
+
+/** The tag under a request for a medicine, dose, treatment or disease, which code refuses (Judge view). */
+export const REFUSED_GLOSS = "refused by code: ask your technician";
 
 /** "That's all", as the question flow ends on it (brainflow.ts isThatsAll). */
 const THATS_ALL = ["అంతే", "అంతేనండి", "అయిపోయింది", "ఇంకేం లేదు", "thats all", "that is all", "nothing else"];
 
 /** `step`: the question being answered; "fu_feeding" reads "బాగుంది" as "eating well", which it means only there. */
-export function glossFarmer(text: string, ponds: PondRef[], step?: string): string {
+export function glossFarmer(said: string, ponds: PondRef[], step?: string): string {
+  // a refused request is tagged so; a report said with it is glossed as if said alone, then tagged
+  const at = (step ?? "report") as Step;
+  const refused = refusesMedical(at, said);
+  const text = refused ? textForAi(at, said) : said;
+  if (refused && !normalize(text)) return REFUSED_GLOSS;
+  const g = glossOf(text, ponds, step);
+  return refused ? (g.startsWith("understood") ? `${g} · ${REFUSED_GLOSS}` : REFUSED_GLOSS) : g;
+}
+
+function glossOf(text: string, ponds: PondRef[], step?: string): string {
   // the words that steer the conversation are named as such: "ఆపు" is "stop", never "not understood"
   const intent = detectIntent(text);
   if (intent === "cancel") return "stop";

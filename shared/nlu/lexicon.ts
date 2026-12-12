@@ -108,11 +108,22 @@ export const KG_WORDS = ["kg", "kgs", "kilo", "kilos", "కేజీ", "కే�
 /** "The technician said ...": the farmer reporting the technician's words (Home mic), which may name a medicine. */
 export const TECHNICIAN_WORDS = ["technician", "tech sir", "టెక్నీషియన్", "టెక్నిషియన్", "టెక్నీషియను", "టెక్నిషియను"];
 
-/** Words that make a sentence a question, in English and Telugu (code decides; the AI is not asked). */
-export const QUESTION_WORDS = [
-  "what", "which", "how", "should", "can", "could", "shall", "why", "when", "where", "is it", "will", "tell me", "do i", "does", "did",
-  "ఏమి", "ఏం", "ఏది", "ఏమిటి", "ఏమైనా", "ఎంత", "ఎన్ని", "ఎలా", "ఎందుకు", "ఎప్పుడు", "ఎవరు",
+/**
+ * Words that make a clause ask the app for something (a question or a request), anywhere in it, in English and
+ * Telugu. Code decides; the AI is not asked. "I gave medicine" asks nothing; "which medicine should I give" does.
+ */
+export const ASK_WORDS = [
+  "what", "which", "how much", "how many", "how to", "how do", "how long", "how often", "tell me", "suggest", "recommend",
+  "advise", "prescribe", "should i", "can i", "could i", "shall i", "do i", "may i", "must i", "is it", "is this", "is that",
+  "are these", "are they", "is there", "are there", "give me", "i need", "i want", "need a", "need some",
+  "ఏమి", "ఏం", "ఏది", "ఏమిటి", "ఏమైనా", "ఎంత", "ఎన్ని", "ఎలా", "ఎందుకు", "ఎప్పుడు", "ఎవరు", "చెప్పండి", "చెప్పు ", "సూచించండి", "కావాలి",
 ];
+/** English words that make a clause a question when it starts with one ("is this white spot", "did it work"). */
+export const ASK_STARTS = ["why", "when", "where", "who", "how", "is", "are", "do", "does", "did", "can", "could", "should", "will", "would", "shall", "may", "must"];
+/** Telugu question or request endings on a clause's last word: "వేయాలా", "వాడొచ్చా", "ఇవ్వాలి", "వచ్చిందా". */
+export const ASK_ENDINGS_TE = /(ాలా|చ్చా|ందా|ారా|ాడా|ిందా|ునా|ాలి)$/;
+/** Where one sentence turns to another thought: "prawns are dying, which medicine should I give". */
+export const CLAUSE_JOINS = ["but", "and", "so", "then", "also", "కానీ", "కాని", "అయితే", "మరియు", "ఇంకా"];
 
 export const INTENT_WORDS = {
   repeat: ["మళ్ళీ చెప్పండి", "మళ్లీ చెప్పండి", "మళ్ళీ చెప్పు", "మళ్లీ చెప్పు", "repeat", "ఏమన్నారు", "అర్థం కాలేదు", "say again"],
@@ -128,7 +139,7 @@ export const INTENT_WORDS = {
     "medications", "doses", "dosage", "dosages", "dosing", "treatments", "treat", "cures", "remedies", "tablets",
     "viruses", "infections", "bacteria", "bacterial", "illnesses",
     "మెడిసిన్", "మెడిసిన్లు", "డ్రగ్", "డ్రగ్స్", "డోసులు", "డోసేజ్", "యాంటీ బయాటిక్", "యాంటీబయోటిక్", "ట్రీట్‌మెంట్", "చికిత్స",
-    "రోగాలు", "జబ్బులు", "వ్యాధులు", "ఇన్ఫెక్షన్", "బ్యాక్టీరియా", "వైట్ స్పాట్",
+    "రోగాలు", "జబ్బులు", "వ్యాధులు", "ఇన్ఫెక్షన్", "బ్యాక్టీరియా", "వైట్ స్పాట్", "ప్రోబయోటిక్", "ప్రోబయాటిక్", "ప్రోబయోటిక్స్",
     // the app's list of forbidden guidance words (shared/safety.ts) is refused the same way
     ...FORBIDDEN_GUIDANCE_WORDS,
   ],

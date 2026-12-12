@@ -5,10 +5,10 @@
 // words, only for the question that was asked. After the call, the checklist and the follow-up run in the old
 // engine unchanged (shared/engine/conversation.ts), as does everything when there is no key.
 
-import { refusesMedical } from "../brain/medical.ts";
+import { refusesMedical, withRefusal } from "../brain/medical.ts";
 import type { Concern, Param, Unit } from "../types.ts";
 import { doStatus, isPossible, phStatus } from "../safety.ts";
-import { detectCannotMeasure, detectFeeding, detectFeedKg, detectFeedPhrase, feedPhraseValue, detectIntent, detectNotMeasured, detectParam, detectPond, detectReadings, detectSinceDays, detectSincePhrase, detectSymptoms, isOnlyPhrase, saysThatsAllEn, yesNo, type YesNo } from "../nlu/understand.ts";
+import { detectCannotMeasure, detectFeeding, detectFeedKg, detectFeedPhrase, feedPhraseValue, detectIntent, detectNotMeasured, detectParam, detectPond, detectReadings, detectSinceDays, detectSincePhrase, detectSymptoms, isOnlyPhrase, saysThatsAllEn, withoutMedicalRequest, yesNo, type YesNo } from "../nlu/understand.ts";
 import { SYMPTOMS } from "../nlu/lexicon.ts";
 import { normalize } from "../nlu/text.ts";
 import { checkSteps, checkTurn, parseTurn, TIME_WORDS, YESTERDAY_WORDS, timeToIso, type CheckedTurn, type TimeOfDay, type TurnRule } from "../brain/turn.ts";
@@ -191,8 +191,12 @@ export function step(s: Session, input: Input, ctx: Ctx): Reply {
   const { facts, rules, records } = readFacts(input, text, ctx);
   // a medicine, dose, treatment or disease question gets the fixed refusal, decided by code (the AI was not asked:
   // gate.ts), in Ask and everywhere else. Only the technician's own words at the Home mic go on, to be saved as said.
-  const techWords = !refusesMedical(s.step, text) && facts?.kind === "technician";
-  if (intent === "medical" && !techWords) return { ...out(s, ctx, [line(L.medical), ...prompt(s, ctx)]), turnTrace: { facts, rules, by: facts ? "model" : "parser" } };
+  // A report said with it is taken first, as if said alone (the AI heard only that part: gate.ts textForAi).
+  if (refusesMedical(s.step, text)) {
+    const rest = withoutMedicalRequest(text);
+    if (!normalize(rest)) return { ...out(s, ctx, [line(L.medical), ...prompt(s, ctx)]), turnTrace: { facts, rules, by: facts ? "model" : "parser" } };
+    return withRefusal(step(s, { ...input, text: rest }, ctx));
+  }
   const r = onHeard(s, text, intent, facts, records, ctx);
   // the linking sentence answers what the farmer told us: not before asking again, nor after a bare yes or no
   const toldNew = !YES_NO.includes(s.step) || h0(facts);

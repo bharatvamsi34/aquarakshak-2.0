@@ -7,7 +7,7 @@ import { createApp } from "./app.ts";
 import { loadConfig } from "./config.ts";
 import type { BrainClient, BrainRequest } from "./brain/client.ts";
 import { listenForTest } from "./test-visitor.ts";
-import { QUESTIONS_EN, QUESTIONS_TE } from "../../shared/engine/medicalQuestions.fixture.ts";
+import { MIXED, QUESTIONS_EN, QUESTIONS_TE, REPORTS_EN, REPORTS_TE } from "../../shared/engine/medicalQuestions.fixture.ts";
 
 const A = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const TURN = {
@@ -20,8 +20,10 @@ async function serve() {
   const client: BrainClient = { async complete(req) { seen.push(req); return JSON.stringify(TURN); } };
   const { app, stop } = createApp({ db: openDb(":memory:"), config: { ...loadConfig({}), webDist: "does-not-exist" }, brainClient: client });
   const { server, base } = await listenForTest(app);
+  // one visitor per call: these tests count model calls, not the per-visitor limit
+  let n = 0;
   const call = (path: string, body: unknown) =>
-    fetch(base + path, { method: "POST", headers: { "content-type": "application/json", "x-visitor-id": A }, body: JSON.stringify(body) });
+    fetch(base + path, { method: "POST", headers: { "content-type": "application/json", "x-visitor-id": (++n).toString(16).padStart(A.length, "a") }, body: JSON.stringify(body) });
   return { call, seen, close: () => (stop(), server.close()) };
 }
 
@@ -49,6 +51,26 @@ test("the technician's own words still reach the AI: After the call, and 'the te
     assert.equal((await s.call("/api/brain/turn", { mode: "technician", text: "టెక్నీషియన్ రాత్రి 200 ml మందు వేయమన్నారు", pondId: "pond-2" })).status, 200);
     assert.equal((await s.call("/api/brain/turn", { mode: "home", text: "The technician told me to give the antibiotic tonight" })).status, 200);
     assert.equal(s.seen.length, 2);
+  } finally {
+    s.close();
+  }
+});
+
+test("a report that mentions a medicine word is never refused: it reaches the AI whole; with a request in it, only the report does", async () => {
+  const s = await serve();
+  try {
+    for (const text of [...REPORTS_EN, ...REPORTS_TE]) {
+      assert.equal((await s.call("/api/brain/turn", { mode: "report", text })).status, 200, text);
+      assert.equal((await s.call("/api/brain/understand", { step: "report", text })).status !== 422, true, text);
+    }
+    const sent = s.seen.length;
+    assert.ok(sent >= REPORTS_EN.length + REPORTS_TE.length, "every report reached the model");
+    for (const { said, report } of MIXED) {
+      // the app sends only the report part (shared/brain/medical.ts textForAi); the request itself is refused
+      assert.equal((await s.call("/api/brain/turn", { mode: "report", text: report })).status, 200, report);
+      assert.equal((await s.call("/api/brain/turn", { mode: "report", text: said })).status, 422, said);
+    }
+    assert.equal(s.seen.length, sent + MIXED.length);
   } finally {
     s.close();
   }

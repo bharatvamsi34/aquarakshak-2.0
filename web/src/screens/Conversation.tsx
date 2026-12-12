@@ -197,9 +197,10 @@ export function Conversation(p: ConversationProps) {
   const done = s?.step === "done";
   const onDone = p.onDone;
   useEffect(() => onDone?.(done), [done, onDone]);
-  // the question being asked now = the last line the app said
+  // the question being asked now = the last line the app said; when a report came with a medicine request, the
+  // refusal is said after the report's own question, which stays the one answered
   const lastApp = [...c.turns].reverse().find((t) => t.who === "app");
-  const currentQ = lastApp && lastApp.who === "app" ? lastApp.lines[lastApp.lines.length - 1] : null;
+  const currentQ = lastApp && lastApp.who === "app" ? currentQuestion(lastApp.lines) : null;
   const speaking = c.status === "speaking";
   // The question is shown once: in the chat while it is being spoken (the panel shows only "speaking"), then in the
   // panel, where it is answered.
@@ -297,7 +298,7 @@ export function Conversation(p: ConversationProps) {
                 wordsKept={wordsKept(t, c.turns[i + 1])}
                 used={usedAnswer(t, c.turns[i + 1])}
                 hideIds={inCard}
-                hideLast={showCard && t.id === lastApp?.id}
+                hideLine={showCard && t.id === lastApp?.id ? currentQ : null}
                 editable={t.id === lastFarmerId && !done && c.status !== "saving"}
                 editing={editing}
                 onEdit={(text) => setEditing(text)}
@@ -445,6 +446,14 @@ export function Conversation(p: ConversationProps) {
   );
 }
 
+/** The question the app is asking now: its last line, or, when the last is the medicine refusal said after a
+ *  report, the line before it. */
+export function currentQuestion(lines: readonly Line[]): Line | null {
+  const last = lines[lines.length - 1] ?? null;
+  if (last?.id === "medical_refusal" && lines.length > 1) return lines[lines.length - 2];
+  return last;
+}
+
 /** The gloss the app gives a farmer's answer in which it understood nothing it could act on (shared/nlu/gloss.ts). */
 const NOT_UNDERSTOOD = "not understood by the app";
 /** Steps where the engine keeps such an answer in the farmer's own words (the report, since when, feed with no
@@ -551,8 +560,8 @@ export function TurnView(props: {
   hideIds?: ReadonlySet<string>;
   /** Judge view: a tapped sample response is two lines (English, Telugu) with a small "Tapped" tag, no Edit */
   judge?: boolean;
-  /** the last line is the current question, shown in the card instead */
-  hideLast?: boolean;
+  /** the current question, shown in the card instead */
+  hideLine?: Line | null;
   editable: boolean;
   editing: string | null;
   onEdit: (text: string) => void;
@@ -562,7 +571,7 @@ export function TurnView(props: {
   const t = props.turn;
   const judge = !!props.judge;
   if (t.who === "app") {
-    const shown = props.hideLast ? t.lines.slice(0, -1) : t.lines;
+    const shown = props.hideLine ? t.lines.filter((l) => l !== props.hideLine) : t.lines;
     const lines = props.hideIds?.size ? shown.filter((l) => !props.hideIds!.has(l.id)) : shown;
     if (lines.length === 0) return null;
     // consecutive past-incident lines become one recall card; every other line stays a line

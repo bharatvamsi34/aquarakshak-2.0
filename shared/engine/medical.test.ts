@@ -16,7 +16,11 @@ import { isTechnicianReport } from "../nlu/understand.ts";
 import { INTENT_WORDS } from "../nlu/lexicon.ts";
 import { FORBIDDEN_GUIDANCE_WORDS } from "../safety.ts";
 import { L, line } from "../speech/lines.ts";
-import { QUESTIONS_EN, QUESTIONS_TE } from "./medicalQuestions.fixture.ts";
+import { MIXED, QUESTIONS_EN, QUESTIONS_TE, REPORTS_EN, REPORTS_TE } from "./medicalQuestions.fixture.ts";
+import { textForAi } from "../brain/medical.ts";
+import { isMedicalRequest, withoutMedicalRequest } from "../nlu/understand.ts";
+import { glossFarmer, REFUSED_GLOSS } from "../nlu/gloss.ts";
+import { hasAny, normalize } from "../nlu/text.ts";
 
 const pond = (n: number, side: string, sideTe: string): PondOverview => ({
   id: `pond-${n}`, number: n, nameEn: `Pond ${n} ${side}`, nameTe: `${n === 1 ? "ఒకటో" : "రెండో"} చెరువు (${sideTe})`,
@@ -147,4 +151,82 @@ test("the technician-advice flow is not blocked: After the call keeps the techni
   const home = v2.step(v2.start(ctx, { mode: "home" }).session, heard(SAID[1], T({ kind: "technician", pond: "pond-2", steps: [SAID[1]] })), ctx);
   assert.ok(!home.say.some((l) => l.id === "medical_refusal"), "home: not refused");
   assert.equal(home.session.mode, "aftercall");
+});
+
+// ---------- reports are never blocked (fix for the regression in the first version) ----------
+
+test("a report that mentions a medicine word is not a request: code refuses nothing and the AI hears all of it", () => {
+  for (const r of [...REPORTS_EN, ...REPORTS_TE, "మందు వేశాను కానీ రెండో చెరువులో రొయ్యలు చనిపోతున్నాయి", "The technician said I should give the antibiotic"]) {
+    assert.ok(hasAny(normalize(r), INTENT_WORDS.medical), `names a medicine word: ${r}`);
+    assert.equal(isMedicalRequest(r), false, r);
+    for (const st of ASK_STEPS) {
+      assert.equal(refusesMedical(st, r), false, `${st}: ${r}`);
+      assert.notEqual(skipTurn(st, r, ctx.ponds), "medical", `${st}: ${r}`);
+      assert.equal(textForAi(st, r), r, `${st}: sent whole`);
+    }
+    assert.doesNotMatch(glossFarmer(r, ctx.ponds, "report"), /refused/, r);
+  }
+});
+
+const said = (r: { say: { te: string; en: string }[] }) => r.say.map((l) => `${l.te} ${l.en}`).join(" ");
+const YES = (q: string) => (/[అ-౿]/.test(q) ? "అవును" : "yes");
+
+test("a report that mentions a medicine word reaches the read-back and the low-oxygen warning (brain v2, Home mic and Report)", () => {
+  for (const r of [...REPORTS_EN, ...REPORTS_TE]) {
+    for (const mode of ["home", "emergency"] as const) {
+      const first = v2.step(v2.start(ctx, { mode }).session, heard(r), ctx);
+      assert.ok(!first.say.some((l) => l.id === "medical_refusal"), `${mode}: not refused: ${r}`);
+      assert.equal(first.session.step, "confirm_reading", `${mode}: ${r}`);
+      assert.match(said(first), /2\.8 mg\/L/, `${mode}: the read-back: ${r}`);
+      const ok = v2.step(first.session, heard(YES(r)), ctx);
+      assert.ok(ok.say.some((l) => l.tone === "urgent"), `${mode}: the warning: ${r}`);
+      assert.doesNotMatch(said(ok), /medicine|మందు|lime|సున్నం|probiotic|antibiotic/i, `${mode}: the app never repeats the medicine words: ${r}`);
+    }
+  }
+});
+
+test("the same reports without an AI key (the old flow): taken as before, never refused", () => {
+  for (const r of [...REPORTS_EN, ...REPORTS_TE, "మందు వేశాను కానీ రెండో చెరువులో రొయ్యలు చనిపోతున్నాయి"]) {
+    const first = old.step(old.start(noAi, { mode: "emergency" }).session, heard(r), noAi);
+    assert.ok(!first.say.some((l) => l.id === "medical_refusal"), r);
+    assert.equal(first.session.step, "confirm_pond", r);
+    assert.equal(first.session.candidatePondId, "pond-2", r);
+  }
+  // the user's Telugu example, with brain v2: the report goes on and asks for the oxygen reading
+  const te = v2.step(v2.start(ctx, { mode: "emergency" }).session, heard("మందు వేశాను కానీ రెండో చెరువులో రొయ్యలు చనిపోతున్నాయి"), ctx);
+  assert.ok(!te.say.some((l) => l.id === "medical_refusal"));
+  assert.equal(te.session.pondId, "pond-2");
+  assert.equal(te.session.step, "ask_reading");
+});
+
+test("a report and a medicine request in one sentence: the report first (read-back, then warning), the refusal once after it", () => {
+  for (const { said: m, report } of MIXED) {
+    assert.equal(isMedicalRequest(m), true, m);
+    assert.equal(withoutMedicalRequest(m), report, m);
+    assert.equal(textForAi("report", m), report, "the AI hears only the report");
+    assert.equal(skipTurn("report", m, ctx.ponds), null, "the report goes to the AI");
+    assert.match(glossFarmer(m, ctx.ponds, "report"), /^understood: .*2\.8.* · refused by code: ask your technician$/, m);
+    for (const mode of ["home", "emergency"] as const) {
+      const r = v2.step(v2.start(ctx, { mode }).session, heard(m), ctx);
+      const ids = r.say.map((l) => l.id);
+      assert.equal(ids.filter((id) => id === "medical_refusal").length, 1, `${mode}: once: ${m}`);
+      assert.equal(ids[ids.length - 1], "medical_refusal", `${mode}: after the report: ${m}`);
+      assert.match(said({ say: r.say.slice(0, -1) }), /2\.8 mg\/L/, `${mode}: the read-back first: ${m}`);
+      assert.equal(r.session.step, "confirm_reading", m);
+      const ok = v2.step(r.session, heard(YES(m)), ctx);
+      assert.ok(ok.say.some((l) => l.tone === "urgent"), `${mode}: the warning: ${m}`);
+      assert.ok(!ok.say.some((l) => l.id === "medical_refusal"), "said once only");
+    }
+    const o = old.step(old.start(noAi, { mode: "emergency" }).session, heard(m), noAi);
+    assert.deepEqual(o.say.map((l) => l.id).slice(-1), ["medical_refusal"], `old flow: ${m}`);
+    assert.equal(o.say.filter((l) => l.id === "medical_refusal").length, 1);
+    assert.equal(o.session.step, "confirm_pond", m);
+  }
+});
+
+test("Judge view: a refused request is tagged 'refused by code: ask your technician', never 'not understood by the app'", () => {
+  for (const q of ALL) assert.equal(glossFarmer(q, ctx.ponds, "ask_q"), "refused by code: ask your technician", q);
+  assert.equal(REFUSED_GLOSS, "refused by code: ask your technician");
+  // the technician's words in After the call are never tagged refused
+  assert.doesNotMatch(glossFarmer("which antibiotic should I use", ctx.ponds, "ac_step"), /refused/);
 });

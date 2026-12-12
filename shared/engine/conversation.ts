@@ -3,9 +3,10 @@
 
 import type { Concern, Param, PondOverview, Unit } from "../types.ts";
 import { isPossible, UNITS_FOR } from "../safety.ts";
-import { detectFeedKg, detectFeeding, detectIntent, detectParam, detectPond, detectReadings, detectSinceDays, detectSymptoms, detectUnit, isOnlyPhrase, saysThatsAllEn, yesNo, type HeardReading, type PondMatch, type YesNo } from "../nlu/understand.ts";
+import { detectFeedKg, detectFeeding, detectIntent, detectParam, detectPond, detectReadings, detectSinceDays, detectSymptoms, detectUnit, isOnlyPhrase, saysThatsAllEn, withoutMedicalRequest, yesNo, type HeardReading, type PondMatch, type YesNo } from "../nlu/understand.ts";
 import { SYMPTOMS } from "../nlu/lexicon.ts";
 import { normalize } from "../nlu/text.ts";
+import { refusesMedical, withRefusal } from "../brain/medical.ts";
 import { checkUnderstood, combineYesNo, parseUnderstood, type RuleCode, type Understood } from "../brain/understanding.ts";
 import { askAnswer, M, recallIncident, type AskResult, type Incident } from "../brain/memory.ts";
 import { L, PARAM_EN, checklistAsk, techReadback, confirmFeed, confirmPond, confirmReading, followupIntro, fuOpenNoDo, heardReading, line, paramTe, plain, recall, whichPond, type Line } from "../speech/lines.ts";
@@ -390,7 +391,12 @@ export function step(s: Session, input: Input, ctx: Ctx): Reply {
   const intent = detectIntent(text);
   // After the call the farmer is repeating the technician's words, which may name medicines: record, never answer.
   // Everywhere else, "Ask about my ponds" included, a medicine question gets the fixed refusal, decided by code.
-  if (intent === "medical" && s.mode !== "aftercall") return reply(s, ctx, [line(L.medical), ...prompt(s, ctx)]);
+  // A report said with it ("prawns are dying, which medicine should I give") is taken first, then the refusal.
+  if (s.mode !== "aftercall" && refusesMedical(s.step, text)) {
+    const rest = withoutMedicalRequest(text);
+    if (!normalize(rest)) return reply(s, ctx, [line(L.medical), ...prompt(s, ctx)]);
+    return withRefusal(step(s, { ...input, text: rest }, ctx));
+  }
   if (intent === "cancel" && !(THATS_ALL_STEPS.includes(s.step) && isThatsAll(text))) {
     if (s.mode === "aftercall" && s.techSaved) return finishAftercall(s, ctx);
     return reply({ ...s, step: "done", outcome: "cancelled" }, ctx, [line(L.cancelled)]);

@@ -215,6 +215,15 @@ test("Judge view (round 3, item 9): an answer the app used is never tagged 'not 
   assert.match(src, /props\.used \? "used by the app"/);
 });
 
+test("the medicine refusal after a report: the screen keeps the report's own question; a refusal alone shows the question asked again", async () => {
+  const { currentQuestion } = await import("./Conversation.tsx");
+  const L = (id: string) => ({ id }) as any;
+  assert.equal(currentQuestion([L("v2_confirm_reading"), L("medical_refusal")])?.id, "v2_confirm_reading");
+  assert.equal(currentQuestion([L("medical_refusal"), L("ask_q")])?.id, "ask_q");
+  assert.equal(currentQuestion([L("ok"), L("q_feed")])?.id, "q_feed");
+  assert.equal(currentQuestion([])?.id, undefined);
+});
+
 test("Home (round 3, item 4): a paused conversation offers two choices, continue it or start a new one; a new one discards it unsaved", async () => {
   const calls: string[] = [];
   const html = home({ convoInProgress: true, onStartNew: noop });

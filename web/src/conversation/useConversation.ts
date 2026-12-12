@@ -5,6 +5,7 @@ import { cannotListen, type Line } from "../../../shared/speech/lines.ts";
 import type { Concern } from "../../../shared/types.ts";
 import { api } from "../api.ts";
 import { skipModel, skipTurn } from "../../../shared/brain/gate.ts";
+import { textForAi } from "../../../shared/brain/medical.ts";
 import { canReword, checkRewording, REWORD_WAIT_MS, rewordedLine } from "../../../shared/brain/reword.ts";
 import type { BrainHow, BrainUse } from "../../../shared/brain/explain.ts";
 import type { ListenFailure, Recognizer, Speaker } from "../speech/types.ts";
@@ -109,7 +110,7 @@ export function useConversation(o: ConversationOptions) {
   const turnsRef = useRef<Turn[]>([]);
   turnsRef.current = turns; // as last rendered: the answer being read now is sent on its own, not twice
   const historyFor = () =>
-    turnsRef.current.slice(-10).map((t) => (t.who === "app" ? { who: "app" as const, text: t.lines.map((l) => l.te).join(" ") } : { who: "farmer" as const, text: t.text }));
+    turnsRef.current.slice(-10).map((t) => (t.who === "app" ? { who: "app" as const, text: t.lines.map((l) => l.te).join(" ") } : { who: "farmer" as const, text: textForAi(t.before.step, t.text) }));
 
   const push = (t: NewTurn): number => {
     const id = nextId.current++;
@@ -256,7 +257,8 @@ export function useConversation(o: ConversationOptions) {
           setStatus("understanding");
           const res = await api.turn({
             mode: brainflow.turnModeOf(s),
-            text: input.text,
+            // never the farmer's request for a medicine: code refuses it (shared/brain/medical.ts)
+            text: textForAi(s.step, input.text),
             history: historyFor(),
             need: brainflow.needsOf(s),
             pondId: s.pondId,
