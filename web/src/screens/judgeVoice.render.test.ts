@@ -9,7 +9,7 @@ import { renderToString } from "react-dom/server";
 import type { AppConfig, PondOverview } from "../../../shared/types.ts";
 
 register(new URL("../../test/tsx-loader.mjs", import.meta.url));
-const { JudgeToggle, VoiceNotice, VOICE_NOTICE, RETRY_HINT } = await import("../components/Judge.tsx");
+const { JudgeToggle, RETRY_HINT } = await import("../components/Judge.tsx");
 const { Home } = await import("./Home.tsx");
 const { JudgeContext } = await import("../judge.ts");
 
@@ -32,20 +32,10 @@ test("1. the toggle is named Judge view (English labels)", () => {
   assert.match(html, />Judge view \(English labels\)</);
 });
 
-test("2. Judge view: a compact notice at the top of Home, with the exact words; not in Telugu mode", () => {
-  assert.equal(VOICE_NOTICE, "Built for Telugu-speaking farmers. Don't speak Telugu? Switch the mic to English, type in English, or tap a sample answer.");
-  const on = home(true);
-  assert.ok(on.includes(VOICE_NOTICE));
-  assert.ok(on.indexOf("voice-notice") < on.indexOf("demo-date"), "at the top, above the demo date");
-  assert.doesNotMatch(home(false), /voice-notice|Built for Telugu-speaking farmers/);
-  assert.match(plain(renderToString(h(VoiceNotice))), /^<div class="voice-notice" role="note">/);
-});
-
-test("2. Judge view: the same notice at the top of the conversation screen", () => {
-  // at the top of the chat, the first thing in it; the answer panel is below the chat, so it never covers it
-  const inner = conversation.slice(conversation.indexOf('<div className="convo-inner">'));
-  assert.match(inner, /^<div className="convo-inner">\s*\{judge && <VoiceNotice \/>\}/);
-  assert.ok(conversation.indexOf("<VoiceNotice />") < conversation.indexOf("ref={dockRef}>"));
+test("2. Judge view has no banner on Home or in the conversation", () => {
+  for (const html of [home(true), home(false)]) assert.doesNotMatch(html, /voice-notice|Built for Telugu-speaking farmers/);
+  assert.doesNotMatch(conversation, /VoiceNotice|voice-notice|Built for Telugu-speaking farmers/);
+  assert.doesNotMatch(readFileSync(new URL("../components/Judge.tsx", import.meta.url), "utf8"), /Built for Telugu-speaking farmers/);
 });
 
 test("3. Judge view: the step's sample answers in the panel just under the question card; tapped as in demo mode; the mic stays", () => {
@@ -68,8 +58,8 @@ test("3. Judge view: the step's sample answers in the panel just under the quest
 });
 
 test("4. Judge view: after 'not understood' or 'not heard', the hint to tap a sample answer", () => {
-  assert.match(conversation, /placeholder=\{judge \? "Type in Telugu or English" : "ఇక్కడ టైప్ చేయండి"\}/, "the typing box says English is fine too; Telugu mode unchanged");
-  assert.equal(RETRY_HINT, "Don't speak Telugu? Switch the mic to English, type in English, or tap a sample answer below.");
+  assert.match(conversation, /placeholder=\{judge \? "Type here" : "ఇక్కడ టైప్ చేయండి"\}/, "Judge view: 'Type here'; Telugu mode unchanged");
+  assert.equal(RETRY_HINT, "Type your answer, or tap a sample answer below.");
   assert.match(conversation, /const retried = judge && !done && [^\n]*isRetry\(lastApp\.lines\);/);
   assert.match(conversation, /\{retried && \(\s*<div className="judge-retry" role="note">\s*<span className="en">\{RETRY_HINT\}<\/span>/);
   // the hint is in the transcript, so the sample answers in the dock are below it
@@ -80,7 +70,8 @@ test("5. README: the Judge view section says the same", () => {
   const readme = readFileSync(new URL("../../../README.md", import.meta.url), "utf8");
   const section = readme.slice(readme.indexOf("## For judges: English view"), readme.indexOf("\n## ", readme.indexOf("## For judges: English view") + 5));
   assert.match(section, /Judge view \(English labels\)/);
-  assert.ok(section.replace(/\s+/g, " ").includes(VOICE_NOTICE));
+  assert.doesNotMatch(section, /Built for Telugu-speaking farmers/);
+  assert.match(section, /"Type here"/);
   assert.match(section, /Sample answers at every step/);
   assert.match(section, /main flow, the follow-up and After the call/);
   assert.match(section, /labelled as tapped, not spoken/);

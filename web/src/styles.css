@@ -139,13 +139,6 @@ input { font: inherit; color: inherit; }
 .hello-title :is(.te, .en) { font-size: var(--fs-head); font-weight: 800; color: var(--ink); }
 .hello-sub :is(.te, .en) { font-size: var(--fs-body); font-weight: 400; color: var(--muted); }
 
-.voice-notice {
-  display: flex; gap: var(--sp-2); align-items: flex-start; border-radius: var(--r-md);
-  padding: calc(var(--sp-2) + var(--nudge)) var(--sp-3) calc(var(--sp-2) - var(--nudge));
-  background: var(--accent-soft); color: var(--accent-ink); font-size: var(--fs-body); line-height: 1.4;
-}
-.voice-notice .icon { margin-top: 1px; }
-.voice-notice .en { font-weight: 600; }
 
 .mic-zone { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--sp-2); }
 .mic-big {

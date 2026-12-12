@@ -5,7 +5,7 @@ import { doStatus } from "../../../shared/safety.ts";
 import { Te } from "../components/Te.tsx";
 import { dateEn, dateTe, dayIso } from "../format.ts";
 import { isLaterDated } from "../components/LaterDated.tsx";
-import { JudgeVoiceNotice, MicLangSwitch } from "../components/Judge.tsx";
+import { MicLangSwitch } from "../components/Judge.tsx";
 import { AlertIcon, ArrowRightIcon, AskIcon, ChevronRightIcon, ListCheckIcon, MicIcon, PhoneIcon } from "../components/Icons.tsx";
 
 export interface HomeProps {
@@ -41,7 +41,6 @@ export function Home(p: HomeProps) {
   const attention = needsAttention(p.followups, p.ponds, today);
   return (
     <main className="screen home">
-      <JudgeVoiceNotice />
 
       <section className="hello">
         <Te as="h1" te="నమస్కారం" en="Hello" className="hello-title" />

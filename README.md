@@ -190,8 +190,8 @@ follow-up also gives the urgent warning at once when a low reading is confirmed.
 The app opens in Telugu, as a farmer would use it. Tap **Judge view (English labels)** in the top right to show English
 large with the Telugu small underneath.
 
-**Built for Telugu-speaking farmers. Don't speak Telugu? Switch the mic to English, type in English, or tap a sample
-answer.** The typing box says "Type in Telugu or English".
+The typing box says "Type here", and after "not understood" or "not heard" the app adds "Type your answer, or tap a
+sample answer below."
 
 - **English mic (Judge view only).** In Judge view the mic and the voice are English by default, and the screen shows
   English only, with no Telugu line under it. A small switch under the Home mic chooses Telugu instead, to demo

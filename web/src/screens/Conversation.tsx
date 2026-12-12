@@ -8,7 +8,7 @@ import { isRetry, judgeSamples } from "../conversation/judgeSamples.ts";
 import { cannotListen, type Line } from "../../../shared/speech/lines.ts";
 import { useConversation, type Snapshot, type Source, type Turn } from "../conversation/useConversation.ts";
 import { GuidancePanel } from "../components/GuidancePanel.tsx";
-import { BrainPanel, NaturalVoicePanel, REWORD_OUTCOME_EN, RETRY_HINT, VoiceNotice } from "../components/Judge.tsx";
+import { BrainPanel, NaturalVoicePanel, REWORD_OUTCOME_EN, RETRY_HINT } from "../components/Judge.tsx";
 import { ChatIcon, CloseIcon, KeyboardIcon, LogoIcon, MicIcon, PauseIcon, PencilIcon, PlayIcon, StopIcon, TapIcon } from "../components/Icons.tsx";
 import { explainBrain } from "../../../shared/brain/explain.ts";
 import { useJudge, useMicLang } from "../judge.ts";
@@ -258,7 +258,6 @@ export function Conversation(p: ConversationProps) {
         stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 96;
       }}>
         <div className="convo-inner">
-          {judge && <VoiceNotice />}
           {judge && (
             <div className="convo-info">
               <BrainPanel info={c.brainUse ? explainBrain(c.brainUse, p.ponds, p.brainModel ?? null) : null} />
@@ -415,7 +414,7 @@ export function Conversation(p: ConversationProps) {
                     setTyping("");
                   }}
                 >
-                  <input value={typing} onChange={(e) => setTyping(e.target.value)} placeholder={judge ? "Type in Telugu or English" : "ఇక్కడ టైప్ చేయండి"} aria-label="Type instead" />
+                  <input value={typing} onChange={(e) => setTyping(e.target.value)} placeholder={judge ? "Type here" : "ఇక్కడ టైప్ చేయండి"} aria-label="Type instead" />
                   <button type="submit">
                     <span lang="te">పంపండి</span> <span className="en">Send</span>
                   </button>

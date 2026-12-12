@@ -1,5 +1,5 @@
-// Judge view (English) pieces: the header toggle, the voice notice and the AI brain panels.
-import { PencilIcon, SpeakIcon } from "./Icons.tsx";
+// Judge view (English) pieces: the header toggle, the mic language switch and the AI brain panels.
+import { PencilIcon } from "./Icons.tsx";
 import { useJudge, useMicLang } from "../judge.ts";
 import type { BrainExplained } from "../../../shared/brain/explain.ts";
 
@@ -14,23 +14,8 @@ export function JudgeToggle({ on, onChange }: { on: boolean; onChange: (on: bool
   );
 }
 
-/** The words a judge sees in Judge view: Telugu is the main language; an English speaker can switch the mic, type or tap a sample answer. */
-export const VOICE_NOTICE = "Built for Telugu-speaking farmers. Don't speak Telugu? Switch the mic to English, type in English, or tap a sample answer.";
-export const RETRY_HINT = "Don't speak Telugu? Switch the mic to English, type in English, or tap a sample answer below.";
-
-/** Judge view only: a compact notice at the top of Home and of the conversation screen. */
-export function VoiceNotice() {
-  return (
-    <div className="voice-notice" role="note">
-      <SpeakIcon size={18} /> <span className="en">{VOICE_NOTICE}</span>
-    </div>
-  );
-}
-
-/** The notice, shown only when Judge view is on. */
-export function JudgeVoiceNotice() {
-  return useJudge() ? <VoiceNotice /> : null;
-}
+/** Judge view: after "not understood" or "not heard", the hint under the app's line. */
+export const RETRY_HINT = "Type your answer, or tap a sample answer below.";
 
 /**
  * Judge view only: a small switch beside the mic, Telugu (the default) or English. English sends the recording to
