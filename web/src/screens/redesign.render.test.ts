@@ -259,3 +259,13 @@ test("conversation (round 3, item 10): the guidance card's next steps are shown 
   const src = read("./Conversation.tsx");
   assert.match(src, /const inCard = cardLineIds\(guidanceShown \?/);
 });
+
+test("item 7: the Demo sheet hides the demo date row and the line about moving the date; Reset demo stays", () => {
+  const html = sheet();
+  const row = html.slice(html.indexOf('<div class="demo-date-row" hidden'), html.indexOf("reset-btn"));
+  assert.ok(row.length > 0, "the row is still rendered, hidden");
+  assert.match(row, /class="demo-date"/, "the date and its arrows are inside the hidden row");
+  assert.match(row, /Move the date with/, "and so is the line under it");
+  assert.match(html, /<button type="button" class="reset-btn"/);
+  assert.ok(html.indexOf("reset-btn") > html.indexOf("demo-date-row"), "Reset demo is outside the hidden row");
+});

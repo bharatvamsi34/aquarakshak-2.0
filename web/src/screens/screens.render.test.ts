@@ -75,11 +75,11 @@ test("Needs attention: an amber block with a count, one card per pond with its n
   assert.doesNotMatch(block, /All clear/);
 });
 
-test("Needs attention: reported today points to the forward arrow; reported after the selected date is not due, so not offered", () => {
+test("Needs attention: reported today is not due yet (no Check in now, and no hint to move the demo date: item 7); reported after the selected date is not offered", () => {
   const today = concern(1, "pond-2", "2026-11-30T09:00:00.000Z");
   const html = home({ followups: [today] });
-  assert.match(inside(html, "followup-hint", "</div>"), /tap the <svg class="icon inline"[^>]*>.*?<\/svg> arrow on the demo date at the top/);
-  assert.doesNotMatch(html, /Check in now|checkin-btn/, "reported today: only the hint, not due yet");
+  assert.doesNotMatch(html, /followup-hint|open Demo and tap|బాణం నొక్కండి/);
+  assert.doesNotMatch(html, /Check in now|checkin-btn/, "reported today: not due yet");
   const later = concern(2, "pond-2", "2026-12-02T09:00:00.000Z");
   const h2 = home({ followups: [later] });
   assert.doesNotMatch(h2, /Check in now/);

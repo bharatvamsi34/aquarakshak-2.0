@@ -6,7 +6,7 @@ import { Te } from "../components/Te.tsx";
 import { dateEn, dateTe, dayIso } from "../format.ts";
 import { isLaterDated } from "../components/LaterDated.tsx";
 import { MicLangSwitch } from "../components/Judge.tsx";
-import { AlertIcon, ArrowRightIcon, AskIcon, ChevronRightIcon, ListCheckIcon, MicIcon, PhoneIcon } from "../components/Icons.tsx";
+import { AlertIcon, AskIcon, ChevronRightIcon, ListCheckIcon, MicIcon, PhoneIcon } from "../components/Icons.tsx";
 
 export interface HomeProps {
   config: AppConfig | null;
@@ -135,15 +135,7 @@ export function Home(p: HomeProps) {
                     <Te te={pond?.nameTe ?? c.pondId} en={pond?.nameEn ?? c.pondId} />
                   </div>
                   <Te te={c.summaryTe} en={`${c.summaryEn} · reported ${dateEn(c.openedAt)}`} className="followup-text" />
-                  {sameDay && (
-                    <div className="followup-hint">
-                      <Te
-                        te={<>ఇది ఈ రోజే చెప్పారు. రేపటి ఫాలో-అప్ చూడటానికి పైన డెమో తెరిచి, తేదీలో <ArrowRightIcon size={14} className="icon inline" /> బాణం నొక్కండి.</>}
-                        en={<>Reported today. To try the next-day check-in, open Demo and tap the <ArrowRightIcon size={14} className="icon inline" /> arrow on the demo date at the top.</>}
-                      />
-                    </div>
-                  )}
-                  {/* reported on the demo date itself: not due yet, so only the hint above, no Check in now */}
+                  {/* reported on the demo date itself: not due yet, so no Check in now (the hint to move the demo date is gone: item 7) */}
                   {!sameDay && (
                     <button type="button" className="primary-btn checkin-btn" onClick={() => p.onFollowUp(c)}>
                       <span lang="te">ఇప్పుడు అడగండి</span> <span className="en">Check in now</span>

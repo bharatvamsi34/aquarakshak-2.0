@@ -93,6 +93,9 @@ export function DemoSheet(p: DemoControlProps & { onClose: () => void }) {
         <span className="te" lang="te">నమూనా డేటా: ఈ చెరువులు, రికార్డులు ఉదాహరణ కోసం మాత్రమే.</span>
         <span className="en">Sample data: these ponds and records are illustrative, not a real farm.</span>
       </p>
+      {/* The demo date and its line are hidden from the screen (finale, item 7); the date code, its arrows and the
+          follow-up logic behind them are unchanged, and Reset demo below still returns the date to today. */}
+      <div className="demo-date-row" hidden>
       {p.config && <DemoDate today={p.config.today} offset={offset} busy={p.busy} onPrev={p.onPrevDay} onNext={p.onNextDay} />}
       <p className="demo-hint te-pair">
         <span className="te" lang="te">
@@ -102,6 +105,7 @@ export function DemoSheet(p: DemoControlProps & { onClose: () => void }) {
           Move the date with <ArrowLeftIcon size={14} className="icon inline" /> <ArrowRightIcon size={14} className="icon inline" /> to try the next-day follow-up.
         </span>
       </p>
+      </div>
       <button
         type="button"
         className="reset-btn"

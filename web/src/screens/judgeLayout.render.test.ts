@@ -144,14 +144,13 @@ const home = (judge: boolean, c: Concern) =>
     onFollowUp: noop, onResetDemo: noop, onNextDay: noop, onPrevDay: noop, busy: false,
   }))));
 
-test("10. a concern reported on the same day shows only the hint, no Check in now, in both modes", () => {
+test("10. a concern reported on the same day: no Check in now and no hint to tap the demo arrow (item 7), in both modes", () => {
   const today = concern("2026-11-30T09:00:00.000Z");
   const judge = home(true, today);
-  // the arrow is the line icon, not a text symbol
-  assert.match(judge, /tap the <svg class="icon inline"[^>]*>.*?<\/svg> arrow on the demo date at the top/);
+  assert.doesNotMatch(judge, /open Demo and tap|arrow on the demo date|followup-hint/);
   assert.doesNotMatch(judge, /Check in now|checkin-btn/);
   const te = home(false, today);
-  assert.match(te, /తేదీలో <svg class="icon inline"[^>]*>.*?<\/svg> బాణం నొక్కండి/);
+  assert.doesNotMatch(te, /బాణం నొక్కండి|followup-hint/);
   assert.doesNotMatch(te, /Check in now|checkin-btn/, "Telugu mode too");
   // a concern from an earlier day: Check in now in both
   assert.match(home(true, concern("2026-11-28T09:00:00.000Z")), /Check in now/);

@@ -221,7 +221,8 @@ sample response below."
 - A question about anything other than the ponds gets "I can only help with prawn ponds for now." (the Telugu line is
   unchanged).
 
-To try the next-day follow-up, open the demo date at the top of Home and tap → to move one day ahead.
+The next-day follow-up appears under **Needs attention** on the day after a problem is reported. (The demo date
+control is hidden from the Demo sheet; the date code and the follow-up logic behind it are unchanged.)
 
 ## Safety rules
 
