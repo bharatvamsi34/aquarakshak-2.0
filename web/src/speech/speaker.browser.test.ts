@@ -312,3 +312,18 @@ test("a device with no voices at all is not delayed on every sentence", async ()
   assert.ok(Date.now() - t1 < 500, "second sentence starts at once");
   assert.ok(t1 - t0 >= 3000);
 });
+
+// ---- item 4: long text one sentence at a time ----
+
+test("item 4: a long Telugu summary is spoken by the device voice one sentence at a time, in order; nothing is lost", async () => {
+  synth.voices = [{ lang: "te-IN", name: "Telugu" }];
+  const text =
+    "రెండో చెరువు (పడమర) సారాంశం. సమస్య: రొయ్యలు రెండు రోజుల నుంచి మేత తినడం లేదు, గట్టు దగ్గరకు వస్తున్నాయి. ఆక్సిజన్ 2.8 mg/L, ఈ ఉదయం: నాలుగు కంటే తక్కువ. " +
+    "మేత: 30 కేజీలు, ఈ రోజు. తర్వాత చేయాల్సినవి: ఏరేటర్లు ఇప్పుడే నడపండి, తర్వాతి మేత తర్వాత ట్రే చూడండి, ఈ రోజే మీ టెక్నీషియన్‌కు ఫోన్ చేయండి.";
+  const s = new LocalSpeaker(manifest);
+  await s.speak([{ id: "summary", te: text, en: "", parts: [{ te: text }] }]);
+  assert.ok(spoken.length >= 4, `${spoken.length} utterances`);
+  assert.equal(spoken.join(" "), text.replace(/\s+/g, " ").trim());
+  assert.equal(spoken[0], "రెండో చెరువు (పడమర) సారాంశం.");
+  assert.equal(started.length, 0, "no clip: the device voice said it all");
+});

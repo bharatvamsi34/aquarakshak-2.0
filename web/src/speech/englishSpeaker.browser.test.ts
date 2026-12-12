@@ -136,3 +136,52 @@ test("no Sarvam key and no English voice: the usual Telugu voice, as before", as
   s.stop();
   assert.ok(te.stops > 0, "stop() stops the Telugu voice too");
 });
+
+// ---- item 4: long text one sentence at a time ----
+
+const SUMMARY: Line = {
+  id: "summary", te: "",
+  en: "Summary for Pond 2 West. Reported: prawns off feed and at the pond edge since 2 days. Oxygen (DO) 2.8 mg/L, this morning: below 4 mg/L. Feed: 30 kg, today. Next steps: run the aerators now, check the tray after the next feed, and call your technician today. Confirm again with your technician.",
+  parts: [],
+};
+
+test("item 4: a long English summary is spoken one sentence at a time, in order, by the device voice; nothing is lost", async () => {
+  voices = [{ lang: "en-IN", name: "India" }];
+  const s = new EnglishSpeaker(new FakeTelugu(), { sarvam: true });
+  await s.speak([SUMMARY]);
+  assert.ok(spoken.length >= 5, `${spoken.length} utterances`);
+  assert.equal(spoken.map((x) => x.text).join(" "), spokenEnglish(SUMMARY));
+  assert.equal(spoken[0].text, "Summary for Pond 2 West.");
+});
+
+test("item 4: by Sarvam's English voice too: one request per sentence, in order", async () => {
+  const s = new EnglishSpeaker(new FakeTelugu(), { sarvam: true });
+  await s.speak([SUMMARY]);
+  const texts = (posts as { text: string; lang: string }[]).map((p) => p.text);
+  assert.ok(texts.length >= 5);
+  assert.equal(texts.join(" "), spokenEnglish(SUMMARY));
+  assert.ok((posts as { lang: string }[]).every((p) => p.lang === "en-IN"));
+  assert.equal(played.length, texts.length);
+});
+
+test("item 4: pause stops a long summary at once: no later sentence is spoken", async () => {
+  voices = [{ lang: "en-IN", name: "India" }];
+  const real = (g.speechSynthesis as { speak: (u: Utterance) => void }).speak;
+  let pending: Utterance | null = null;
+  (g.speechSynthesis as { speak: (u: Utterance) => void }).speak = (u: Utterance) => {
+    spoken.push({ text: u.text, lang: u.lang });
+    pending = u; // the browser is still speaking this sentence
+  };
+  try {
+    const s = new EnglishSpeaker(new FakeTelugu(), { sarvam: true });
+    const p = s.speak([SUMMARY]);
+    while (!pending) await new Promise((r) => setTimeout(r, 1));
+    s.stop(); // the pause button
+    (pending as Utterance).onerror?.({ error: "interrupted" }); // what the browser reports for a cancelled sentence
+    await p;
+    assert.equal(spoken.length, 1, "only the sentence being spoken when paused");
+    assert.equal(posts.length, 0);
+  } finally {
+    (g.speechSynthesis as { speak: (u: Utterance) => void }).speak = real;
+  }
+});

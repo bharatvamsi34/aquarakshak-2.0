@@ -12,6 +12,7 @@ import type { Speaker, VoiceMode } from "./types.ts";
 import { RetryGate, retryAfterMs } from "./retry.ts";
 import { unstickSpeech, voicesReady, VOICE_WAIT_MS } from "./speaker.ts";
 import { withVisitor } from "../visitor.ts";
+import { sentences } from "./sentences.ts";
 
 /** The device's English voice: Indian English first, then any English voice. */
 export function englishVoice(): SpeechSynthesisVoice | null {
@@ -86,17 +87,26 @@ export class EnglishSpeaker implements Speaker {
       if (call !== this.callSeq) return;
       this.halt();
       const id = (this.current = ++this.lineSeq);
-      const text = spokenEnglish(l);
-      if (!text) continue;
+      // one sentence at a time, in order (item 4): a long summary is never cut off partway
+      const pieces = sentences(spokenEnglish(l));
+      if (!pieces.length) continue;
       // 1. the device's English voice
       if (englishVoice()) {
-        const ok = await this.say(text, id);
-        if (call !== this.callSeq || id !== this.current) return;
+        let ok = true;
+        for (const s of pieces) {
+          ok = await this.say(s, id);
+          if (call !== this.callSeq || id !== this.current) return;
+          if (!ok) break;
+        }
         if (ok) continue;
       }
       // 2. Sarvam's English voice
-      if (this.sarvam && this.gate.canTry() && text.length <= MAX_TTS_CHARS) {
-        const r = await this.server(text, id, call);
+      if (this.sarvam && this.gate.canTry() && pieces.every((t) => t.length <= MAX_TTS_CHARS)) {
+        let r: "ok" | "failed" | "stopped" = "ok";
+        for (const s of pieces) {
+          r = await this.server(s, id, call);
+          if (r !== "ok") break;
+        }
         if (r === "stopped") return;
         if (r === "ok") continue;
       }

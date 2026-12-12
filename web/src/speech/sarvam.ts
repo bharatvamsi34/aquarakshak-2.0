@@ -6,6 +6,7 @@ import type { ListenResult, Recognizer, Speaker, VoiceMode } from "./types.ts";
 import { RetryGate, retryAfterMs } from "./retry.ts";
 import { MAX_STT_SECONDS, MAX_TTS_CHARS } from "../../../shared/speech/limits.ts";
 import { withVisitor } from "../visitor.ts";
+import { sentences } from "./sentences.ts";
 
 const MAX_MS = Math.min(25_000, MAX_STT_SECONDS * 1000); // the server refuses more than 30 s
 const SILENCE_MS = 1500;
@@ -181,30 +182,35 @@ export class SarvamSpeaker implements Speaker {
         await this.fallback.speak([l]);
         continue;
       }
-      const text = l.parts.map((p) => p.te).join(" ");
-      // too long to send (the server would refuse it), or Sarvam is resting after a failure or a limit
-      if (text.length > MAX_TTS_CHARS || !this.gate.canTry()) {
+      // one sentence at a time, in order (item 4): a long line is never cut off, nor refused for its length
+      const pieces = sentences(l.parts.map((p) => p.te).join(" "));
+      // a piece too long to send (the server would refuse it), or Sarvam is resting after a failure or a limit
+      if (pieces.some((t) => t.length > MAX_TTS_CHARS) || !this.gate.canTry()) {
         await this.fallback.speak([l]);
         continue;
       }
-      let wait = 0;
-      try {
-        const res = await fetch("/api/speech/tts", { method: "POST", headers: withVisitor({ "content-type": "application/json" }), body: JSON.stringify({ text }) });
-        if (!res.ok) {
-          wait = retryAfterMs(res);
-          throw new Error(String(res.status));
+      for (const text of pieces) {
+        let wait = 0;
+        try {
+          const res = await fetch("/api/speech/tts", { method: "POST", headers: withVisitor({ "content-type": "application/json" }), body: JSON.stringify({ text }) });
+          if (!res.ok) {
+            wait = retryAfterMs(res);
+            throw new Error(String(res.status));
+          }
+          const blob = await res.blob();
+          if (this.gate.ok()) this.onRecover?.();
+          if (call !== this.callSeq || id !== this.current) return; // stopped while it downloaded: never play it
+          const url = URL.createObjectURL(blob);
+          await this.play(url, id);
+          URL.revokeObjectURL(url);
+          if (call !== this.callSeq || id !== this.current) return; // stopped while it played: nothing more
+        } catch {
+          // a stopped line is not a failure; only a real Sarvam failure falls back to the clips
+          if (call !== this.callSeq || id !== this.current) return;
+          if (this.gate.fail(wait)) this.onFail?.();
+          await this.fallback.speak([l]);
+          break;
         }
-        const blob = await res.blob();
-        if (this.gate.ok()) this.onRecover?.();
-        if (call !== this.callSeq || id !== this.current) return; // stopped while it downloaded: never play it
-        const url = URL.createObjectURL(blob);
-        await this.play(url, id);
-        URL.revokeObjectURL(url);
-      } catch {
-        // a stopped line is not a failure; only a real Sarvam failure falls back to the clips
-        if (call !== this.callSeq || id !== this.current) return;
-        if (this.gate.fail(wait)) this.onFail?.();
-        await this.fallback.speak([l]);
       }
     }
   }

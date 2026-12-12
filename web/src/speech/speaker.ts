@@ -8,6 +8,7 @@
 
 import { CLIPS, type Line } from "../../../shared/speech/lines.ts";
 import type { Speaker, VoiceMode } from "./types.ts";
+import { sentences } from "./sentences.ts";
 
 export interface ClipManifest {
   clips: Record<string, string>; // clip id → file name under /audio/te/
@@ -338,8 +339,13 @@ export class LocalSpeaker implements Speaker {
       if (call !== this.callSeq) return;
       const id = this.beginLine();
       if (this.howFor(l) === "device") {
-        const r = await this.say(l.parts.map((p) => p.te).join(" "), id);
-        if (call !== this.callSeq || id !== this.current) return; // stopped: not a failure, and nothing more plays
+        // one sentence at a time, in order: a browser cuts a long utterance off partway (item 4)
+        let r: { ok: true } | { ok: false; error: string } = { ok: true };
+        for (const s of sentences(l.parts.map((p) => p.te).join(" "))) {
+          r = await this.say(s, id);
+          if (call !== this.callSeq || id !== this.current) return; // stopped: not a failure, and nothing more plays
+          if (!r.ok) break;
+        }
         if (r.ok) {
           this.issue = null;
           continue;
