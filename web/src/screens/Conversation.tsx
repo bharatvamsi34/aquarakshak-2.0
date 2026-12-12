@@ -154,7 +154,7 @@ export function Conversation(p: ConversationProps) {
   const [editing, setEditing] = useState<string | null>(null);
   const [typing, setTyping] = useState("");
   const [showType, setShowType] = useState(false);
-  // Judge view: the sample answers open in a sheet, so the chat stays visible (item 15)
+  // Judge view: the sample responses open in a sheet, so the chat stays visible (item 15)
   const [samplesOpen, setSamplesOpen] = useState(false);
   const judge = useJudge();
   // Judge view's mic switch: "en" listens in English; outside Judge view always "te"
@@ -208,10 +208,10 @@ export function Conversation(p: ConversationProps) {
   // (they are still spoken) (testing, round 3, item 10).
   const guidanceShown = !!s?.guidance && (s.step === "ask_save" || s.step === "saving" || s.step === "save_retry" || done);
   const inCard = cardLineIds(guidanceShown ? s?.guidance?.next ?? [] : null);
-  // Judge view: the voice stays Telugu, so the sample answers for this step are always offered (under the question),
+  // Judge view: the voice stays Telugu, so the sample responses for this step are always offered (under the question),
   // tapped answers are labelled as tapped exactly as in demo mode, and the mic stays on. Telugu mode: no samples.
   const judgePhrases = judgeSamples(s?.step, judge, done, c.used, c.reply?.buttons ?? []);
-  // Judge view: after "I didn't understand" / "I couldn't hear", point to the sample answers.
+  // Judge view: after "I didn't understand" / "I couldn't hear", point to the sample responses.
   const retried = judge && !done && !!lastApp && lastApp.who === "app" && lastApp === c.turns[c.turns.length - 1] && isRetry(lastApp.lines);
   // English mic: after "I couldn't hear" (English speech-to-text failed or timed out), the typing box opens
   useEffect(() => {
@@ -345,13 +345,13 @@ export function Conversation(p: ConversationProps) {
         {judgePhrases.length > 0 && (
           <div className="judge-samples">
             <button type="button" className="samples-open-btn" onClick={() => setSamplesOpen(true)} disabled={c.status === "saving"}>
-              <ChatIcon size={18} /> <span className="en">Sample answers ({judgePhrases.length})</span>
+              <ChatIcon size={18} /> <span className="en">Sample responses ({judgePhrases.length})</span>
             </button>
             {samplesOpen && (
               <div className="samples-layer" onClick={() => setSamplesOpen(false)}>
-                <div className="samples-sheet" role="dialog" aria-label="Sample answers" onClick={(e) => e.stopPropagation()}>
+                <div className="samples-sheet" role="dialog" aria-label="Sample responses" onClick={(e) => e.stopPropagation()}>
                   <div className="samples-head">
-                    <div className="judge-samples-label en">Choose a sample answer to continue</div>
+                    <div className="judge-samples-label en">Choose a sample response to continue</div>
                     <button type="button" className="sheet-close" aria-label="Close" onClick={() => setSamplesOpen(false)}>
                       <CloseIcon size={20} />
                     </button>
@@ -549,7 +549,7 @@ export function TurnView(props: {
   used?: boolean;
   /** lines shown in the guidance card instead (cardLineIds): not drawn again in the chat */
   hideIds?: ReadonlySet<string>;
-  /** Judge view: a tapped sample answer is two lines (English, Telugu) with a small "Tapped" tag, no Edit */
+  /** Judge view: a tapped sample response is two lines (English, Telugu) with a small "Tapped" tag, no Edit */
   judge?: boolean;
   /** the last line is the current question, shown in the card instead */
   hideLast?: boolean;

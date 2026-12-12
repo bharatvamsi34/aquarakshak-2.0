@@ -15,7 +15,7 @@ export function JudgeToggle({ on, onChange }: { on: boolean; onChange: (on: bool
 }
 
 /** Judge view: after "not understood" or "not heard", the hint under the app's line. */
-export const RETRY_HINT = "Type your answer, or tap a sample answer below.";
+export const RETRY_HINT = "Type your answer, or tap a sample response below.";
 
 /**
  * Judge view only: a small switch beside the mic, Telugu (the default) or English. English sends the recording to

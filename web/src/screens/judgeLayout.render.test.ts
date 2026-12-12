@@ -22,7 +22,7 @@ const conversation = readFileSync(new URL("./Conversation.tsx", import.meta.url)
 const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 const dock = conversation.slice(conversation.indexOf("ref={dockRef}>"));
 
-test("1. the panel: the question, its buttons, then (Judge view) one 'Sample answers' button, then the mic with its status and pause, then one small Type button", () => {
+test("1. the panel: the question, its buttons, then (Judge view) one 'Sample responses' button, then the mic with its status and pause, then one small Type button", () => {
   const order = ['className={`current-q', "big-buttons", 'className="samples-open-btn"', 'className="mic-row"', 'className="type-row"'].map((x) => dock.indexOf(x));
   assert.ok(order.every((x) => x > 0), "all five are in the panel");
   assert.deepEqual([...order].sort((a, b) => a - b), order, "in this order");
@@ -32,10 +32,10 @@ test("1. the panel: the question, its buttons, then (Judge view) one 'Sample ans
   assert.match(css, /\.sample-answer \.en \{ font-size: var\(--fs-body\); font-weight: 700;/);
 });
 
-test("1b. Judge view: the sample answers open in a sheet over the panel, so the chat stays visible; choosing one closes it (item 15)", () => {
+test("1b. Judge view: the sample responses open in a sheet over the panel, so the chat stays visible; choosing one closes it (item 15)", () => {
   assert.match(dock, /<button type="button" className="samples-open-btn" onClick=\{\(\) => setSamplesOpen\(true\)\}/);
   assert.match(dock, /\{samplesOpen && \(\s*<div className="samples-layer"/);
-  assert.match(dock, /<div className="samples-sheet" role="dialog" aria-label="Sample answers"/);
+  assert.match(dock, /<div className="samples-sheet" role="dialog" aria-label="Sample responses"/);
   assert.match(dock, /onClick=\{\(\) => \{\s*setSamplesOpen\(false\);\s*sampleSay\(ph\.te, ph\.en\);/);
   assert.match(css, /\.samples-layer \{\s*position: fixed; inset: 0;/);
   assert.match(css, /\.samples-sheet \{[^}]*max-height: 60vh;/);
@@ -56,7 +56,7 @@ test("2. Judge view: a tapped answer is two lines (English, Telugu) with one sma
   assert.match(te, /class="edit-btn"/);
 });
 
-test("3. no Demo mode link and no sample-sentences button, in either mode: sample answers are for Judge view only", () => {
+test("3. no Demo mode link and no sample-sentences button, in either mode: sample responses are for Judge view only", () => {
   assert.doesNotMatch(conversation, />\s*Demo mode\s*<|నమూనా వాక్యాలు|demo-phrase/);
   assert.match(conversation, /const judgePhrases = judgeSamples\(s\?\.step, judge, done, c\.used, c\.reply\?\.buttons \?\? \[\]\);/);
 });

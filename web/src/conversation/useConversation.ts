@@ -123,7 +123,7 @@ export function useConversation(o: ConversationOptions) {
   const listenSeq = useRef(0);
   const turnSeq = useRef(0);
   const saving = useRef(false);
-  // Sample answers used in this conversation, and the technician steps saved in it (text → id).
+  // Sample responses used in this conversation, and the technician steps saved in it (text → id).
   const [used, setUsed] = useState<string[]>([]);
   const savedSteps = useRef(new Map<string, number>());
 
@@ -246,7 +246,7 @@ export function useConversation(o: ConversationOptions) {
         const gloss = farmer.gloss ?? glossFarmer(farmer.text, opts.current.ctx().ponds, s.step);
         push({ who: "farmer", text: farmer.text, source: farmer.source, before: s, gloss });
       }
-      // The AI brain reads spoken, typed and sample answers (never taps) unless code can settle them at once.
+      // The AI brain reads spoken, typed and sample responses (never taps) unless code can settle them at once.
       let use: BrainHow | null = null;
       if (v2 && input.type === "heard" && farmer && brainflow.wantsTurn(s)) {
         // brain v2: one call per answer, with the conversation so far; "thinking" for at most 4.5 seconds

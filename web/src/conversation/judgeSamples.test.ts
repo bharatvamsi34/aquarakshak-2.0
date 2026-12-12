@@ -1,4 +1,4 @@
-// Judge view: sample answers at every step of every conversation. Each answer below is tapped from the step's own
+// Judge view: sample responses at every step of every conversation. Each answer below is tapped from the step's own
 // sample list and fed to the real engine exactly as demo mode feeds it ({ type: "heard", text }).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -29,7 +29,7 @@ const ANSWER_STEPS: Step[] = [
   "ask_unit", "confirm_reading", "ask_more", "ask_save", "save_retry", "fu_feeding", "fu_measured", "ac_step", "ac_confirm", "ac_more", "cl_item",
 ];
 
-test("Judge view: every step that takes an answer has at least one sample answer; none when off or finished", () => {
+test("Judge view: every step that takes an answer has at least one sample response; none when off or finished", () => {
   for (const s of ANSWER_STEPS) assert.ok(judgeSamples(s, true, false).length >= 1, s);
   assert.deepEqual(judgeSamples("report", false, false), [], "Judge view off: none (demo mode keeps its own)");
   assert.deepEqual(judgeSamples("ask_save", true, true), [], "finished: none");
@@ -39,7 +39,7 @@ test("Judge view: every step that takes an answer has at least one sample answer
   assert.ok(DEMO_PHRASES.ac_step!.some((p) => /medicine/i.test(p.en)), "a medicine step in After the call");
 });
 
-test("Judge view: the main flow answered only by sample answers, with a low oxygen reading, reaches the urgent warning", () => {
+test("Judge view: the main flow answered only by sample responses, with a low oxygen reading, reaches the urgent warning", () => {
   let r = start(ctx, { mode: "emergency" });
   r = tap(r, "Prawns in Pond 2");
   r = tap(r, "Yes"); // confirm Pond 2
@@ -57,7 +57,7 @@ test("Judge view: the main flow answered only by sample answers, with a low oxyg
   assert.equal(r.effect?.type, "save_session");
 });
 
-test("Judge view: a safe reading by sample answer gives no urgent warning", () => {
+test("Judge view: a safe reading by sample response gives no urgent warning", () => {
   let r = start(ctx, { mode: "emergency" });
   for (const en of ["Prawns in Pond 2", "Yes", "Since two days", "Gave 24 kg"]) r = tap(r, en);
   if (r.session.step === "confirm_feed") r = tap(r, "Yes");
@@ -70,7 +70,7 @@ test("Judge view: a safe reading by sample answer gives no urgent warning", () =
   assert.equal(r.session.guidance?.doLow, false);
 });
 
-test("Judge view: the follow-up answered by sample answers", () => {
+test("Judge view: the follow-up answered by sample responses", () => {
   const concern: Concern = { id: 1, pondId: "pond-2", openedAt: "2026-11-29T09:00:00.000Z", status: "open", symptoms: ["off_feed"], summaryEn: "Off-feed", summaryTe: "మేత తినడం లేదు", closedAt: null, isSample: false };
   let r = start(ctx, { mode: "followup", concern, pondId: "pond-2" });
   assert.equal(r.session.step, "fu_feeding");
@@ -80,7 +80,7 @@ test("Judge view: the follow-up answered by sample answers", () => {
   assert.ok(r.effect || r.session.step !== "fu_measured", "the step was answered");
 });
 
-test("Judge view: After the call answered by sample answers, including a medicine step (saved word for word, flagged)", () => {
+test("Judge view: After the call answered by sample responses, including a medicine step (saved word for word, flagged)", () => {
   let r = start(ctx, { mode: "aftercall", pondId: "pond-2" });
   assert.equal(r.session.step, "ac_step");
   r = tap(r, "Spray 2 litres of medicine");

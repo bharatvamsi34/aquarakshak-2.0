@@ -1,4 +1,4 @@
-// Judge view, brain v2 (testing round 4, item 1): every sample answer, tapped at its step in every flow it is offered
+// Judge view, brain v2 (testing round 4, item 1): every sample response, tapped at its step in every flow it is offered
 // in, reaches the outcome its label promises. Each sample runs twice: with no AI answer (a timeout or a failure), and
 // with an AI answer that understood the kind of thing said but missed every number and fact in it (the worst case;
 // the live model left the reading out of "Pond 2: prawns dying, oxygen 2.8"). Code alone must still get it right.
@@ -311,7 +311,7 @@ for (const c of CASES) {
   });
 }
 
-test("every sample answer offered in Judge view is tapped by one of the cases above", () => {
+test("every sample response offered in Judge view is tapped by one of the cases above", () => {
   const covered = new Set(CASES.map((c) => `${c.step}|${c.te}`));
   const missing = Object.entries(DEMO_PHRASES).flatMap(([s, ps]) => (ps ?? []).map((p) => `${s}|${p.te}`)).filter((k) => !covered.has(k));
   assert.deepEqual(missing, []);

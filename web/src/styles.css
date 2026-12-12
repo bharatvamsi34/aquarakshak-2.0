@@ -316,7 +316,7 @@ input { font: inherit; color: inherit; }
 .row-mini button { flex: 1; min-height: var(--tap); border-radius: var(--r-md); border: 0; background: var(--bg); color: var(--ink); font-weight: 700; padding: calc(2 * var(--nudge)) var(--sp-3) 0; }
 .row-mini button[type="submit"] { background: var(--accent); color: #fff; }
 .row-mini button :is([lang="te"], .en) { font-size: var(--fs-body); }
-/* Judge view, a tapped sample answer: English, then the Telugu that was said, and one small Tapped tag */
+/* Judge view, a tapped sample response: English, then the Telugu that was said, and one small Tapped tag */
 .bubble.farmer.tapped { gap: 2px; }
 .tapped-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); }
 .tapped-en { font-size: var(--fs-body); font-weight: 700; color: #fff; }
@@ -365,7 +365,7 @@ input { font: inherit; color: inherit; }
 .big-btn.yes { background: var(--accent); border-color: var(--accent); color: #fff; }
 .big-btn.no { background: var(--card); color: var(--ink); }
 
-/* Judge view only: sample answers to tap (the voice is Telugu only) */
+/* Judge view only: sample responses to tap (the voice is Telugu only) */
 .judge-samples { display: grid; gap: var(--sp-2); }
 .judge-samples-label { font-size: var(--fs-note); font-weight: 700; color: var(--muted); }
 .judge-samples-list { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
@@ -788,7 +788,7 @@ input { font: inherit; color: inherit; }
 .pause-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .mic-status.paused { background: #fff4dc; color: var(--warn-ink); }
 
-/* Judge view: one button opens the sample answers in a sheet, so the chat stays visible (item 15) */
+/* Judge view: one button opens the sample responses in a sheet, so the chat stays visible (item 15) */
 .samples-open-btn {
   justify-self: start; min-height: 36px; position: relative; display: inline-flex; align-items: center; gap: var(--sp-2);
   padding: calc(2 * var(--nudge)) var(--sp-3) 0; border-radius: var(--r-sm); border: 1px solid var(--accent);

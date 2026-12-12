@@ -1,4 +1,4 @@
-// Judge view: the voice stays Telugu, so a judge who does not speak Telugu answers by tapping a sample answer.
+// Judge view: the voice stays Telugu, so a judge who does not speak Telugu answers by tapping a sample response.
 // The samples are the demo-mode phrases (DEMO_PHRASES): tapping one answers the step exactly as demo mode does.
 import type { Step } from "../../../shared/engine/conversation.ts";
 import type { Line } from "../../../shared/speech/lines.ts";
@@ -10,7 +10,7 @@ import { DEMO_PHRASES, type DemoPhrase } from "./demoPhrases.ts";
 const RECORD_STEPS: Step[] = ["report", "ask_reading", "ac_step"];
 const REPEATABLE = new Set(["అంతే", "తర్వాత", "తెలియదు"]);
 
-/** The sample answers for this step in Judge view: at every step that takes an answer; none when the conversation
+/** The sample responses for this step in Judge view: at every step that takes an answer; none when the conversation
  *  ended; a record sample already used in this conversation (`used`: the Telugu phrases tapped) is hidden. */
 export function judgeSamples(
   step: Step | undefined,

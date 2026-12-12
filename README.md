@@ -185,13 +185,13 @@ In **Judge view** a panel shows "What the AI found" after code's checks, and eac
 The follow-up, After the call and the checklist run on the same checked engine in every case. With brain v2 on, the
 follow-up also gives the urgent warning at once when a low reading is confirmed.
 
-## For judges: English view and sample answers
+## For judges: English view and sample responses
 
 The app opens in Telugu, as a farmer would use it. Tap **Judge view (English labels)** in the top right to show English
 large with the Telugu small underneath.
 
 The typing box says "Type here", and after "not understood" or "not heard" the app adds "Type your answer, or tap a
-sample answer below."
+sample response below."
 
 - **English mic (Judge view only).** In Judge view the mic and the voice are English by default, and the screen shows
   English only, with no Telugu line under it. A small switch under the Home mic chooses Telugu instead, to demo
@@ -210,14 +210,14 @@ sample answer below."
   (no number, pond, medicine, dose, disease or verdict) or "Okay, I understand." is used. With the mic set to Telugu,
   nothing changes.
 
-- **Sample answers at every step** of every conversation: the main flow, the follow-up and After the call, as well as
+- **Sample responses at every step** of every conversation: the main flow, the follow-up and After the call, as well as
   Home, today's entry, questions and the checklist. Each sample shows the Telugu phrase with its English meaning, and
   its label says where it leads. For example, "Pond 2: prawns dying, oxygen 2.8 (urgent)" leads to the urgent
   warning. Tapping one answers the step exactly as speech would, and it is labelled as tapped, not spoken.
   The microphone stays on. A test taps every sample in every flow and checks that it reaches the outcome its label
   promises.
-- When the app cannot understand what it heard, the retry message adds **"Don't speak Telugu? Switch the mic to
-  English, type in English, or tap a sample answer below."**
+- When the app cannot understand what it heard, the retry message adds **"Type your answer, or tap a sample response
+  below."**
 - A question about anything other than the ponds gets "I can only help with prawn ponds for now." (the Telugu line is
   unchanged).
 
@@ -310,7 +310,7 @@ spikes/   M0 Telugu speech test runner and results, the AI model trial
 - **498 automated tests** (`npm test`), with a clean typecheck. They cover:
   - every check on the AI's answers, with a fake model;
   - each flow with and without an AI answer;
-  - every Judge sample answer in every flow;
+  - every Judge sample response in every flow;
   - urgent, watch and nothing-urgent, the weak yes, 2.8 vs 28;
   - nothing saved without a clear yes, the medicine rules, the technician's exact words;
   - no-key behaviour, the spend caps, the key never in a response or a log;

@@ -277,7 +277,7 @@ test("a medicine question is refused in a report and at the Home mic, unless it 
   assert.equal(h.session.step, "home");
 });
 
-test("without an AI answer, the new steps' sample answers are still understood (the parser's fallback)", async () => {
+test("without an AI answer, the new steps' sample responses are still understood (the parser's fallback)", async () => {
   const { DEMO_PHRASES } = await import("../../web/src/conversation/demoPhrases.ts");
   const c = ctxOf({ brain: true });
   const at = (texts: string[], mode: "emergency" | "daily" | "home", cx: Ctx = ctx) => {

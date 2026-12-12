@@ -1,4 +1,4 @@
-// Judge view on a real phone: sample answers tapped while the app speaks or listens. The real conversation hook
+// Judge view on a real phone: sample responses tapped while the app speaks or listens. The real conversation hook
 // (useConversation, run on a minimal hooks runtime) with the real LocalSpeaker over a fake device voice and
 // fake clips, and a recognizer that misbehaves as phones do: a cancelled listening session reports "nothing heard".
 import { test } from "node:test";

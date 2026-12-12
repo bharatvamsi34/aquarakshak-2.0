@@ -1,5 +1,5 @@
 // Judge view: the labels are English, the voice stays Telugu. Testers spoke English and were not understood, so
-// Judge view says so, offers sample answers at every step, and points to them after a retry.
+// Judge view says so, offers sample responses at every step, and points to them after a retry.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -38,18 +38,18 @@ test("2. Judge view has no banner on Home or in the conversation", () => {
   assert.doesNotMatch(readFileSync(new URL("../components/Judge.tsx", import.meta.url), "utf8"), /Built for Telugu-speaking farmers/);
 });
 
-test("3. Judge view: the step's sample answers in the panel just under the question card; tapped as in demo mode; the mic stays", () => {
+test("3. Judge view: the step's sample responses in the panel just under the question card; tapped as in demo mode; the mic stays", () => {
   const dock = conversation.slice(conversation.indexOf("ref={dockRef}>"));
   const samples = dock.indexOf("samples-open-btn");
   const card = dock.indexOf('className={`current-q');
   const mic = dock.indexOf('className={`mic-mid');
-  assert.ok(card > 0 && card < samples, "the Sample answers button is under the question card");
+  assert.ok(card > 0 && card < samples, "the Sample responses button is under the question card");
   assert.ok(samples < mic, "the mic is still there, below");
   assert.match(conversation, /const judgePhrases = judgeSamples\(s\?\.step, judge, done, c\.used, c\.reply\?\.buttons \?\? \[\]\);/);
   // each shows the English meaning (Judge view shows English only), and tapping answers through demo mode's own path
   assert.match(dock, /<span className="en">\{ph\.en\}<\/span>\s*<span lang="te">\{ph\.te\}<\/span>/);
   assert.match(conversation, /c\.demoSay\(te, en\)/, "the same call as demo mode: labelled as tapped, not spoken");
-  assert.match(dock, /Choose a sample answer to continue/);
+  assert.match(dock, /Choose a sample response to continue/);
   // the mic is never switched off for Judge view: tapping only stops a listen in progress, so the answers cannot cross
   assert.doesNotMatch(conversation, /setDemo\(true\)[^\n]*judge|judge[^\n]*setDemo\(true\)/);
   assert.match(readFileSync(new URL("../conversation/useConversation.ts", import.meta.url), "utf8"), /const demoSay = \(text: string, en\?: string\) => \{\s*if \(blocked\(text\)\) return;\s*unpause\(\);\s*interrupt\(\);/);
@@ -57,12 +57,12 @@ test("3. Judge view: the step's sample answers in the panel just under the quest
   assert.doesNotMatch(conversation, /c\.demo && !judge/);
 });
 
-test("4. Judge view: after 'not understood' or 'not heard', the hint to tap a sample answer", () => {
+test("4. Judge view: after 'not understood' or 'not heard', the hint to tap a sample response", () => {
   assert.match(conversation, /placeholder=\{judge \? "Type here" : "ఇక్కడ టైప్ చేయండి"\}/, "Judge view: 'Type here'; Telugu mode unchanged");
-  assert.equal(RETRY_HINT, "Type your answer, or tap a sample answer below.");
+  assert.equal(RETRY_HINT, "Type your answer, or tap a sample response below.");
   assert.match(conversation, /const retried = judge && !done && [^\n]*isRetry\(lastApp\.lines\);/);
   assert.match(conversation, /\{retried && \(\s*<div className="judge-retry" role="note">\s*<span className="en">\{RETRY_HINT\}<\/span>/);
-  // the hint is in the transcript, so the sample answers in the dock are below it
+  // the hint is in the transcript, so the sample responses in the dock are below it
   assert.ok(conversation.indexOf("judge-retry") < conversation.indexOf("ref={dockRef}>"));
 });
 
@@ -72,9 +72,18 @@ test("5. README: the Judge view section says the same", () => {
   assert.match(section, /Judge view \(English labels\)/);
   assert.doesNotMatch(section, /Built for Telugu-speaking farmers/);
   assert.match(section, /"Type here"/);
-  assert.match(section, /Sample answers at every step/);
+  assert.match(section, /Sample responses at every step/);
   assert.match(section, /main flow, the follow-up and After the call/);
   assert.match(section, /labelled as tapped, not spoken/);
   assert.match(section, /The microphone stays on\./);
   assert.ok(section.replace(/\s+/g, " ").includes(`"${RETRY_HINT}"`));
+});
+
+test("3. the samples are called 'Sample responses' everywhere: no 'Sample answers' left on screen or in the README", () => {
+  assert.match(conversation, /Sample responses \(\{judgePhrases\.length\}\)/);
+  const files = [
+    ...["./Conversation.tsx", "./Home.tsx", "../components/Judge.tsx", "../conversation/judgeSamples.ts", "../conversation/useConversation.ts", "../styles.css"].map((f) => new URL(f, import.meta.url)),
+    new URL("../../../README.md", import.meta.url),
+  ];
+  for (const f of files) assert.doesNotMatch(readFileSync(f, "utf8"), /sample answer/i, String(f));
 });
