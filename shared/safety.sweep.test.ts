@@ -12,7 +12,7 @@ import { SYMPTOMS } from "./nlu/lexicon.ts";
 import { assess, buildGuidance } from "./engine/guidance.ts";
 import { start, step, type Ctx, type Input, type Reply, type Session } from "./engine/conversation.ts";
 import { yesNo } from "./nlu/understand.ts";
-import { DO_LOW_THRESHOLD, PH_RANGE, UNITS_FOR } from "./safety.ts";
+import { DO_LOW_THRESHOLD, DO_RANGE, PH_RANGE, PLANNED_RANGES, UNITS_FOR } from "./safety.ts";
 import type { Param, PondOverview } from "./types.ts";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -290,6 +290,9 @@ test("item 9: Docs/RULES.md lists the two live rules and the planned ones, with 
   assert.match(md, /\| Dissolved oxygen \| 4 to 6 ppm.*\| \*\*Live\*\*/);
   assert.match(md, /\| pH \| 7\.5 to 8\.3 \|.*\| \*\*Live\*\*/);
   assert.match(md, new RegExp(`${PH_RANGE.min} to ${PH_RANGE.max}`), "the file and the code agree");
+  assert.match(md, new RegExp(`\\| Salinity \\| ${PLANNED_RANGES.salinity.min} to ${PLANNED_RANGES.salinity.max} ppt`));
+  assert.match(md, new RegExp(`\\| Total alkalinity \\| ${PLANNED_RANGES.alkalinity.min} to ${PLANNED_RANGES.alkalinity.max} ppm`));
+  assert.match(md, new RegExp(`\\| Dissolved oxygen \\| ${DO_RANGE.min} to ${DO_RANGE.max} ppm`));
   for (const planned of ["Daily pH change", "Temperature", "Salinity", "Total alkalinity", "Total ammonia", "Transparency", "Water colour"]) {
     assert.match(md, new RegExp(`\\| ${planned} \\|.*\\| Planned, not in the app \\|`), planned);
   }

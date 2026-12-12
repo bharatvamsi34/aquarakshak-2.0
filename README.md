@@ -223,7 +223,7 @@ sample response below."
   unchanged).
 
 The next-day follow-up appears under **Needs attention** on the day after a problem is reported. (The demo date
-control is hidden from the Demo sheet; the date code and the follow-up logic behind it are unchanged.)
+control is hidden from the **Info** sheet ("About this app"), which lists the live and planned rules and has **Reset demo** at the bottom; the date code and the follow-up logic behind it are unchanged.)
 
 ## Safety rules
 

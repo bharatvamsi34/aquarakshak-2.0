@@ -1,4 +1,4 @@
-// The December redesign of Home and the conversation: two tabs, three action cards, one Demo control in the top bar,
+// The December redesign of Home and the conversation: two tabs, three action cards, one Info control in the top bar,
 // one accent colour, the bundled Telugu typeface, 48 px targets, chat bubbles, Telugu only in Telugu mode.
 // Rendered from the real components (see web/test/tsx-loader.mjs) and read from the real stylesheets.
 import { test } from "node:test";
@@ -42,16 +42,16 @@ const teluguView = (html: string) => {
   return out.replace(/<[^>]+>/g, " ");
 };
 
-test("the top bar: the brand, then the Judge switch next to one Demo chip; no sample note or status badges in the page", () => {
+test("the top bar: the brand, then the Judge switch next to one Info button; no sample note or status badges in the page", () => {
   const bar = app.slice(app.indexOf('<header className="topbar">'), app.indexOf("</header>"));
-  assert.ok(bar.indexOf("<JudgeToggle on={judge} onChange={setJudge} />") < bar.indexOf("<DemoControl"), "Judge, then Demo");
+  assert.ok(bar.indexOf("<JudgeToggle on={judge} onChange={setJudge} />") < bar.indexOf("<DemoControl"), "Judge, then Info");
   assert.doesNotMatch(app, /sample-banner|ProviderBadges/);
   assert.doesNotMatch(app, /onResetDemo=\{resetDemo\}\s*onNextDay|<Home[^>]*onResetDemo/);
 });
 
-test("Demo control: the sample note, the date with its arrows, Reset and the status badges are all in it", () => {
+test("About sheet: the sample note, the (hidden) date with its arrows, Reset and the status badges are all in it", () => {
   const html = sheet();
-  assert.match(html, /role="dialog" aria-label="Demo controls"/);
+  assert.match(html, /role="dialog" aria-label="About this app"/);
   for (const part of ["Sample data: these ponds and records are illustrative", 'aria-label="Demo date"', "Reset demo", "Browser speech", "Sarvam: key not set", "AI brain: key not set"]) {
     assert.ok(html.includes(part), part);
   }
@@ -268,4 +268,61 @@ test("item 7: the Demo sheet hides the demo date row and the line about moving t
   assert.match(row, /Move the date with/, "and so is the line under it");
   assert.match(html, /<button type="button" class="reset-btn"/);
   assert.ok(html.indexOf("reset-btn") > html.indexOf("demo-date-row"), "Reset demo is outside the hidden row");
+});
+
+test("Info button: an info icon then the word, Info in Judge view and సమాచారం in Telugu; no Demo label left", () => {
+  const src = read("../components/DemoControl.tsx");
+  const chip = src.slice(src.indexOf('className={`demo-chip'), src.indexOf("</button>", src.indexOf('className={`demo-chip')));
+  assert.match(chip, /<InfoIcon size=\{18\} \/>\s*<span lang="te">సమాచారం<\/span>\s*<span className="en">Info<\/span>/);
+  assert.doesNotMatch(chip, /డెమో|>Demo</);
+});
+
+test("About this app: the six parts in order, numbers from the rules' own constants, Reset demo at the very bottom", async () => {
+  const { DO_RANGE, PH_RANGE, PLANNED_RANGES, MPEDA_SOURCE, DO_LOW_THRESHOLD } = await import("../../../shared/safety.ts");
+  assert.equal(DO_LOW_THRESHOLD, DO_RANGE.min, "the warning threshold is the range's minimum");
+  const html = sheet();
+  assert.match(html, /<h2 class="te-pair"><span class="te" lang="te">ఈ యాప్ గురించి<\/span><span class="en">About this app<\/span><\/h2>/);
+  const parts = [
+    "Sample data: these ponds and records are illustrative",
+    "Rules live in this app",
+    `Dissolved oxygen: ${DO_RANGE.min} to ${DO_RANGE.max} ppm recommended, the app warns below ${DO_RANGE.min}.`,
+    `pH: ${PH_RANGE.min} to ${PH_RANGE.max} recommended, the app says watch outside this range.`,
+    "Coming next",
+    `Salinity: ${PLANNED_RANGES.salinity.min} to ${PLANNED_RANGES.salinity.max} ppt`,
+    `Total alkalinity: ${PLANNED_RANGES.alkalinity.min} to ${PLANNED_RANGES.alkalinity.max} ppm`,
+    "More rules are sourced from MPEDA and will go live only after an expert's review.",
+    `href="${MPEDA_SOURCE.url}"`,
+    "Source: MPEDA Better Management Practices",
+    'class="demo-status"',
+    'class="reset-btn"',
+  ];
+  let at = -1;
+  for (const part of parts) {
+    const i = html.indexOf(part);
+    assert.ok(i > at, `in order: ${part}`);
+    at = i;
+  }
+  assert.equal(parts[2], "Dissolved oxygen: 4 to 6 ppm recommended, the app warns below 4.");
+  assert.equal(parts[3], "pH: 7.5 to 8.3 recommended, the app says watch outside this range.");
+  // each live row has a Live tag, each planned row a Planned tag
+  assert.equal((html.match(/class="rule-tag live"><span lang="te">అమలులో<\/span><span class="en">Live<\/span>/g) ?? []).length, 2);
+  assert.equal((html.match(/class="rule-tag planned"><span lang="te">ప్రణాళికలో<\/span><span class="en">Planned<\/span>/g) ?? []).length, 2);
+  // Reset demo is the last thing in the sheet; the title and close sit outside the scrolling body
+  assert.match(html, /class="reset-btn"[\s\S]*?<\/button><\/div><\/section>$/);
+  assert.ok(html.indexOf('class="sheet-close"') < html.indexOf('class="demo-sheet-body"'));
+  // the Telugu view has a Telugu line for every part
+  const te = teluguView(html);
+  for (const line of ["ఈ యాప్‌లో పనిచేస్తున్న నియమాలు", "కరిగిన ఆక్సిజన్: 4 నుంచి 6 ppm ఉండాలి. 4 కంటే తక్కువైతే యాప్ హెచ్చరిస్తుంది.",
+    "పీహెచ్: 7.5 నుంచి 8.3 ఉండాలి. ఈ పరిధి బయట ఉంటే, జాగ్రత్తగా గమనించమని యాప్ చెబుతుంది.", "త్వరలో", "లవణీయత: 10 నుంచి 25 ppt",
+    "మొత్తం క్షారత: 100 నుంచి 200 ppm", "మరిన్ని నియమాలు ఎంపెడా నుంచి తీసుకుంటాం. నిపుణుల సమీక్ష తర్వాతే అవి అమలులోకి వస్తాయి.",
+    "మూలం: ఎంపెడా ఉత్తమ యాజమాన్య పద్ధతులు"]) assert.ok(te.includes(line), line);
+  assert.doesNotMatch(te, /Rules live|Coming next|Planned|Live\b/);
+});
+
+test("About sheet fits any phone: at most 85% of the screen, a fixed head, the body scrolls inside", () => {
+  const css = read("../styles.css");
+  const rule = (sel: string) => css.slice(css.indexOf(`${sel} {`), css.indexOf("}", css.indexOf(`${sel} {`)));
+  assert.match(rule(".demo-sheet"), /max-height: 85vh; max-height: 85dvh; overflow: hidden; display: flex; flex-direction: column/);
+  assert.match(rule(".demo-sheet-head"), /flex: none/);
+  assert.match(rule(".demo-sheet-body"), /min-height: 0; overflow-y: auto/);
 });

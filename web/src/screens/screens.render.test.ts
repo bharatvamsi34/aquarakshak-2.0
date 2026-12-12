@@ -280,7 +280,7 @@ test("every screen or tab change scrolls to the top", () => {
 
 // ---- 4. the clip recorder link ----
 
-test("Demo control: the Record Telugu voice clips link shows only in recorder mode, never on the live site; never on Home", async () => {
+test("About sheet: the Record Telugu voice clips link shows only in recorder mode, never on the live site; never on Home", async () => {
   const { DemoSheet } = await import("../components/DemoControl.tsx");
   const sheet = (recorder: boolean) =>
     renderToString(h(DemoSheet, { config: config(recorder), sarvamDown: false, busy: false, onPrevDay: noop, onNextDay: noop, onResetDemo: noop, onClose: noop }));

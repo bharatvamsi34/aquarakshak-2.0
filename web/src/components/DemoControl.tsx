@@ -4,7 +4,8 @@ import { useJudge } from "../judge.ts";
 import type { AppConfig } from "../../../shared/types.ts";
 import { dateTe, dayIso } from "../format.ts";
 import { ProviderBadges } from "./Badges.tsx";
-import { ArrowLeftIcon, ArrowRightIcon, CloseIcon, MicIcon, ResetIcon } from "./Icons.tsx";
+import { ArrowLeftIcon, ArrowRightIcon, CloseIcon, InfoIcon, MicIcon, ResetIcon } from "./Icons.tsx";
+import { DO_RANGE, MPEDA_SOURCE, PH_RANGE, PLANNED_RANGES } from "../../../shared/safety.ts";
 
 const weekdayEn = (date: string) => new Date(dayIso(date)).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 
@@ -42,9 +43,9 @@ export interface DemoControlProps {
 }
 
 /**
- * Everything for testers in one place, so Home stays clean: the sample-data note, the demo date with its arrows,
- * Reset, the speech and AI brain status, and (recorder mode only) the clip recorder link.
- * A small "Demo" chip in the top bar; tapping it opens a sheet.
+ * "Info" in the top bar (సమాచారం in Telugu): opens the "About this app" sheet with the sample-data note, the rules
+ * the app uses, the planned ones, the source, the speech and AI brain status, (recorder mode only) the clip recorder
+ * link, and Reset demo at the very bottom. The hidden demo date row stays in the sheet (finale, item 7).
  */
 export function DemoControl(p: DemoControlProps) {
   const [open, setOpen] = useState(false);
@@ -59,8 +60,9 @@ export function DemoControl(p: DemoControlProps) {
   return (
     <>
       <button type="button" className={`demo-chip ${open ? "on" : ""} ${offset > 0 ? "ahead" : ""}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span lang="te">డెమో</span>
-        <span className="en">Demo</span>
+        <InfoIcon size={18} />
+        <span lang="te">సమాచారం</span>
+        <span className="en">Info</span>
         {offset > 0 && <span className="demo-chip-dot" aria-label={`${offset} day${offset === 1 ? "" : "s"} ahead`}>+{offset}</span>}
       </button>
       {open &&
@@ -75,24 +77,92 @@ export function DemoControl(p: DemoControlProps) {
   );
 }
 
-/** The sheet's contents (also rendered on its own by the tests). */
+/** One rule row: the parameter, what the app does, and a small tag (Live or Planned). */
+function RuleRow({ te, en, tag }: { te: string; en: string; tag: "live" | "planned" }) {
+  return (
+    <li className="rule-row">
+      <span className="te-pair">
+        <span className="te" lang="te">{te}</span>
+        <span className="en">{en}</span>
+      </span>
+      <span className={`rule-tag ${tag}`}>
+        {tag === "live" ? <><span lang="te">అమలులో</span><span className="en">Live</span></> : <><span lang="te">ప్రణాళికలో</span><span className="en">Planned</span></>}
+      </span>
+    </li>
+  );
+}
+
+const { salinity: sal, alkalinity: alk } = PLANNED_RANGES;
+
+/** The sheet's contents (also rendered on its own by the tests). Title and close stay put; the body scrolls. */
 export function DemoSheet(p: DemoControlProps & { onClose: () => void }) {
   const offset = p.config?.dayOffset ?? 0;
   return (
-    <section className="demo-sheet" role="dialog" aria-label="Demo controls" onClick={(e) => e.stopPropagation()}>
+    <section className="demo-sheet" role="dialog" aria-label="About this app" onClick={(e) => e.stopPropagation()}>
       <div className="demo-sheet-head">
         <h2 className="te-pair">
-          <span className="te" lang="te">డెమో నియంత్రణలు</span>
-          <span className="en">Demo controls (for testing)</span>
+          <span className="te" lang="te">ఈ యాప్ గురించి</span>
+          <span className="en">About this app</span>
         </h2>
         <button type="button" className="sheet-close" onClick={p.onClose} aria-label="Close">
           <CloseIcon />
         </button>
       </div>
+      <div className="demo-sheet-body">
       <p className="demo-note te-pair" role="note">
         <span className="te" lang="te">నమూనా డేటా: ఈ చెరువులు, రికార్డులు ఉదాహరణ కోసం మాత్రమే.</span>
         <span className="en">Sample data: these ponds and records are illustrative, not a real farm.</span>
       </p>
+      <div className="about-section" aria-label="Rules live in this app">
+        <h3 className="te-pair">
+          <span className="te" lang="te">ఈ యాప్‌లో పనిచేస్తున్న నియమాలు</span>
+          <span className="en">Rules live in this app</span>
+        </h3>
+        <ul className="rule-list">
+          <RuleRow
+            tag="live"
+            te={`కరిగిన ఆక్సిజన్: ${DO_RANGE.min} నుంచి ${DO_RANGE.max} ppm ఉండాలి. ${DO_RANGE.min} కంటే తక్కువైతే యాప్ హెచ్చరిస్తుంది.`}
+            en={`Dissolved oxygen: ${DO_RANGE.min} to ${DO_RANGE.max} ppm recommended, the app warns below ${DO_RANGE.min}.`}
+          />
+          <RuleRow
+            tag="live"
+            te={`పీహెచ్: ${PH_RANGE.min} నుంచి ${PH_RANGE.max} ఉండాలి. ఈ పరిధి బయట ఉంటే, జాగ్రత్తగా గమనించమని యాప్ చెబుతుంది.`}
+            en={`pH: ${PH_RANGE.min} to ${PH_RANGE.max} recommended, the app says watch outside this range.`}
+          />
+        </ul>
+      </div>
+      <div className="about-section" aria-label="Coming next">
+        <h3 className="te-pair">
+          <span className="te" lang="te">త్వరలో</span>
+          <span className="en">Coming next</span>
+        </h3>
+        <ul className="rule-list">
+          <RuleRow tag="planned" te={`లవణీయత: ${sal.min} నుంచి ${sal.max} ${sal.unit}`} en={`Salinity: ${sal.min} to ${sal.max} ${sal.unit}`} />
+          <RuleRow tag="planned" te={`మొత్తం క్షారత: ${alk.min} నుంచి ${alk.max} ${alk.unit}`} en={`Total alkalinity: ${alk.min} to ${alk.max} ${alk.unit}`} />
+        </ul>
+        <p className="about-more te-pair">
+          <span className="te" lang="te">మరిన్ని నియమాలు ఎంపెడా నుంచి తీసుకుంటాం. నిపుణుల సమీక్ష తర్వాతే అవి అమలులోకి వస్తాయి.</span>
+          <span className="en">More rules are sourced from MPEDA and will go live only after an expert's review.</span>
+        </p>
+      </div>
+      <p className="about-source">
+        <a href={MPEDA_SOURCE.url} target="_blank" rel="noreferrer">
+          <span lang="te">మూలం: ఎంపెడా ఉత్తమ యాజమాన్య పద్ధతులు</span>
+          <span className="en">{MPEDA_SOURCE.label}</span>
+        </a>
+      </p>
+      <div className="demo-status">
+        <span className="demo-status-label te-pair">
+          <span className="te" lang="te">స్థితి</span>
+          <span className="en">Status</span>
+        </span>
+        <ProviderBadges config={p.config} sarvamDown={p.sarvamDown} />
+      </div>
+      {p.config?.recorder && (
+        <a className="link-btn small" href="#/record" onClick={p.onClose}>
+          <MicIcon size={18} /> Record Telugu voice clips (one-time setup, not part of the demo)
+        </a>
+      )}
       {/* The demo date and its line are hidden from the screen (finale, item 7); the date code, its arrows and the
           follow-up logic behind them are unchanged, and Reset demo below still returns the date to today. */}
       <div className="demo-date-row" hidden>
@@ -118,18 +188,7 @@ export function DemoSheet(p: DemoControlProps & { onClose: () => void }) {
         <ResetIcon size={18} />
         <span lang="te">డెమో రీసెట్</span> <span className="en">Reset demo</span>
       </button>
-      <div className="demo-status">
-        <span className="demo-status-label te-pair">
-          <span className="te" lang="te">స్థితి</span>
-          <span className="en">Status</span>
-        </span>
-        <ProviderBadges config={p.config} sarvamDown={p.sarvamDown} />
       </div>
-      {p.config?.recorder && (
-        <a className="link-btn small" href="#/record" onClick={p.onClose}>
-          <MicIcon size={18} /> Record Telugu voice clips (one-time setup, not part of the demo)
-        </a>
-      )}
     </section>
   );
 }

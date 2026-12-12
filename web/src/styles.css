@@ -65,7 +65,7 @@ input { font: inherit; color: inherit; }
   display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-body); font-weight: 600; line-height: 1; white-space: nowrap;
 }
 .judge-toggle::after, .demo-chip::after { content: ""; position: absolute; inset: -4px 0; }
-.judge-toggle .judge-knob, .demo-chip .demo-chip-dot { margin-top: calc(-2 * var(--nudge)); }
+.judge-toggle .judge-knob, .demo-chip .demo-chip-dot, .demo-chip .icon { margin-top: calc(-2 * var(--nudge)); }
 .judge-knob { width: 24px; height: 14px; border-radius: var(--r-pill); background: #c5d0d4; position: relative; flex: none; transition: background .15s; }
 .judge-knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: #fff; transition: left .15s; }
 .judge-toggle.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
@@ -73,6 +73,11 @@ input { font: inherit; color: inherit; }
 .judge-toggle.on .judge-knob::after { left: 12px; }
 .demo-chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
 .demo-chip-dot { background: var(--accent); color: #fff; border-radius: var(--r-pill); font-size: var(--fs-note); font-weight: 700; line-height: 18px; height: 18px; padding: 0 6px; }
+/* Narrow phones (360 px): the Info icon needs room, so the top bar's controls sit a little closer together */
+@media (max-width: 400px) {
+  .topbar-right { gap: 6px; }
+  .judge-toggle, .demo-chip { padding-left: 9px; padding-right: 9px; gap: 6px; }
+}
 
 .error-banner {
   display: flex; flex-direction: column; gap: 2px; margin: var(--sp-3) var(--gutter) 0; border-radius: var(--r-md);
@@ -680,12 +685,37 @@ input { font: inherit; color: inherit; }
   position: fixed; inset: 0; z-index: 50; background: rgba(20, 35, 43, .38);
   display: flex; align-items: flex-end; justify-content: center; animation: screen-in 150ms ease-out;
 }
+/* At most 85% of the screen; the title and close stay at the top and the body scrolls inside the sheet */
 .demo-sheet {
-  width: 100%; max-width: 400px; max-height: 88vh; overflow: auto; display: grid; gap: var(--sp-3);
-  padding: var(--sp-4) var(--gutter) calc(var(--sp-6) + env(safe-area-inset-bottom));
+  width: 100%; max-width: 400px; max-height: 85vh; max-height: 85dvh; overflow: hidden; display: flex; flex-direction: column;
   background: var(--card); color: var(--ink); border-radius: 20px 20px 0 0; box-shadow: 0 -10px 30px rgba(20, 35, 43, .18);
 }
-.demo-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.demo-sheet-head {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
+  padding: var(--sp-4) var(--gutter) var(--sp-3); border-bottom: 1px solid var(--line);
+}
+.demo-sheet-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: var(--sp-3); align-content: start;
+  padding: var(--sp-3) var(--gutter) calc(var(--sp-6) + env(safe-area-inset-bottom));
+}
+.about-section { display: grid; gap: var(--sp-2); }
+.about-section h3 :is(.te, .en) { font-size: var(--fs-body); font-weight: 800; color: var(--ink); }
+.rule-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.rule-row {
+  display: flex; align-items: flex-start; gap: var(--sp-2); border-radius: var(--r-md); background: var(--bg);
+  padding: calc(var(--sp-2) + var(--nudge)) var(--sp-3) calc(var(--sp-2) - var(--nudge));
+}
+.rule-row .te-pair { flex: 1; min-width: 0; }
+.rule-row .te-pair :is(.te, .en) { font-size: var(--fs-body); }
+.rule-tag {
+  flex: none; display: inline-flex; align-items: center; height: 22px; padding: calc(2 * var(--nudge)) 8px 0; border-radius: var(--r-pill);
+  font-size: var(--fs-note); font-weight: 700; line-height: 1; white-space: nowrap;
+}
+.rule-tag :is([lang="te"], .en) { font-size: var(--fs-note); }
+.rule-tag.live { background: var(--accent-soft); color: var(--accent-ink); }
+.rule-tag.planned { background: var(--card); color: var(--muted); border: 1px solid var(--line); }
+.about-more :is(.te, .en), .about-source { font-size: var(--fs-note); color: var(--muted); }
+.about-source a { color: var(--accent-ink); font-weight: 600; }
 .demo-sheet-head h2 :is(.te, .en) { font-size: var(--fs-head); font-weight: 800; color: var(--ink); }
 .sheet-close {
   position: relative; flex: none; width: 36px; height: 36px; min-height: 36px; border-radius: var(--r-sm); border: 0;

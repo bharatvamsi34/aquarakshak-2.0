@@ -11,7 +11,9 @@ export const MPEDA_SOURCE = {
   url: "https://mpeda.gov.in/?page_id=728",
 } as const;
 
-export const DO_LOW_THRESHOLD = 4; // mg/L (= ppm)
+/** MPEDA's recommended dissolved oxygen, 4 to 6 ppm (= mg/L). Below the minimum is urgent. */
+export const DO_RANGE = { min: 4, max: 6 } as const;
+export const DO_LOW_THRESHOLD = DO_RANGE.min; // mg/L (= ppm)
 
 export const DEMONSTRATIVE_NOTICE = "Guidance is demonstrative until reviewed by a qualified expert.";
 
@@ -32,6 +34,15 @@ export type PhStatus = "ph_outside" | "ph_inside";
 export function phStatus(value: number): PhStatus {
   return value < PH_RANGE.min || value > PH_RANGE.max ? "ph_outside" : "ph_inside";
 }
+
+/**
+ * MPEDA values that are planned but NOT rules: no code compares a reading with them. Shown only in the About sheet
+ * (and listed in Docs/RULES.md), so the app and the file name the same numbers.
+ */
+export const PLANNED_RANGES = {
+  salinity: { min: 10, max: 25, unit: "ppt" },
+  alkalinity: { min: 100, max: 200, unit: "ppm" },
+} as const;
 
 /** Physically possible ranges. Values outside are rejected and the farmer is asked again. Not thresholds. */
 const POSSIBLE: Record<Param, { min: number; max: number }> = {

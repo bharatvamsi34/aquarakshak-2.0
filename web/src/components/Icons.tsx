@@ -98,6 +98,14 @@ export const ResetIcon = (p: P) => (
   </Icon>
 );
 
+/** Information: an "i" in a circle (the Info button in the top bar). */
+export const InfoIcon = (p: P) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5.5M12 7.5v.01" />
+  </Icon>
+);
+
 export const CloseIcon = (p: P) => (
   <Icon {...p}>
     <path d="M6 6l12 12M18 6L6 18" />
