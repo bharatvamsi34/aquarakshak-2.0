@@ -203,3 +203,46 @@ test("fix 2 (as seen live): at the Home mic, the first answer 'In pond 2 the oxy
     }
   }
 });
+
+// ---------- fix 3: English durations are understood as the Telugu ones are ----------
+
+import { detectSinceDays, sinceEnglish } from "../nlu/understand.ts";
+import { buildGuidance } from "./guidance.ts";
+
+const DURATIONS: Array<[string, number, string]> = [
+  ["The prawns in pond one have not been eating properly for two days", 2, "Since 2 days"],
+  ["not eating since two days", 2, "Since 2 days"],
+  ["pond 2 prawns are weak since yesterday", 1, "Since yesterday"],
+  ["they have been at the edge from this morning", 0, "Since today"],
+  ["prawns in pond 1 not eating for a week", 7, "Since 1 week"],
+  ["for the last three days", 3, "Since 3 days"],
+  ["it started two days ago", 2, "Since 2 days"],
+  ["for 3 days", 3, "Since 3 days"],
+  ["since the day before yesterday", 2, "Since the day before yesterday"],
+  ["for two weeks", 14, "Since 2 weeks"],
+  ["for one day", 1, "Since 1 day"],
+  ["I gave feed for pond 2, they are not eating for two days", 2, "Since 2 days"],
+];
+
+test("fix 3: English durations ('for two days', 'since yesterday', 'from this morning', 'for a week') are understood", () => {
+  for (const [t, days, en] of DURATIONS) {
+    assert.equal(detectSinceDays(t), days, t);
+    assert.equal(sinceEnglish(t), en, t);
+  }
+  // the Telugu ones are unchanged
+  for (const [t, days] of [["రెండు రోజుల నుంచి", 2], ["నిన్నటి నుంచి", 1], ["పొద్దున్నుంచి", 0], ["రెండు వారాల నుంచి", 14]] as const) assert.equal(detectSinceDays(t), days, t);
+  // a number that is not a duration is not one
+  for (const t of ["oxygen is two point eight", "I gave thirty kg two days ago at night in pond 2 and also 20 kg"]) assert.notEqual(detectSinceDays(t), 30, t);
+});
+
+test("fix 3 (the bug): 'not been eating properly for two days' is saved and shown as 'Since 2 days', with and without the AI", () => {
+  const t = "The prawns in pond one have not been eating properly for two days";
+  for (const [s, c] of [[v2, ctx], [old, noAi]] as const) {
+    const r = s.step(s.start(c, { mode: "emergency" }).session, heard(t), c);
+    const since = r.session.since;
+    if (s === v2) assert.equal(since?.days, 2, "taken from the report itself");
+    const g = buildGuidance({ reportText: t, symptoms: ["off_feed"], sinceText: since?.text ?? t, feedKg: null, feedText: null, readings: [] });
+    const line = [...g.reported].find((l) => l.id === "since");
+    assert.equal(line?.en, "Since 2 days");
+  }
+});

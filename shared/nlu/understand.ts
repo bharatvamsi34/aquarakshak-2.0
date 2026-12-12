@@ -249,6 +249,8 @@ const SINCE_MARKS = ["నుంచి", "నుండి", "నుంచే", "�
  * ("నిన్న ఇరవై ఐదు కేజీలు వేశాను" is when the feed was given). Null when no part of the sentence carries a since word.
  */
 export function detectSincePhrase(text: string): number | null {
+  const en = detectSinceEn(text);
+  if (en !== null) return en;
   for (const part of text.split(/[,.;!?।\n]+/)) {
     if (!hasAny(normalize(part), SINCE_MARKS)) continue;
     const d = sinceIn(part);
@@ -272,6 +274,48 @@ export function feedPhraseValue(text: string): number | null {
   if (parts.length !== 1) return null;
   const v = detectFeedKg(parts[0]);
   return v.kind === "one" ? v.value : null;
+}
+
+/**
+ * English durations, for visitors who do not speak Telugu (live testing, fix 3): "for two days", "since two days",
+ * "for the last 3 days", "two days ago", "for a week", "since yesterday", "from this morning". Only a duration
+ * phrase counts: the number must sit between a duration word (for, since, from, over, last, past) or before
+ * "ago", and "day(s)" or "week(s)".
+ */
+export function detectSinceEn(text: string): number | null {
+  const norm = normalize(text);
+  if (/\b(since|from) (this )?morning\b|\b(since|from) today\b/.test(norm)) return 0;
+  if (/\b(since|from) (the )?day before yesterday\b/.test(norm)) return 2;
+  if (/\b(since|from) (yesterday|last night)\b/.test(norm)) return 1;
+  const count = (words: string): number | null => {
+    const w = words.trim().replace(/^(about|around|almost|nearly|over|more than|the last|the past|last|past)\s+/, "");
+    if (/^(a|an|one)$/.test(w)) return 1;
+    if (/^(a )?couple( of)?$/.test(w)) return 2;
+    const got = readSingleValue(scanNumbers(w).numbers);
+    return got.kind === "one" && Number.isInteger(got.value) && got.value >= 1 ? got.value : null;
+  };
+  const NUM = "((?:[a-z0-9.]+ ){0,3}?[a-z0-9.]+)";
+  const days = (n: number | null, unit: string) => (n === null ? null : unit.startsWith("week") ? n * 7 : n);
+  // the words before "days": the longest run that reads as one count ("the last three", "pond 2 two" → "two")
+  const fromWords = (m: RegExpExecArray | null): number | null => {
+    if (!m) return null;
+    const words = m[1].split(" ");
+    for (let k = 0; k < words.length; k++) {
+      const d = days(count(words.slice(k).join(" ")), m[2]);
+      if (d !== null) return d;
+    }
+    return null;
+  };
+  const re = (src: string) => new RegExp(src, "g");
+  for (const m of norm.matchAll(re(`\\b(?:for|since|from|over|in) ${NUM} (days?|weeks?)\\b`))) {
+    const d = fromWords(m as RegExpExecArray);
+    if (d !== null) return d;
+  }
+  for (const m of norm.matchAll(re(`\\b${NUM} (days?|weeks?) (?:ago|back)\\b`))) {
+    const d = fromWords(m as RegExpExecArray);
+    if (d !== null) return d;
+  }
+  return null;
 }
 
 export function detectSinceDays(text: string): number | null {
