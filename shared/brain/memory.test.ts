@@ -252,3 +252,32 @@ test("the display says the AI only pointed at records, and which records, for a 
   const d = explainBrain({ by: "lookup", found: "Records r:1 (Pond 2 West)", trace: { understood: null, rules: ["record_set_aside"] } }, [P1, P2], null);
   assert.match(d.decided, /set aside/);
 });
+
+// ---------- finale, item 6: a step saved in English is shown as itself ----------
+
+test("item 6: a technician step saved in English: Judge view shows the step itself, not 'in your words (see Telugu)'", async () => {
+  const { recordLine, isEnglishText } = await import("./memory.ts");
+  const { checklistAsk } = await import("../speech/lines.ts");
+  assert.equal(isEnglishText("run the aerator at night"), true);
+  assert.equal(isEnglishText("రాత్రంతా ఏరేటర్లు నడపండి"), false);
+  assert.equal(isEnglishText("ఏరేటర్ 2 hours నడపండి"), false, "mixed: some Telugu, so the Telugu line is the step");
+  assert.equal(isEnglishText("2"), false);
+
+  const eng: Incident = { ...INCIDENT, steps: [{ text: "run the aerator at night", kind: "action" }, { text: "రాత్రంతా ఏరేటర్లు నడపండి", kind: "action" }] };
+  const lines = recallIncident(eng, P2, "pond-2", base.today);
+  const step1 = lines.find((l) => l.id === "incident_step")!;
+  assert.equal(step1.en, "Step 1, in your words: “run the aerator at night”");
+  assert.equal(lines.filter((l) => l.id === "incident_step")[1].en, "Step 2, in your words (see Telugu).", "a Telugu step is unchanged");
+  const engMed: Incident = { ...INCIDENT, steps: [{ text: "spray 2 litres per acre", kind: "medicine" }] };
+  assert.match(recallIncident(engMed, P2, "pond-2", base.today).find((l) => l.id === "incident_medicine")!.en, /^Step 1, a medicine step in your words: “spray 2 litres per acre”\. Confirm again with your technician\.$/);
+
+  const rec = recordLine({ id: "t1", pondId: "pond-2", at: "2026-12-09T13:00:00.000Z", kind: "tech", text: "run the aerator at night", medicine: false }, base.today);
+  assert.match(rec.en, /: the technician's advice, in your words: “run the aerator at night”$/);
+  assert.doesNotMatch(rec.en, /see Telugu/);
+  assert.equal(rec.meaning, undefined, "no separate meaning: the line is the step");
+  const recTe = recordLine({ id: "t2", pondId: "pond-2", at: "2026-12-09T13:00:00.000Z", kind: "tech", text: "రాత్రంతా ఏరేటర్లు నడపండి", medicine: false }, base.today);
+  assert.match(recTe.en, /in your words \(see Telugu\)\.$/);
+
+  assert.equal(checklistAsk("run the aerator at night").en, "“run the aerator at night”: done?");
+  assert.equal(checklistAsk("రాత్రంతా ఏరేటర్లు నడపండి").en, "Done? (the task above, in the farmer's own words)");
+});

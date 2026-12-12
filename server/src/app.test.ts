@@ -177,3 +177,10 @@ test("simulate next day advances crop day; reset restores it", async () => {
   assert.equal((await get<PondOverview[]>("/api/ponds"))[0].cropDay, 35);
   assert.equal((await get<{ dayOffset: number }>("/api/config")).dayOffset, 0);
 });
+
+test("item 6: a problem typed in English with no symptom word is shown as itself in Judge view, not '(see Telugu)'", async () => {
+  await postRaw("/api/ponds/pond-1/sessions", session({ pondId: "pond-1", report: { text: "water looks very green today", symptoms: [] }, readings: [] }));
+  const d = await get<{ items: DiaryItem[] }>("/api/ponds/pond-1/diary");
+  const c = d.items.find((i) => i.kind === "concern" && String(i.data.summaryTe).includes("green"))!;
+  assert.equal(c.data.summaryEn, "Farmer's own words: “water looks very green today”");
+});

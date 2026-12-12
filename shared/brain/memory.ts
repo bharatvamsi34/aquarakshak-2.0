@@ -61,6 +61,10 @@ export const M = {
 
 const quote = (text: string): Part => ({ te: `“${text}”` });
 
+/** Words saved in English (no Telugu letter, some Latin ones): Judge view shows them as the English line itself,
+ *  not "in your words (see Telugu)" (finale, item 6). */
+export const isEnglishText = (text: string) => !/[\u0C00-\u0C7F]/.test(text) && /[A-Za-z]/.test(text);
+
 /** A demo-data step's hand-written English meaning, for Judge view; a medicine step's is shown, never spoken. */
 const withMeaning = (l: Line, en: string | null | undefined, speak: boolean): Line => (en ? { ...l, meaning: { en, speak } } : l);
 
@@ -86,12 +90,13 @@ export function recordLine(r: AskRecord, today: string): Line {
       if (r.medicine) {
         return withMeaning(composed(
           "ask_medicine",
-          `${dayEn}: the technician's medicine step, in your words (see Telugu). ${MEDICINE_FLAG.en}.`,
+          isEnglishText(r.text) ? `${dayEn}: the technician's medicine step, in your words: “${r.text}”. ${MEDICINE_FLAG.en}.` : `${dayEn}: the technician's medicine step, in your words (see Telugu). ${MEDICINE_FLAG.en}.`,
           [...day, { te: "టెక్నీషియన్ చెప్పింది, మీ మాటల్లో:" }, quote(r.text), { te: `${MEDICINE_FLAG.te}.` }],
           `${dayTe}: టెక్నీషియన్ చెప్పింది, మీ మాటల్లో: “${r.text}”. ${MEDICINE_FLAG.te}.`,
           "info",
         ), r.meaningEn, false);
       }
+      if (isEnglishText(r.text)) return composed("ask_tech", `${dayEn}: the technician's advice, in your words: “${r.text}”`, [...day, { te: "టెక్నీషియన్ సూచన, మీ మాటల్లో:" }, quote(r.text)], `${dayTe}: టెక్నీషియన్ సూచన, మీ మాటల్లో: “${r.text}”`);
       return withMeaning(composed("ask_tech", `${dayEn}: the technician's advice, in your words (see Telugu).`, [...day, { te: "టెక్నీషియన్ సూచన, మీ మాటల్లో:" }, quote(r.text)], `${dayTe}: టెక్నీషియన్ సూచన, మీ మాటల్లో: “${r.text}”`), r.meaningEn, true);
   }
 }
@@ -145,9 +150,11 @@ export function recallIncident(inc: Incident, incPond: PondName, nowPondId: stri
   inc.steps.forEach((st, i) => {
     if (st.kind === "medicine") {
       if (!samePond) return void (otherPondMedicine = true);
-      out.push(withMeaning(composed("incident_medicine", `Step ${i + 1}, a medicine step in your words (see Telugu). ${MEDICINE_FLAG.en}.`, [quote(st.text), { te: `${MEDICINE_FLAG.te}.` }], `“${st.text}”. ${MEDICINE_FLAG.te}.`, "info"), st.meaningEn, false));
+      const medEn = isEnglishText(st.text) ? `Step ${i + 1}, a medicine step in your words: “${st.text}”. ${MEDICINE_FLAG.en}.` : `Step ${i + 1}, a medicine step in your words (see Telugu). ${MEDICINE_FLAG.en}.`;
+      out.push(withMeaning(composed("incident_medicine", medEn, [quote(st.text), { te: `${MEDICINE_FLAG.te}.` }], `“${st.text}”. ${MEDICINE_FLAG.te}.`, "info"), st.meaningEn, false));
     } else {
-      out.push(withMeaning(composed("incident_step", `Step ${i + 1}, in your words (see Telugu).`, [quote(st.text)], `“${st.text}”`), st.meaningEn, true));
+      if (isEnglishText(st.text)) out.push(composed("incident_step", `Step ${i + 1}, in your words: “${st.text}”`, [quote(st.text)], `“${st.text}”`));
+      else out.push(withMeaning(composed("incident_step", `Step ${i + 1}, in your words (see Telugu).`, [quote(st.text)], `“${st.text}”`), st.meaningEn, true));
     }
   });
   if (otherPondMedicine) {

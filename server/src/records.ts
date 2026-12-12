@@ -10,6 +10,7 @@ import type { DailyPayload, FollowupPayload, SessionPayload } from "../../shared
 import { SYMPTOMS } from "../../shared/nlu/lexicon.ts";
 import type { Line } from "../../shared/speech/lines.ts";
 import { classifyTechStep, sampleMeaning, type TechStepKind } from "../../shared/engine/aftercall.ts";
+import { isEnglishText } from "../../shared/brain/memory.ts";
 
 const pair = (l: Line) => ({ te: l.te, en: l.en, tone: l.tone ?? null });
 
@@ -42,7 +43,8 @@ export function saveSession(db: Db, v: string, clock: Clock, p: SessionPayload) 
   });
   const symptoms = (p.report?.symptoms ?? []).map((c) => SYMPTOMS.find((s) => s.code === c)!);
   const summaryTe = symptoms.length ? symptoms.map((s) => s.te).join(", ") : p.report?.text || "వివరాలు నమోదు చేశారు";
-  const summaryEn = symptoms.length ? symptoms.map((s) => s.en).join(", ") : p.report?.text ? "Farmer's own words (see Telugu)" : "Details recorded";
+  // words typed in English are shown as themselves in Judge view, not "(see Telugu)" (finale, item 6)
+  const summaryEn = symptoms.length ? symptoms.map((s) => s.en).join(", ") : p.report?.text ? (isEnglishText(p.report.text) ? `Farmer's own words: “${p.report.text}”` : "Farmer's own words (see Telugu)") : "Details recorded";
   const at = clock.nowIso();
 
   return inTransaction(db, () => {

@@ -226,7 +226,9 @@ export function techReadback(text: string): Line {
 
 /** Ask whether one checklist task was done. */
 export function checklistAsk(text: string): Line {
-  return composed("cl_ask", `Done? (the task above, in the farmer's own words)`, [{ te: `“${text}”` }, DONE_Q], `“${text}”: చేశారా?`);
+  // a task saved in English is shown as itself (finale, item 6)
+  const en = !/[\u0C00-\u0C7F]/.test(text) && /[A-Za-z]/.test(text) ? `“${text}”: done?` : `Done? (the task above, in the farmer's own words)`;
+  return composed("cl_ask", en, [{ te: `“${text}”` }, DONE_Q], `“${text}”: చేశారా?`);
 }
 
 const ABOUT = clip("q_about", "గురించేనా?");
