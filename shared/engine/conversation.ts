@@ -583,6 +583,8 @@ function onHeard(s: Session, text: string, intent: ReturnType<typeof detectInten
       if (r.yn() === "no") {
         const v = detectFeedKg(text);
         if (v.kind === "one" && v.value > 0 && v.value < 1000) return goto({ ...s, pendingFeedKg: v.value }, ctx, "confirm_feed");
+        // "no, five thousand kg": said so, and the feed is asked again (live testing, fix 2)
+        if (v.kind === "one" && !(v.value > 0 && v.value < 1000)) return goto({ ...s, pendingFeedKg: null }, ctx, "ask_feed", [line(L.impossible)]);
       }
       break;
     }

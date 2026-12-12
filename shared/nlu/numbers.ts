@@ -5,6 +5,9 @@
 
 import { normalize } from "./text.ts";
 
+/** Telugu "thousand": ఐదు వేల (5000), వెయ్యి (1000). */
+const TE_THOUSAND = ["వేల", "వేలు", "వెయ్యి", "వేయి"];
+
 const WORDS: Record<string, number> = {
   zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
   ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17,
@@ -89,7 +92,9 @@ export function scanNumbers(text: string): ScanResult {
     // English: "one hundred and twenty" is 120
     if (t === "hundred" && cur && cur.dec === null && cur.value < 10) { cur.value *= 100; cur.last = i; return; }
     // "thousand" closes its number: "two thousand five hundred" becomes two numbers, so it is asked again, never guessed
-    if (t === "thousand" && cur && cur.dec === null && cur.value < 1000) { cur.value *= 1000; cur.last = i; flush(); return; }
+    if ((t === "thousand" || TE_THOUSAND.includes(t)) && cur && cur.dec === null && cur.value < 1000) { cur.value *= 1000; cur.last = i; flush(); return; }
+    // Telugu "వెయ్యి" alone is 1000 ("ఐదు వేల" is 5000, above)
+    if (TE_THOUSAND.includes(t) && !cur) { numbers.push({ value: 1000, first: i, last: i, decimal: false, kind: "words" }); return; }
     if (t === "and" && cur && cur.dec === null && cur.value >= 100 && cur.value % 100 === 0) return;
     if (!has(WORDS, t)) { flush(); return; }
     const v = WORDS[t];

@@ -7,7 +7,7 @@
 
 import type { Concern, Param, Unit } from "../types.ts";
 import { doStatus, isPossible } from "../safety.ts";
-import { detectCannotMeasure, detectFeeding, detectFeedKg, detectFeedPhrase, detectIntent, detectNotMeasured, detectParam, detectPond, detectReadings, detectSinceDays, detectSincePhrase, detectSymptoms, isOnlyPhrase, saysThatsAllEn, yesNo, type YesNo } from "../nlu/understand.ts";
+import { detectCannotMeasure, detectFeeding, detectFeedKg, detectFeedPhrase, feedPhraseValue, detectIntent, detectNotMeasured, detectParam, detectPond, detectReadings, detectSinceDays, detectSincePhrase, detectSymptoms, isOnlyPhrase, saysThatsAllEn, yesNo, type YesNo } from "../nlu/understand.ts";
 import { SYMPTOMS } from "../nlu/lexicon.ts";
 import { normalize } from "../nlu/text.ts";
 import { checkSteps, checkTurn, parseTurn, TIME_WORDS, YESTERDAY_WORDS, timeToIso, type CheckedTurn, type TimeOfDay, type TurnRule } from "../brain/turn.ts";
@@ -266,11 +266,12 @@ function readingConfirm(param: Param, value: number, unit: Unit | null, time: Ti
   return { kind: "reading", param, value, unit: unitFor(param, unit), time: takenAt ? time : null, yesterday: takenAt ? yesterday : false, takenAt };
 }
 
-type Heard = { readings: V2Confirm[]; noParam: number | null; ambiguous: boolean; impossible: boolean };
+/** impossible: the reading said that no meter can show (it is said so and asked again, never dropped silently). */
+type Heard = { readings: V2Confirm[]; noParam: number | null; ambiguous: boolean; impossible: Param | null };
 
 /** Readings in one answer: the AI's checked facts, or (no AI answer) the parser, only where a reading was asked. */
 function readingsIn(text: string, facts: CheckedTurn | null, s: Session, ctx: Ctx): Heard {
-  const out: Heard = { readings: [], noParam: null, ambiguous: false, impossible: false };
+  const out: Heard = { readings: [], noParam: null, ambiguous: false, impossible: null };
   const parsed = detectReadings(text);
   // our own number reader decides when a number could be read two ways: only a reading said as two bare digits
   // ("రెండు ఎనిమిది": 2.8 or 28). Numbers that belong to different facts ("two days", "25 kg") are not unclear.
@@ -286,7 +287,7 @@ function readingsIn(text: string, facts: CheckedTurn | null, s: Session, ctx: Ct
       continue;
     }
     if (!isPossible(r.param, r.value)) {
-      out.impossible = true;
+      out.impossible = r.param;
       continue;
     }
     out.readings.push(readingConfirm(r.param, r.value, r.unit, r.time, r.yesterday, ctx));
@@ -391,12 +392,16 @@ function onHeard(s0: Session, text: string, intent: ReturnType<typeof detectInte
   };
 
   const skip = intent === "skip" || !text;
-  const h = skip ? { readings: [], noParam: null, ambiguous: false, impossible: false } : readingsIn(text, facts, s0, ctx);
+  const h = skip ? { readings: [], noParam: null, ambiguous: false, impossible: null } : readingsIn(text, facts, s0, ctx);
   if (h.ambiguous) return KEEP_ON_UNCLEAR.includes(s0.step) ? unclearReading(s0, text, facts, ctx) : retry(s0, ctx, line(L.ambiguous));
   // every fact in this answer goes into the checklist, whatever question was open (item 3)
   const s = skip ? s0 : takeSide(s0, text, facts);
   // "the meter is broken": the reading is skipped, never asked for (item 4)
   if (!skip && cannotMeasure(text, facts) && (s0.step === "ask_tested" || s0.step === "ask_reading")) return next(s, ctx);
+  // a value no meter or pond can give (oxygen 28, 5000 kg of feed): said so, and that value is asked again; the rest
+  // of the answer is kept (live testing, fix 2). A number being read back handles its own correction (onConfirm).
+  const badFeed = !skip && feedImpossible(text, facts, s0.step);
+  if (!skip && (h.impossible || badFeed) && !NO_REJECT_STEPS.includes(s0.step)) return rejectImpossible(s, text, facts, h, badFeed, ctx);
 
   switch (s.step) {
     case "confirm_pond": {
@@ -492,6 +497,43 @@ function onHeard(s0: Session, text: string, intent: ReturnType<typeof detectInte
   }
 }
 
+/** Steps where an impossible value is handled by the step itself: a read-back's "no, …" and "which reading?". */
+const NO_REJECT_STEPS: Step[] = ["confirm_feed", "confirm_reading", "ask_param"];
+
+/** A feed amount that cannot be right (1000 kg or more in one day): from the AI's checked facts or our own reader. */
+function feedImpossible(text: string, facts: CheckedTurn | null, step: Step): boolean {
+  let kg = facts?.feedKg ?? null;
+  if (kg === null) {
+    const f = step === "ask_feed" ? detectFeedKg(text) : null;
+    kg = f ? (f.kind === "one" ? f.value : null) : feedPhraseValue(text);
+  }
+  return kg !== null && (kg < 0 || kg >= 1000);
+}
+
+/** "That value is not possible": everything else in the answer is kept, and the impossible value is asked again. */
+function rejectImpossible(s: Session, text: string, facts: CheckedTurn | null, h: Heard, badFeed: boolean, ctx: Ctx): Reply {
+  const f = facts && badFeed ? { ...facts, feedKg: null } : facts;
+  let n = absorb(s, text, f, ctx, h);
+  if (!n.pondId && (s.step === "ask_pond" || s.step === "confirm_pond")) {
+    const pm = detectPond(text, ctx.ponds, true);
+    if (pm.kind === "one") n = withV2({ ...n, pondId: pm.id, candidatePondId: pm.id }, { pondSure: true });
+  }
+  const v = v2of(n);
+  const param = h.impossible;
+  // the value rejected, and the one the question was asking for if it was not given: both are asked again
+  const keys = [...(param ? ["reading"] : []), ...(badFeed ? ["feed"] : [])];
+  if (s.step === "ask_reading" && !h.readings.length) keys.push("reading");
+  if (s.step === "ask_feed" && !badFeed && (n.mode === "daily" ? v2of(n).daily.feedKg === null : !v2of(n).confirms.some((c) => c.kind === "feed"))) keys.push("feed");
+  const daily = { ...v.daily, feedKg: badFeed ? null : v.daily.feedKg, feedText: badFeed ? null : v.daily.feedText, readings: v.daily.readings.filter((r) => !(r.kind === "reading" && r.param === param)) };
+  n = withV2({ ...n, pending: null }, {
+    daily,
+    confirms: v.confirms.filter((c) => !(badFeed && c.kind === "feed") && !(c.kind === "reading" && c.param === param)),
+    asked: v.asked.filter((x) => !keys.includes(x)),
+    redo: null,
+  });
+  return param ? goto(n, ctx, "ask_reading", [line(L.impossible)], "reading") : goto(n, ctx, "ask_feed", [line(L.impossible)], "feed");
+}
+
 function setParam(s: Session, param: Param, ctx: Ctx): Reply {
   const value = s.pending?.value ?? null;
   if (value === null) return goto({ ...s, pending: null }, ctx, "ask_reading");
@@ -516,12 +558,14 @@ function onConfirm(s: Session, text: string, a: YesNo, facts: CheckedTurn | null
         return f.kind === "one" && f.value > 0 && f.value < 1000 ? f.value : null;
       })();
       if (kg !== null) return next(withV2(s, { confirms: [{ ...head, kg, text }, ...rest] }), ctx);
-      return goto(withV2(s, { confirms: rest, asked: v.asked.filter((x) => x !== "feed") }), ctx, "ask_feed", [], "feed");
+      const bad = feedImpossible(text, facts, "ask_feed") ? [line(L.impossible)] : [];
+      return goto(withV2(s, { confirms: rest, asked: v.asked.filter((x) => x !== "feed") }), ctx, "ask_feed", bad, "feed");
     }
     const parsed = detectReadings(text).filter((x) => x.value.kind === "one");
     const fixedVal = facts?.readings[0]?.value ?? (parsed.length === 1 ? (parsed[0].value as { value: number }).value : null);
     if (fixedVal !== null && isPossible(head.param, fixedVal)) return next(withV2(s, { confirms: [{ ...head, value: fixedVal }, ...rest] }), ctx);
-    return goto(withV2(s, { confirms: rest }), ctx, "ask_reading", [], "reading");
+    // "no, 28": said so, and the reading is asked again (live testing, fix 2)
+    return goto(withV2(s, { confirms: rest }), ctx, "ask_reading", fixedVal !== null ? [line(L.impossible)] : [], "reading");
   }
   if (a === null) return unclear(s, ctx);
   if (a === "weak_yes") return retry(s, ctx, line(L.needClearYes));
@@ -691,7 +735,7 @@ function toDaily(s: Session, ctx: Ctx, before: Line[] = []): Reply {
 // ---------- yes and no ----------
 
 function onYesNo(s: Session, a: "yes" | "weak_yes" | "no", text: string, facts: CheckedTurn | null, ctx: Ctx, h?: Heard): Reply {
-  if (s.step === "confirm_feed" || s.step === "confirm_reading") return onConfirm(s, text, a, facts, h ?? { readings: [], noParam: null, ambiguous: false, impossible: false }, ctx);
+  if (s.step === "confirm_feed" || s.step === "confirm_reading") return onConfirm(s, text, a, facts, h ?? { readings: [], noParam: null, ambiguous: false, impossible: null }, ctx);
   if (a === "weak_yes" && STRONG.includes(s.step)) return retry(s, ctx, line(L.needClearYes));
   const yes = a !== "no";
   const v = v2of(s);
@@ -774,6 +818,9 @@ function fromHome(s: Session, text: string, facts: CheckedTurn | null, records: 
   const n: Session = { ...s, mode, step: "report" };
   const h = readingsIn(text, facts, n, ctx);
   if (h.ambiguous) return unclearReading(n, text, facts, ctx);
+  // an impossible value in the first answer at the Home mic: said so and asked again, as at any step (fix 2)
+  const badFeed = feedImpossible(text, facts, "report");
+  if (h.impossible || badFeed) return rejectImpossible(takeSide(n, text, facts), text, facts, h, badFeed, ctx);
   return next(takeSide(absorb(n, text, facts, ctx, h), text, facts), ctx);
 }
 
@@ -812,7 +859,7 @@ function unclearReading(s: Session, text: string, facts: CheckedTurn | null, ctx
   if (v2of(s).redo) return out({ ...s, failures: s.failures + 1 }, ctx, prompt(s, ctx));
   const hit = detectReadings(text).find((x) => x.value.kind === "ambiguous" && x.value.reason === "split_digits");
   const rest = facts ? { ...facts, readings: [] } : null;
-  const none: Heard = { readings: [], noParam: null, ambiguous: false, impossible: false };
+  const none: Heard = { readings: [], noParam: null, ambiguous: false, impossible: null };
   let n = takeSide(absorb(s, text, rest, ctx, none), text, rest);
   if (s.step === "ask_pond" && !n.pondId) {
     const pm = detectPond(text, ctx.ponds, true);
@@ -914,7 +961,7 @@ function followupTurn(s: Session, input: Input, ctx: Ctx): Reply {
   if (!facts) return { ...afterFollowup(stepOld(s, input, ctx), ctx, []), turnTrace: trace };
   const FU = ["fu_feeding", "fu_helped", "fu_measured"];
   let n = s;
-  let h: Heard = { readings: [], noParam: null, ambiguous: false, impossible: false };
+  let h: Heard = { readings: [], noParam: null, ambiguous: false, impossible: null };
   if (FU.includes(s.step)) {
     h = readingsIn(text, facts, s, ctx);
     if (h.ambiguous) return { session: { ...s, failures: s.failures + 1 }, say: [line(L.ambiguous), ...promptOld(s, ctx)], buttons: [], listen: true, effect: null, turnTrace: trace };

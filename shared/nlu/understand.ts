@@ -262,10 +262,16 @@ export function detectSincePhrase(text: string): number | null {
  * that has a kg word. Null when no part, or more than one, has one, or the number in it is not clear.
  */
 export function detectFeedPhrase(text: string): number | null {
+  const v = feedPhraseValue(text);
+  return v !== null && v > 0 && v < 1000 ? v : null;
+}
+
+/** The amount in a feed phrase said with "kg", whatever its size (an impossible one is said so, never dropped). */
+export function feedPhraseValue(text: string): number | null {
   const parts = text.split(/[,.;!?।\n]+/).filter((p) => mentionsKg(p));
   if (parts.length !== 1) return null;
   const v = detectFeedKg(parts[0]);
-  return v.kind === "one" && v.value > 0 && v.value < 1000 ? v.value : null;
+  return v.kind === "one" ? v.value : null;
 }
 
 export function detectSinceDays(text: string): number | null {

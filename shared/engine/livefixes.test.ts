@@ -107,3 +107,99 @@ test("fix 1: After the call, a technician step that contains 'stop' is saved as 
 test("fix 1: a whole closing answer is settled by code before the AI, however it is padded", () => {
   for (const t of ["I'm done, thanks", "No more questions", "That's all for now", "సరే అంతే అండి"]) assert.equal(skipTurn("ask_q", t, ctx.ponds), "intent", t);
 });
+
+// ---------- fix 2: impossible values are said so and asked again; the next valid value is taken ----------
+
+import { scanNumbers } from "../nlu/numbers.ts";
+
+const IMPOSSIBLE = "That value is not possible. Please check the meter and say it again.";
+const T = (over: Record<string, unknown> = {}) => ({ kind: "none", pond: null, symptoms: [], sinceDays: null, feedKg: null, feedLeft: null, tested: null, readings: [], yesNo: null, cannotMeasure: null, steps: [], question: null, linkTe: null, linkEn: null, ...over });
+const DO = (value: number) => ({ param: "do", value, unit: null, time: null, yesterday: false });
+const said = (r: Reply) => r.say.map((l) => l.en).join(" ");
+
+test("fix 2 (the bug): daily entry, English, oxygen twenty eight then five thousand kg: both are said impossible, then thirty kg is taken", () => {
+  // with the AI's facts, and with our own reader alone (the AI did not answer)
+  for (const ai of [true, false]) {
+    const first = v2.start(ctx, { mode: "daily" });
+    const rs = run(v2.step, first, [
+      heard("In pond 2 the oxygen is twenty eight", ai ? T({ pond: "pond-2", readings: [DO(28)] }) : undefined),
+      heard("five thousand kg", ai ? T({ feedKg: 5000 }) : undefined),
+      heard("thirty kg", ai ? T({ feedKg: 30 }) : undefined),
+      heard("oxygen is five", ai ? T({ readings: [DO(5)] }) : undefined),
+      heard("yes"),
+    ]);
+    assert.ok(said(rs[1]).startsWith(IMPOSSIBLE), `oxygen 28: ${said(rs[1])}`);
+    assert.equal(rs[1].session.step, "ask_reading", "oxygen is asked again");
+    assert.equal(rs[1].session.pondId, "pond-2", "the pond said with it is kept");
+    assert.ok(said(rs[2]).startsWith(IMPOSSIBLE), `5000 kg: ${said(rs[2])}`);
+    assert.equal(rs[2].session.step, "ask_feed", "the feed is asked again");
+    assert.ok(!said(rs[3]).includes("didn't understand"), `thirty kg is taken: ${said(rs[3])}`);
+    assert.equal(rs[3].session.step, "ask_reading", "the oxygen still owed is asked for");
+    assert.equal(rs[4].session.step, "daily_confirm");
+    assert.match(said(rs[4]), /feed 30 kg; Oxygen \(DO\) 5 mg\/L/);
+    const save = last(rs).effect;
+    assert.equal(save?.type, "save_daily", "saved only after the clear yes");
+  }
+});
+
+test("fix 2: Telugu, both flows: ఆక్సిజన్ ఇరవై ఎనిమిది and ఐదు వేల కేజీలు are impossible; the valid value right after is taken", () => {
+  assert.deepEqual(scanNumbers("ఐదు వేల కేజీలు").numbers.map((n) => n.value), [5000]);
+  assert.deepEqual(scanNumbers("వెయ్యి కేజీలు").numbers.map((n) => n.value), [1000]);
+  // daily entry (brain v2, our own reader)
+  const d = run(v2.step, v2.start(ctx, { mode: "daily" }), [heard("రెండో చెరువులో ఆక్సిజన్ ఇరవై ఎనిమిది"), heard("ఆక్సిజన్ ఐదు")]);
+  assert.equal(d[1].say[0].id, "impossible");
+  assert.equal(d[2].session.step, "ask_feed", "oxygen 5 taken; the feed is asked next");
+  const f = run(v2.step, d[2], [heard("ఐదు వేల కేజీలు"), heard("ముప్పై కేజీలు")]);
+  assert.equal(f[1].say[0].id, "impossible");
+  assert.equal(f[2].session.step, "daily_confirm");
+  assert.match(said(f[2]), /feed 30 kg/);
+  // problem flow (brain v2): the report said with the impossible value is kept
+  const e = run(v2.step, v2.start(ctx, { mode: "emergency" }), [heard("రెండో చెరువులో రొయ్యలు మేత తినడం లేదు, ఆక్సిజన్ ఇరవై ఎనిమిది"), heard("ఆక్సిజన్ నాలుగున్నర")]);
+  assert.equal(e[1].say[0].id, "impossible");
+  assert.equal(e[1].session.step, "ask_reading");
+  assert.deepEqual(e[1].session.report?.symptoms, ["off_feed"], "the report is kept");
+  assert.notEqual(e[2].say[0]?.id, "impossible");
+  // problem flow without the AI (old flow): feed and oxygen
+  const o = run(old.step, old.start(noAi, { mode: "emergency" }), [heard("రెండో చెరువులో రొయ్యలు మేత తినడం లేదు"), heard("అవును"), heard("రెండు రోజులు"), heard("ఐదు వేల కేజీలు"), heard("ముప్పై కేజీలు"), heard("అవును"), heard("అవును"), heard("ఆక్సిజన్ ఇరవై ఎనిమిది"), heard("ఆక్సిజన్ ఐదు")], noAi);
+  assert.equal(o[4].say[0].id, "impossible");
+  assert.equal(o[5].session.step, "confirm_feed");
+  assert.equal(o[8].say[0].id, "impossible");
+  assert.notEqual(o[9].say[0].id, "impossible");
+});
+
+test("fix 2: problem flow, English: impossible values in a report, and in a read-back correction, are said so", () => {
+  const e = run(v2.step, v2.start(ctx, { mode: "emergency" }), [heard("prawns in pond 2 are not eating, oxygen is twenty eight"), heard("oxygen 4.5")]);
+  assert.ok(said(e[1]).startsWith(IMPOSSIBLE));
+  assert.equal(e[2].session.step, "confirm_reading");
+  // "no, 28" while 4.5 is read back
+  const c = v2.step(e[2].session, heard("no, twenty eight", T({ readings: [DO(28)], yesNo: "no" })), ctx);
+  assert.ok(said(c).startsWith(IMPOSSIBLE), said(c));
+  assert.equal(c.session.step, "ask_reading");
+  // "no, five thousand kg" while a feed is read back, in both flows
+  const fv = run(v2.step, v2.start(ctx, { mode: "emergency" }), [heard("prawns in pond 2 are not eating, I gave thirty kg")]);
+  assert.equal(last(fv).session.step, "confirm_feed");
+  const fx = v2.step(last(fv).session, heard("no, five thousand kg"), ctx);
+  assert.ok(said(fx).startsWith(IMPOSSIBLE), said(fx));
+  assert.equal(fx.session.step, "ask_feed");
+  assert.equal(v2.step(fx.session, heard("thirty kg"), ctx).session.step, "confirm_feed");
+  const of = run(old.step, old.start(noAi, { mode: "emergency" }), [heard("prawns in pond 2 are not eating"), heard("yes"), heard("two days"), heard("thirty kg"), heard("no, five thousand kg"), heard("thirty kg")], noAi);
+  assert.ok(said(of[5]).startsWith(IMPOSSIBLE), said(of[5]));
+  assert.equal(of[6].session.step, "confirm_feed");
+});
+
+test("fix 2 (as seen live): at the Home mic, the first answer 'In pond 2 the oxygen is twenty eight' is said impossible too", () => {
+  for (const [kind, mode] of [["daily", "daily"], ["problem", "emergency"]] as const) {
+    for (const ai of [true, false]) {
+      const first = v2.start(ctx, { mode: "home" });
+      const r = v2.step(first.session, heard("In pond 2 the oxygen is twenty eight", ai ? T({ kind, pond: "pond-2", readings: [DO(28)] }) : undefined), ctx);
+      if (!ai && mode === "daily") continue; // without the AI, the Home mic takes a report as a problem
+      assert.ok(said(r).startsWith(IMPOSSIBLE), `${kind}: ${said(r)}`);
+      assert.equal(r.session.step, "ask_reading");
+      assert.equal(r.session.mode, mode);
+      assert.equal(r.session.pondId, "pond-2");
+      const f = v2.step(first.session, heard("pond 2, I gave five thousand kg", ai ? T({ kind, pond: "pond-2", feedKg: 5000 }) : undefined), ctx);
+      assert.ok(said(f).startsWith(IMPOSSIBLE), `${kind} feed: ${said(f)}`);
+      assert.equal(f.session.step, "ask_feed");
+    }
+  }
+});
