@@ -1,6 +1,6 @@
 import type { Guidance } from "../../../shared/engine/guidance.ts";
 import type { Line } from "../../../shared/speech/lines.ts";
-import { MPEDA_RULE } from "../mpedaRule.ts";
+import { MPEDA_PH_RULE, MPEDA_RULE } from "../mpedaRule.ts";
 import { useJudge } from "../judge.ts";
 import { timeEn, timeTe } from "../format.ts";
 import { READING_SOURCE } from "../../../shared/engine/aftercall.ts";
@@ -32,7 +32,7 @@ export function GuidancePanel({ g, showReported = true }: { g: Pick<Guidance, "r
           </span>
           {judge && (
             <span className="rule-fired">
-              Rule fired: the one verified rule (MPEDA, dissolved oxygen). Why: the confirmed reading {low.value} {shownUnit(low.param, low.unit)} is below 4 ppm (ppm = mg/L).
+              Rule fired: the dissolved oxygen rule, one of the two verified rules (MPEDA). Why: the confirmed reading {low.value} {shownUnit(low.param, low.unit)} is below 4 ppm (ppm = mg/L).
             </span>
           )}
         </div>
@@ -72,6 +72,16 @@ export function GuidancePanel({ g, showReported = true }: { g: Pick<Guidance, "r
                     <span lang="te">4 కంటే తక్కువ కాదు</span> <span className="en">Not below 4 mg/L</span>
                   </span>
                 )}
+                {r.status === "ph_outside" && (
+                  <span className="r-status">
+                    <span lang="te">7.5–8.3 పరిధి బయట</span> <span className="en">Outside MPEDA's 7.5–8.3 · AquaRakshak: watch, confirm with your technician</span>
+                  </span>
+                )}
+                {r.status === "ph_inside" && (
+                  <span className="r-status">
+                    <span lang="te">7.5–8.3 పరిధి లోపల</span> <span className="en">Within MPEDA's 7.5–8.3</span>
+                  </span>
+                )}
                 {r.status === "no_reference" && (
                   <span className="r-status">
                     <span lang="te">సూచన విలువ సెట్ చేయలేదు</span> <span className="en">Reference not yet configured</span>
@@ -92,6 +102,20 @@ export function GuidancePanel({ g, showReported = true }: { g: Pick<Guidance, "r
             <a href={MPEDA_RULE.source.url} target="_blank" rel="noreferrer">
               <span lang="te">మూలం: ఎంపెడా మంచి నిర్వహణ పద్ధతులు</span>
               <span className="en">{MPEDA_RULE.source.label}</span>
+            </a>
+          </div>
+        )}
+        {g.measured.some((r) => r.param === "ph") && (
+          <div className="mpeda-box mpeda-ph" aria-label="MPEDA pH recommendation">
+            <span className="label-kind">
+              <span lang="te">ఎంపెడా సిఫారసు</span>
+              <span className="en">MPEDA recommendation</span>
+            </span>
+            <span lang="te">{MPEDA_PH_RULE.te}</span>
+            <span className="en">{MPEDA_PH_RULE.en}</span>
+            <a href={MPEDA_PH_RULE.source.url} target="_blank" rel="noreferrer">
+              <span lang="te">మూలం: ఎంపెడా మంచి నిర్వహణ పద్ధతులు</span>
+              <span className="en">{MPEDA_PH_RULE.source.label}</span>
             </a>
           </div>
         )}

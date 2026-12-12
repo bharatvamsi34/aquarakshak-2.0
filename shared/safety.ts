@@ -1,6 +1,8 @@
-// The only water-quality rule the app knows. Everything else is "reference not yet configured".
-// Source: MPEDA Better Management Practices: dissolved oxygen 4–6 ppm recommended,
-// aeration advised below 4 ppm at night and early morning. ppm and mg/L are treated as the same.
+// The two verified water-quality rules the app knows. Everything else is "reference not yet configured".
+// Source for both: MPEDA Better Management Practices (docs/RULES.md lists the page's other values, not in the app).
+//  1. Dissolved oxygen 4–6 ppm recommended, aeration advised below 4 ppm at night and early morning.
+//     ppm and mg/L are treated as the same. Below 4 is urgent.
+//  2. pH: optimum 7.5 to 8.3. Outside it is "watch", never urgent; the app names no treatment, medicine or dose.
 
 import type { Param, Unit } from "./types.ts";
 
@@ -19,6 +21,16 @@ export type DoStatus = "low" | "ok";
 export function doStatus(value: number, unit: Unit): DoStatus {
   if (unit !== "mg/L" && unit !== "ppm") throw new Error("DO must be in mg/L or ppm");
   return value < DO_LOW_THRESHOLD ? "low" : "ok";
+}
+
+/** MPEDA's optimum pH range (Better Management Practices). */
+export const PH_RANGE = { min: 7.5, max: 8.3 } as const;
+
+export type PhStatus = "ph_outside" | "ph_inside";
+
+/** Only for a confirmed pH. Outside the range means "watch": pH never makes a case urgent. */
+export function phStatus(value: number): PhStatus {
+  return value < PH_RANGE.min || value > PH_RANGE.max ? "ph_outside" : "ph_inside";
 }
 
 /** Physically possible ranges. Values outside are rejected and the farmer is asked again. Not thresholds. */
@@ -43,9 +55,9 @@ export const UNITS_FOR: Record<Param, Unit[]> = {
   ammonia: ["mg/L", "ppm"],
 };
 
-/** Parameters with a configured reference. Only DO. */
+/** Parameters with a configured reference: DO and pH. */
 export function hasReference(param: Param): boolean {
-  return param === "do";
+  return param === "do" || param === "ph";
 }
 
 /**
@@ -55,4 +67,6 @@ export function hasReference(param: Param): boolean {
 export const FORBIDDEN_GUIDANCE_WORDS = [
   "antibiotic", "dosage", "WSSV", "white spot", "vibrio", "EHP", "EMS", "AHPND", "white gut",
   "running mortality", "infection", "probiotic", "తెల్ల మచ్చ", "వైరస్", "బాక్టీరియా", "యాంటీబయాటిక్",
+  // pH: the app never suggests a treatment (lime, molasses, dolomite) for it
+  "lime", "molasses", "dolomite", "సున్నం", "మొలాసిస్", "డోలమైట్",
 ];

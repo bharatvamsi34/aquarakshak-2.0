@@ -134,10 +134,15 @@ test("DO 2.8 shows the warning; DO 5.0 does not", () => {
   assert.equal(doStatus(4, "mg/L"), "ok");
 });
 
-test("other parameters are labelled 'reference not yet configured'", () => {
-  const g = buildGuidance({ reportText: null, symptoms: [], sinceText: null, feedKg: null, feedText: null, readings: [{ param: "ph", value: 9.5, unit: "pH", takenAt: ctx.now }] });
+test("other parameters are labelled 'reference not yet configured'; pH has its MPEDA rule (item 8)", () => {
+  const g = buildGuidance({ reportText: null, symptoms: [], sinceText: null, feedKg: null, feedText: null, readings: [{ param: "temp", value: 31, unit: "°C", takenAt: ctx.now }] });
   assert.equal(g.measured[0].status, "no_reference");
   assert.ok(g.measuredLines.some((l) => l.en === "Reference not yet configured."));
+  const ph = buildGuidance({ reportText: null, symptoms: [], sinceText: null, feedKg: null, feedText: null, readings: [{ param: "ph", value: 9.5, unit: "pH", takenAt: ctx.now }] });
+  assert.equal(ph.measured[0].status, "ph_outside");
+  assert.ok(ph.measuredLines.some((l) => l.en === "pH is outside the range MPEDA recommends, 7.5 to 8.3. Confirm with your technician."));
+  assert.equal(ph.phOutside, true);
+  assert.equal(ph.doLow, false, "pH never makes a case urgent");
 });
 
 test("pH needs no unit question", () => {

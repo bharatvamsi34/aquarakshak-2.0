@@ -143,13 +143,13 @@ export function Entry({ item, onSummary }: { item: DiaryItem; onSummary: (diaryI
             {unitShow(r.unit as Unit, r.param)} <small>· {timeTe(item.at)}</small>
           </span>
           <span className="reading-note" lang="te">
-            {st === "low" ? "4 కంటే తక్కువ: ప్రమాదం" : st === "ok" ? "4 కంటే తక్కువ కాదు" : "సూచన విలువ సెట్ చేయలేదు"}
+            {st === "low" ? "4 కంటే తక్కువ: ప్రమాదం" : st === "ok" ? "4 కంటే తక్కువ కాదు" : st === "ph_outside" ? "7.5–8.3 పరిధి బయట" : st === "ph_inside" ? "7.5–8.3 పరిధి లోపల" : "సూచన విలువ సెట్ చేయలేదు"}
             {d.source === "farmer" ? ` · ${READING_SOURCE.te}` : ""}
           </span>
           <span className="en">
             {PARAM_SHORT[r.param] ?? r.param} {r.value}
             {unitShow(r.unit as Unit, r.param)} · {timeEn(item.at)}:{" "}
-            {st === "low" ? "Below 4 mg/L (MPEDA)" : st === "ok" ? "Not below 4 mg/L" : "Reference not yet configured"}
+            {st === "low" ? "Below 4 mg/L (MPEDA)" : st === "ok" ? "Not below 4 mg/L" : st === "ph_outside" ? "Outside 7.5–8.3 (MPEDA)" : st === "ph_inside" ? "Within 7.5–8.3 (MPEDA)" : "Reference not yet configured"}
             {d.source === "farmer" ? ` · ${READING_SOURCE.en}` : ""}
           </span>
         </span>

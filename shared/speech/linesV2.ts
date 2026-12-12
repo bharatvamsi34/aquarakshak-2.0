@@ -4,7 +4,7 @@
 
 import type { Param, Unit } from "../types.ts";
 import type { TimeOfDay } from "../brain/turn.ts";
-import { composed, digitParts, intParts, kgPart, line, L, paramPart, paramTe, PARAM_EN, plain, pondPart, quantityParts, relDayEn, relDayParts, relDayTeShow, dateEn, unitParts, unitShow, type Line, type Part, type PondName } from "./lines.ts";
+import { valueUnit, composed, digitParts, intParts, kgPart, line, L, paramPart, paramTe, PARAM_EN, plain, pondPart, quantityParts, relDayEn, relDayParts, relDayTeShow, dateEn, unitParts, unitShow, type Line, type Part, type PondName } from "./lines.ts";
 
 export const TIME_TE: Record<TimeOfDay, string> = { early_morning: "తెల్లవారుజామున", morning: "ఉదయం", afternoon: "మధ్యాహ్నం", evening: "సాయంత్రం", night: "రాత్రి" };
 export const TIME_EN: Record<TimeOfDay, string> = { early_morning: "early morning", morning: "morning", afternoon: "afternoon", evening: "evening", night: "night" };
@@ -44,6 +44,8 @@ export const V = {
   watchDo: () => plain("v2_watch_do", "ఆక్సిజన్ నియమం ప్రకారం అత్యవసరం కాదు. కానీ మీరు సమస్య చెప్పారు, కాబట్టి జాగ్రత్తగా గమనించండి.", "Not urgent by the oxygen rule. But you reported a problem, so keep a close watch.", "info"),
   /** Verdict: no oxygen reading. */
   watchNone: () => plain("v2_watch_none", "ఆక్సిజన్ కొలత లేదు, కాబట్టి అత్యవసరమో కాదో చెప్పలేను. జాగ్రత్తగా గమనించండి.", "There is no oxygen reading, so I cannot say whether it is urgent. Keep a close watch.", "info"),
+  /** Verdict: today's entry with a confirmed pH outside MPEDA's 7.5 to 8.3 and no low oxygen. pH is never urgent. */
+  watchPh: () => plain("v2_watch_ph", "పీహెచ్ వల్ల అత్యవసరం కాదు, కానీ జాగ్రత్తగా గమనించండి.", "pH alone does not make this urgent, but keep a close watch.", "info"),
   /** Verdict: a normal entry and oxygen is 4 mg/L or more. Never "healthy". */
   calm: () => plain("v2_calm", "ఆక్సిజన్ సరిగా ఉంది, ఆక్సిజన్ నియమం ప్రకారం అత్యవసరం ఏమీ లేదు.", "Oxygen is fine, nothing urgent by the oxygen rule.", "ok"),
   qHistory: () => plain("v2_q_history", "అప్పుడు టెక్నీషియన్ ఏం చెప్పారో చదవమంటారా?", "Shall I read what the technician said then?"),
@@ -57,9 +59,9 @@ export function confirmReadingV2(p: PondName, param: Param, value: number, unit:
   const when = whenTe(time, yesterday);
   return composed(
     "v2_confirm_reading",
-    `${p.nameEn}: ${PARAM_EN[param]} ${value} ${unitShow(unit)}, ${whenEn(time, yesterday)}. Correct?`,
+    `${p.nameEn}: ${PARAM_EN[param]} ${valueUnit(value, unit)}, ${whenEn(time, yesterday)}. Correct?`,
     [pondPart(p), paramPart(param), ...digitParts(value), ...unitParts(unit), { te: `${when}.` }, { te: "సరేనా?" }],
-    `${p.nameTe}: ${paramTe(param)} ${value} ${unitShow(unit)}, ${when}. సరేనా?`,
+    `${p.nameTe}: ${paramTe(param)} ${valueUnit(value, unit)}, ${when}. సరేనా?`,
   );
 }
 
@@ -80,9 +82,9 @@ export function historyShort(incPond: PondName, samePond: boolean, openedAt: str
 export function recordDoToday(value: number, unit: Unit, takenAt: string, today: string): Line {
   return composed(
     "v2_record_do",
-    `Today's oxygen is already in the records: ${value} ${unitShow(unit)} (${relDayEn(takenAt, today)}).`,
+    `Today's oxygen is already in the records: ${valueUnit(value, unit)} (${relDayEn(takenAt, today)}).`,
     [{ te: "ఈ రోజు ఆక్సిజన్ రికార్డులో ఉంది:" }, ...digitParts(value), ...unitParts(unit)],
-    `ఈ రోజు ఆక్సిజన్ రికార్డులో ఉంది: ${value} ${unitShow(unit)}.`,
+    `ఈ రోజు ఆక్సిజన్ రికార్డులో ఉంది: ${valueUnit(value, unit)}.`,
   );
 }
 export function recordFeedToday(kg: number): Line {
@@ -103,8 +105,8 @@ export function dailyReadback(p: PondName, feedKg: number | null, readings: Dail
   }
   for (const r of readings) {
     parts.push(paramPart(r.param), ...digitParts(r.value), ...unitParts(r.unit), { te: whenTe(r.time, r.yesterday) });
-    te.push(`${paramTe(r.param)} ${r.value} ${unitShow(r.unit)}, ${whenTe(r.time, r.yesterday)}`);
-    en.push(`${PARAM_EN[r.param]} ${r.value} ${unitShow(r.unit)}, ${whenEn(r.time, r.yesterday)}`);
+    te.push(`${paramTe(r.param)} ${valueUnit(r.value, r.unit)}, ${whenTe(r.time, r.yesterday)}`);
+    en.push(`${PARAM_EN[r.param]} ${valueUnit(r.value, r.unit)}, ${whenEn(r.time, r.yesterday)}`);
   }
   parts.push({ te: "ఇది సేవ్ చేయనా?" });
   return composed("v2_daily_readback", `${p.nameEn}: ${en.join("; ")}. Shall I save this?`, parts, `${p.nameTe}: ${te.join("; ")}. ఇది సేవ్ చేయనా?`);

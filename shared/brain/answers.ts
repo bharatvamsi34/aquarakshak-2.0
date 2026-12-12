@@ -10,8 +10,8 @@ import type { TurnQuestion } from "./turn.ts";
 import { askAnswer, type AskRecord } from "./memory.ts";
 import { composed, dateEn, digitParts, paramPart, paramTe, PARAM_EN, pondPart, relDayEn, relDayParts, relDayTeShow, unitParts, unitShow, type Line, type PondName } from "../speech/lines.ts";
 import { V, compareLower, compareSame } from "../speech/linesV2.ts";
-import { L, line, shownUnit } from "../speech/lines.ts";
-import { doStatus } from "../safety.ts";
+import { L, PH, line, shownUnit } from "../speech/lines.ts";
+import { doStatus, phStatus } from "../safety.ts";
 
 type ReadingRec = Extract<AskRecord, { kind: "reading" }>;
 
@@ -137,5 +137,7 @@ function compareEnd(latest: { p: PondName; r: ReadingRec }[], param: Param): Lin
  * add it: the "lowest was" line already says them.
  */
 function lowWarning(latest: { r: ReadingRec }[], param: Param): Line[] {
+  // pH, the second verified rule: the same fixed line as in the conversation when a newest pH is outside 7.5 to 8.3
+  if (param === "ph") return latest.some((x) => phStatus(x.r.value) === "ph_outside") ? [PH.outside()] : [];
   return param === "do" && latest.some((x) => doStatus(x.r.value, x.r.unit) === "low") ? [line(L.doLow)] : [];
 }

@@ -129,13 +129,14 @@ Two more conversations come from these:
 
 ## The three verdict levels
 
-The verdict is decided by code from one verified rule (below), never by the AI. It is spoken as soon as it is known.
+The verdict is decided by code from two verified rules (below), never by the AI. It is spoken as soon as it is known.
+Low oxygen alone decides urgent; pH never makes a case urgent.
 
 | Verdict | When | What the app does |
 |---|---|---|
 | **Urgent** | A confirmed oxygen reading below 4 mg/L, or one already saved today | The warning at once: check aeration, measure again, call a qualified technician, with the MPEDA source. Then straight to "shall I save?". If the reading came from today's records, the app first says "today's oxygen is already in the records" with the value. |
-| **Watch** | A problem report with oxygen 4 or more, or with no reading | "Keep a close watch", what to check next, and when to call the technician. |
-| **Nothing urgent by the oxygen rule** | Today's entry with oxygen 4 or more | That line only. A daily entry with no reading is just saved, with no verdict. |
+| **Watch** | A problem report with oxygen 4 or more, or with no reading; or a confirmed pH outside 7.5 to 8.3 | "Keep a close watch", what to check next, and when to call the technician. A pH outside the range also gets "pH is outside the range MPEDA recommends, 7.5 to 8.3. Confirm with your technician." (in today's entry: "pH alone does not make this urgent, but keep a close watch."). |
+| **Nothing urgent by the oxygen rule** | Today's entry with oxygen 4 or more, and no pH outside the range | That line only. A daily entry with no reading is just saved, with no verdict. A pH within the range adds "pH is within MPEDA's range, 7.5 to 8.3." |
 
 No line ever says "healthy", "safe" or "normal". A fuzz test checks every line the app can say.
 
@@ -226,10 +227,13 @@ control is hidden from the Demo sheet; the date code and the follow-up logic beh
 
 ## Safety rules
 
-- **One verified rule only.** MPEDA's Better Management Practices recommend **4 to 6 ppm** dissolved oxygen, with
-  aeration advised below 4 ppm at night and early morning. Source:
-  [MPEDA Better Management Practices](https://mpeda.gov.in/?page_id=728). Oxygen is always taken in mg/L (the same as
-  ppm); the unit is said in the read-back.
+- **Two verified rules only**, both from [MPEDA Better Management Practices](https://mpeda.gov.in/?page_id=728):
+  - **Dissolved oxygen 4 to 6 ppm** recommended, with aeration advised below 4 ppm at night and early morning. Oxygen
+    is always taken in mg/L (the same as ppm); the unit is said in the read-back. Below 4 is **urgent**.
+  - **pH 7.5 to 8.3** optimum. A pH is accepted wherever an oxygen reading is, with the same read-back and clear
+    yes. Outside the range is **watch**, never urgent: "pH is outside the range MPEDA recommends, 7.5 to 8.3. Confirm
+    with your technician." The app never suggests lime, molasses or any other treatment, medicine or dose for it.
+  The card shows each rule with its source, the way oxygen is shown.
 - Every other parameter says **"reference not yet configured"**. No invented thresholds.
 - **No disease names, no medicines, no doses.** Asked, the app says it cannot and points to a technician.
 - **Numbers are never guessed.** "రెండు ఎనిమిది" ("two eight") is unclear, so the app asks again; 2.8 is never

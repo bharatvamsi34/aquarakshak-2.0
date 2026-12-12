@@ -13,6 +13,8 @@ import { assess } from "../../shared/engine/guidance.ts";
 import { techSteps } from "./records.ts";
 
 const isLowDo = (r: ConfirmedReading) => assess(r).status === "low";
+/** pH, the second verified rule: outside or within MPEDA's 7.5 to 8.3 (decided by safety.ts). */
+const phNote = (r: ConfirmedReading) => assess(r).status;
 
 const TZ = "Asia/Kolkata";
 const when = (iso: string) =>
@@ -45,6 +47,8 @@ export const SUMMARY_TE = {
   nothingReported: "ఏమీ చెప్పలేదు.",
   readings: "కొలతలు (రైతు మీటర్ నుంచి చదివి చెప్పినవి)",
   belowFour: "4 కంటే తక్కువ: ప్రమాదం",
+  phOutside: "7.5–8.3 పరిధి బయట, ఎంపెడా",
+  phInside: "7.5–8.3 పరిధి లోపల, ఎంపెడా",
   noReading: "కొలత తీసుకోలేదు.",
   history: "ఇటీవలి రికార్డులు",
   feed: "మేత",
@@ -118,7 +122,7 @@ export function technicianSummary(db: Db, v: string, clock: Clock, pondId: strin
     sections.push({
       heading: "Readings (told by the farmer, read from the meter)",
       lines: s.readings.length
-        ? s.readings.map((r) => `${PARAM_EN[r.param]}: ${r.value}${unitShow(r.unit)} at ${when(r.takenAt)}${isLowDo(r) ? " (below 4 mg/L, MPEDA BMP)" : ""}`)
+        ? s.readings.map((r) => `${PARAM_EN[r.param]}: ${r.value}${unitShow(r.unit)} at ${when(r.takenAt)}${isLowDo(r) ? " (below 4 mg/L, MPEDA BMP)" : phNote(r) === "ph_outside" ? " (outside 7.5–8.3, MPEDA BMP)" : phNote(r) === "ph_inside" ? " (within 7.5–8.3, MPEDA BMP)" : ""}`)
         : ["No reading taken."],
     });
 
@@ -135,7 +139,7 @@ export function technicianSummary(db: Db, v: string, clock: Clock, pondId: strin
     te.push({
       heading: T.readings,
       lines: s.readings.length
-        ? s.readings.map((r) => `${paramTe(r.param)}: ${r.value}${unitShow(r.unit)} · ${whenTe(r.takenAt)}${isLowDo(r) ? ` (${T.belowFour})` : ""}`)
+        ? s.readings.map((r) => `${paramTe(r.param)}: ${r.value}${unitShow(r.unit)} · ${whenTe(r.takenAt)}${isLowDo(r) ? ` (${T.belowFour})` : phNote(r) === "ph_outside" ? ` (${T.phOutside})` : phNote(r) === "ph_inside" ? ` (${T.phInside})` : ""}`)
         : [T.noReading],
     });
   }

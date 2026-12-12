@@ -50,7 +50,7 @@ test("warning card: in Judge view a line says which rule fired and why; not in t
   const judge = panel(true);
   const banner = judge.slice(judge.indexOf('class="urgent-banner"'), judge.indexOf("</div>", judge.indexOf('class="urgent-banner"')));
   assert.match(banner, /class="rule-fired"/);
-  assert.match(banner, /Rule fired: the one verified rule \(MPEDA, dissolved oxygen\)\. Why: the confirmed reading 2\.8 mg\/L is below 4 ppm/);
+  assert.match(banner, /Rule fired: the dissolved oxygen rule, one of the two verified rules \(MPEDA\)\. Why: the confirmed reading 2\.8 mg\/L is below 4 ppm/);
   assert.doesNotMatch(panel(false), /rule-fired|Rule fired/);
 });
 
@@ -63,4 +63,20 @@ test("Judge view is display only: it never touches the voice, listening or demo 
   // the toggle only sets the Judge flag; the Conversation screen gets the same recognizer and speaker as before
   assert.match(app, /<JudgeToggle on=\{judge\} onChange=\{setJudge\} \/>/);
   assert.doesNotMatch(app, /judge[^\n]*(recognizer|speaker|setDemo)/i);
+});
+
+test("item 8: the card shows a pH reading's status and MPEDA's pH recommendation with its source, the way oxygen is shown", () => {
+  const card = (judge: boolean, value: number) => {
+    const r = assess({ param: "ph", value, unit: "pH", takenAt: "2026-11-30T09:00:00.000Z" });
+    return plain(renderToString(h(JudgeContext.Provider, { value: judge }, h(GuidancePanel, { g: { reported: [], measured: [r], next: [], doLow: false } }))));
+  };
+  const out = card(true, 9);
+  assert.match(out, /class="reading reading-ph_outside"/);
+  assert.match(out, /7\.5–8\.3 పరిధి బయట<\/span> <span class="en">Outside MPEDA's 7\.5–8\.3 · AquaRakshak: watch, confirm with your technician<\/span>/);
+  assert.match(out, /aria-label="MPEDA pH recommendation"/);
+  assert.match(out, /<span lang="te">పీహెచ్ 7\.5 నుంచి 8\.3 మధ్య ఉండాలి\.<\/span><span class="en">Optimum pH 7\.5 to 8\.3\.<\/span>/);
+  assert.match(out, /href="https:\/\/mpeda\.gov\.in\/\?page_id=728"[^>]*>.*Source: MPEDA Better Management Practices/);
+  assert.doesNotMatch(out, /urgent-banner/, "pH never makes the card urgent");
+  assert.match(card(false, 8), /7\.5–8\.3 పరిధి లోపల/);
+  assert.doesNotMatch(panel(true), /MPEDA pH recommendation/, "no pH box without a pH reading");
 });

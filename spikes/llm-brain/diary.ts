@@ -22,7 +22,7 @@ Pond 2 West / రెండో చెరువు (పడమర). Crop day 49.
       - "ఎకరానికి 2 లీటర్లు మందు చల్లండి" (Spray 2 litres of medicine per acre) [MEDICINE: టెక్నీషియన్‌తో మళ్ళీ నిర్ధారించుకోండి / confirm again with your technician]
     Closed 2026-11-24: prawns eating well again.`;
 
-export const MPEDA = `MPEDA rule (the only verified rule): ${MPEDA_RULE.te} / ${MPEDA_RULE.en}`;
+export const MPEDA = `MPEDA oxygen rule (one of the two verified rules; the other is pH 7.5 to 8.3): ${MPEDA_RULE.te} / ${MPEDA_RULE.en}`;
 
 /** Everything the model is allowed to take numbers and medicine names from. */
 export const RECORDS = `${DIARY}\n\n${MPEDA}`;

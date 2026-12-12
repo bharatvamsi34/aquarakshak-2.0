@@ -6,13 +6,13 @@
 // engine unchanged (shared/engine/conversation.ts), as does everything when there is no key.
 
 import type { Concern, Param, Unit } from "../types.ts";
-import { doStatus, isPossible } from "../safety.ts";
+import { doStatus, isPossible, phStatus } from "../safety.ts";
 import { detectCannotMeasure, detectFeeding, detectFeedKg, detectFeedPhrase, feedPhraseValue, detectIntent, detectNotMeasured, detectParam, detectPond, detectReadings, detectSinceDays, detectSincePhrase, detectSymptoms, isOnlyPhrase, saysThatsAllEn, yesNo, type YesNo } from "../nlu/understand.ts";
 import { SYMPTOMS } from "../nlu/lexicon.ts";
 import { normalize } from "../nlu/text.ts";
 import { checkSteps, checkTurn, parseTurn, TIME_WORDS, YESTERDAY_WORDS, timeToIso, type CheckedTurn, type TimeOfDay, type TurnRule } from "../brain/turn.ts";
 import { M, recallIncident, type AskRecord, type Incident } from "../brain/memory.ts";
-import { L, confirmFeed, confirmPond, line, plain, whichPond, type Line } from "../speech/lines.ts";
+import { L, PH, confirmFeed, confirmPond, line, plain, whichPond, type Line } from "../speech/lines.ts";
 import { V, confirmReadingV2, dailyReadback, historyShort, recordDoToday, recordFeedToday, techCount, unitFor, urgentLines } from "../speech/linesV2.ts";
 import { classifyTechStep } from "./aftercall.ts";
 import { answerLines } from "../brain/answers.ts";
@@ -588,8 +588,13 @@ function onConfirm(s: Session, text: string, a: YesNo, facts: CheckedTurn | null
       return next(n, ctx, [line(L.noted), V.watchDo()]);
     }
   }
+  // pH (the second verified rule): said at once, outside or within MPEDA's range; never urgent (finale, item 8)
+  if (head.param === "ph") return next(n, ctx, [line(L.noted), phLine(head.value)]);
   return next(n, ctx, [line(L.noted)]);
 }
+
+/** A confirmed pH, by MPEDA's range: outside ("confirm with your technician") or within. */
+const phLine = (value: number) => (phStatus(value) === "ph_outside" ? PH.outside() : PH.inside());
 
 /** Confirmed oxygen below 4 mg/L: the warning at once, then straight to "shall I save?" (the user's choice 3). */
 function urgent(s: Session, ctx: Ctx, before: Line[] = []): Reply {
@@ -768,10 +773,18 @@ function onYesNo(s: Session, a: "yes" | "weak_yes" | "no", text: string, facts: 
       const readings: ConfirmedReading[] = v.daily.readings.flatMap((r) => (r.kind === "reading" ? [{ param: r.param, value: r.value, unit: r.unit, takenAt: r.takenAt ?? ctx.now }] : []));
       const dos = readings.filter((r) => r.param === "do");
       const low = dos.some((r) => doStatus(r.value, r.unit) === "low");
+      const phs = readings.filter((r) => r.param === "ph");
+      const phOut = phs.some((r) => phStatus(r.value) === "ph_outside");
       // the verdict, as soon as the numbers are confirmed: urgent, nothing urgent, or no oxygen reading
       // with no oxygen reading a routine entry has no verdict: it is just saved (testing, item 6)
-      const verdict: Line[] = low ? urgentLines() : dos.length ? [V.calm()] : [];
-      const n = withV2({ ...s, readings, step: "saving", failures: 0 }, { verdict: low ? "urgent" : dos.length ? "calm" : null, verdictSaid: true });
+      // pH: its line (outside or within MPEDA's range), and "watch" when it is outside; low oxygen alone decides
+      // urgent (finale, item 8)
+      const verdict: Line[] = [
+        ...(low ? urgentLines() : dos.length ? [V.calm()] : []),
+        ...phs.map((r) => phLine(r.value)),
+        ...(phOut && !low ? [V.watchPh()] : []),
+      ];
+      const n = withV2({ ...s, readings, step: "saving", failures: 0 }, { verdict: low ? "urgent" : phOut ? "watch" : dos.length ? "calm" : null, verdictSaid: true });
       const feed = v.daily.feedKg !== null ? { text: v.daily.feedText ?? "", kg: v.daily.feedKg } : null;
       return out(n, ctx, [...verdict, line(L.saving)], { type: "save_daily", payload: { pondId, feed, readings } });
     }

@@ -100,6 +100,8 @@ export function unitParts(u: Unit): Part[] {
   return u === "pH" ? [] : [clip(UNIT_CLIP[u], UNIT_TE[u])];
 }
 export const unitShow = (u: Unit) => (u === "pH" ? "" : u);
+/** A value and its unit, as shown: "2.8 mg/L", and for pH only the number ("pH 9", never "pH 9 ,"). */
+export const valueUnit = (v: number, u: Unit) => (u === "pH" ? String(v) : `${v} ${u}`);
 /** Old oxygen readings saved as ppm are shown and said as mg/L: for oxygen the number is the same (testing, item 13). */
 export const shownUnit = (param: Param | string, u: Unit): Unit => (param === "do" && u === "ppm" ? "mg/L" : u);
 const KG = clip("unit_kg", "కేజీలు");
@@ -347,14 +349,14 @@ export function confirmReading(p: PondName, param: Param, value: number, unit: U
     : [pondPart(p), paramPart(param), ...digitParts(value), ...unitParts(unit), MEASURED_NOW, CORRECT_Q];
   return composed(
     "confirm_reading",
-    `${p.nameEn}: ${PARAM_EN[param]} ${value} ${unitShow(unit)}, measured now (${timeEn(takenAt)}). Correct?`,
+    `${p.nameEn}: ${PARAM_EN[param]} ${valueUnit(value, unit)}, measured now (${timeEn(takenAt)}). Correct?`,
     parts,
-    `${join([pondPart(p), paramPart(param)])} ${value} ${unitShow(unit)}, ఇప్పుడే కొలిచారు (${timeEn(takenAt)}). సరేనా?`,
+    `${join([pondPart(p), paramPart(param)])} ${valueUnit(value, unit)}, ఇప్పుడే కొలిచారు (${timeEn(takenAt)}). సరేనా?`,
   );
 }
 
 export function readingShow(param: Param, value: number, unit: Unit): Line {
-  return composed("reading", `${PARAM_EN[param]}: ${value} ${unitShow(unit)}`, [paramPart(param), ...digitParts(value), ...unitParts(unit)], `${PARAM_TE[param]}: ${value} ${unitShow(unit)}`);
+  return composed("reading", `${PARAM_EN[param]}: ${valueUnit(value, unit)}`, [paramPart(param), ...digitParts(value), ...unitParts(unit)], `${PARAM_TE[param]}: ${valueUnit(value, unit)}`);
 }
 
 export function followupIntro(p: PondName, openedAt: string, summaryTe: string, summaryEn: string, today: string): Line {
@@ -393,3 +395,13 @@ export function fuOpenNoDo(): Line {
 export function plain(id: string, te: string, en: string, tone?: Line["tone"]): Line {
   return { id, te, en, parts: [{ te }], tone };
 }
+
+/**
+ * pH, the second verified rule (MPEDA BMP, optimum 7.5 to 8.3; finale, item 8): "watch" outside it, never urgent,
+ * never a treatment. Fixed sentences written by code, every number in words, so code speaks every number. Like the
+ * brain v2 lines they have no recorded clip yet: the device's Telugu voice or Sarvam speaks them, else they are shown.
+ */
+export const PH = {
+  outside: () => plain("ph_outside", "పీహెచ్ ఎంపెడా సూచించిన పరిధి, ఏడు పాయింట్ ఐదు నుంచి ఎనిమిది పాయింట్ మూడు, బయట ఉంది. మీ టెక్నీషియన్‌తో నిర్ధారించుకోండి.", "pH is outside the range MPEDA recommends, 7.5 to 8.3. Confirm with your technician.", "info"),
+  inside: () => plain("ph_inside", "పీహెచ్ ఎంపెడా సూచించిన పరిధి, ఏడు పాయింట్ ఐదు నుంచి ఎనిమిది పాయింట్ మూడు, లోపల ఉంది.", "pH is within MPEDA's range, 7.5 to 8.3.", "ok"),
+};

@@ -1,12 +1,13 @@
 // Guidance is computed only from what the farmer reported and what was confirmed.
-// One rule: confirmed DO below 4 mg/L (= ppm) → urgent low-oxygen warning (MPEDA BMP).
-// No other parameter has a threshold. No disease names, no medicines, no doses.
+// Two verified rules (MPEDA BMP): confirmed DO below 4 mg/L (= ppm) → urgent low-oxygen warning; confirmed pH
+// outside 7.5 to 8.3 → "confirm with your technician" (watch, never urgent). No other parameter has a threshold.
+// No disease names, no medicines, no doses, no treatments.
 
 import type { Param, Unit } from "../types.ts";
 import { SYMPTOMS } from "../nlu/lexicon.ts";
 import { sinceEnglish } from "../nlu/understand.ts";
-import { MPEDA_SOURCE, doStatus, hasReference } from "../safety.ts";
-import { L, line, plain, readingShow, type Line } from "../speech/lines.ts";
+import { MPEDA_SOURCE, doStatus, hasReference, phStatus } from "../safety.ts";
+import { L, PH, line, plain, readingShow, type Line } from "../speech/lines.ts";
 
 export interface ConfirmedReading {
   param: Param;
@@ -25,7 +26,7 @@ export interface GuidanceInput {
 }
 
 export interface AssessedReading extends ConfirmedReading {
-  status: "low" | "ok" | "no_reference";
+  status: "low" | "ok" | "ph_outside" | "ph_inside" | "no_reference";
 }
 
 export interface Guidance {
@@ -35,11 +36,14 @@ export interface Guidance {
   next: Line[];
   doLow: boolean;
   doAssessed: boolean;
+  /** A confirmed pH outside MPEDA's 7.5 to 8.3: watch, never urgent. */
+  phOutside: boolean;
   source: typeof MPEDA_SOURCE | null;
 }
 
 export function assess(r: ConfirmedReading): AssessedReading {
   if (r.param === "do" && hasReference("do")) return { ...r, status: doStatus(r.value, r.unit) };
+  if (r.param === "ph" && hasReference("ph")) return { ...r, status: phStatus(r.value) };
   return { ...r, status: "no_reference" };
 }
 
@@ -69,6 +73,8 @@ export function buildGuidance(g: GuidanceInput): Guidance {
     measuredLines.push(readingShow(r.param, r.value, r.unit));
     if (r.status === "low") measuredLines.push(line(L.doLow));
     else if (r.status === "ok") measuredLines.push(line(L.doNotLow));
+    else if (r.status === "ph_outside") measuredLines.push(PH.outside());
+    else if (r.status === "ph_inside") measuredLines.push(PH.inside());
     else measuredLines.push(line(L.noReference));
   }
 
@@ -84,7 +90,9 @@ export function buildGuidance(g: GuidanceInput): Guidance {
     next.push(line(L.stepObserve), line(L.stepTech));
   }
 
-  return { reported, measured, measuredLines, next, doLow, doAssessed, source: doAssessed ? MPEDA_SOURCE : null };
+  const phOutside = measured.some((r) => r.status === "ph_outside");
+  const phAssessed = measured.some((r) => r.param === "ph");
+  return { reported, measured, measuredLines, next, doLow, doAssessed, phOutside, source: doAssessed || phAssessed ? MPEDA_SOURCE : null };
 }
 
 export const isParam = (p: unknown): p is Param => typeof p === "string" && ["do", "ph", "temp", "salinity", "ammonia"].includes(p);

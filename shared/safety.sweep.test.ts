@@ -1,6 +1,6 @@
 // Safety sweep: proves, by scanning and by exhaustive/fuzz testing, that
 //  1. no string the app can show or say names a disease or gives medicine/dose advice,
-//  2. the only water-quality threshold is the MPEDA dissolved-oxygen rule,
+//  2. the only water-quality thresholds are MPEDA's two: dissolved oxygen, and pH 7.5 to 8.3 (never urgent),
 //  3. no unconfirmed reading (or anything else) can be saved.
 
 import { test } from "node:test";
@@ -12,7 +12,7 @@ import { SYMPTOMS } from "./nlu/lexicon.ts";
 import { assess, buildGuidance } from "./engine/guidance.ts";
 import { start, step, type Ctx, type Input, type Reply, type Session } from "./engine/conversation.ts";
 import { yesNo } from "./nlu/understand.ts";
-import { DO_LOW_THRESHOLD, UNITS_FOR } from "./safety.ts";
+import { DO_LOW_THRESHOLD, PH_RANGE, UNITS_FOR } from "./safety.ts";
 import type { Param, PondOverview } from "./types.ts";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -78,20 +78,22 @@ test("the refusal line says what the app cannot do, and points to a technician",
 
 const PARAMS: Param[] = ["do", "ph", "temp", "salinity", "ammonia"];
 
-test("the only threshold: DO below 4 mg/L (= ppm) is low, everything else has no reference", () => {
+test("the only thresholds: DO below 4 mg/L (= ppm) is low; pH outside 7.5 to 8.3 is outside; everything else has no reference", () => {
   assert.equal(DO_LOW_THRESHOLD, 4);
+  assert.deepEqual(PH_RANGE, { min: 7.5, max: 8.3 });
   for (let tenth = 0; tenth <= 200; tenth++) {
     const value = tenth / 10;
     for (const unit of UNITS_FOR.do) {
       assert.equal(assess({ param: "do", value, unit, takenAt: "" }).status, value < 4 ? "low" : "ok", `DO ${value} ${unit}`);
     }
-    for (const p of PARAMS.filter((x) => x !== "do")) {
+    if (value <= 14) assert.equal(assess({ param: "ph", value, unit: "pH", takenAt: "" }).status, tenth < 75 || tenth > 83 ? "ph_outside" : "ph_inside", `pH ${value}`);
+    for (const p of PARAMS.filter((x) => x !== "do" && x !== "ph")) {
       for (const unit of UNITS_FOR[p]) assert.equal(assess({ param: p, value, unit, takenAt: "" }).status, "no_reference", `${p} ${value}`);
     }
   }
 });
 
-test("non-DO readings never change the advice, whatever their value", () => {
+test("non-DO readings, pH included, never change the next steps or make a case urgent, whatever their value", () => {
   const base = buildGuidance({ reportText: null, symptoms: ["off_feed"], sinceText: null, feedKg: null, feedText: null, readings: [] });
   for (const p of PARAMS.filter((x) => x !== "do")) {
     for (const value of [0, 0.5, 3, 7, 8.5, 9.9, 12, 14]) {

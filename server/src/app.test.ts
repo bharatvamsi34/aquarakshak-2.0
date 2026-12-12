@@ -184,3 +184,12 @@ test("item 6: a problem typed in English with no symptom word is shown as itself
   const c = d.items.find((i) => i.kind === "concern" && String(i.data.summaryTe).includes("green"))!;
   assert.equal(c.data.summaryEn, "Farmer's own words: “water looks very green today”");
 });
+
+test("item 8: the technician summary notes a pH outside MPEDA's 7.5 to 8.3, in English and in Telugu", async () => {
+  await postRaw("/api/ponds/pond-1/sessions", session({ pondId: "pond-1", readings: [{ param: "ph", value: 9.1, unit: "pH", takenAt: nowIso() }] }));
+  const s = await get<{ text: string; hasLowDo: boolean; te: { text: string } }>("/api/ponds/pond-1/technician-summary");
+  assert.match(s.text, /pH: 9\.1 at .* \(outside 7\.5–8\.3, MPEDA BMP\)/);
+  assert.match(s.te.text, /పీహెచ్: 9\.1 · .* \(7\.5–8\.3 పరిధి బయట, ఎంపెడా\)/);
+  assert.equal(s.hasLowDo, false, "pH never makes the summary urgent");
+  for (const w of FORBIDDEN_GUIDANCE_WORDS) assert.ok(!s.text.toLowerCase().includes(w.toLowerCase()) && !s.te.text.includes(w), w);
+});
