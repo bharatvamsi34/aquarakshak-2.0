@@ -326,3 +326,28 @@ test("About sheet fits any phone: at most 85% of the screen, a fixed head, the b
   assert.match(rule(".demo-sheet-head"), /flex: none/);
   assert.match(rule(".demo-sheet-body"), /min-height: 0; overflow-y: auto/);
 });
+
+test("spacing pass: one scale (8, 12, 16, 24 px); cards 16 px inside and 12 px apart; grouped buttons 12 px apart", () => {
+  const css = read("../styles.css");
+  const rule = (sel: string) => {
+    const at = css.indexOf(`\n${sel} {`);
+    assert.ok(at >= 0, sel);
+    return css.slice(at, css.indexOf("}", at));
+  };
+  const card16 = /padding: calc\(var\(--sp-4\) \+ var\(--nudge\)\) var\(--sp-4\) calc\(var\(--sp-4\) - var\(--nudge\)\)/;
+  for (const sel of [".action-card", ".checklist-card", ".all-clear", ".followup-card", ".convo-paused", ".pond-card", ".summary-card", ".sample-note", ".demo-note", ".rule-row"]) {
+    assert.match(rule(sel), card16, `${sel}: 16 px inside`);
+  }
+  for (const sel of [".actions", ".followups", ".pond-list", ".rule-list", ".diary", ".convo-paused-choices", ".big-buttons", ".done-actions", ".diary-actions", ".summary-actions"]) {
+    assert.match(rule(sel), /gap: var\(--sp-3\)/, `${sel}: 12 px apart`);
+  }
+  // the Today rows: 16 px all round, the name kept on one line, the pill wrapping under it, every row as tall as the tallest
+  assert.match(rule(".today-ponds"), /display: grid; grid-auto-rows: 1fr;/);
+  assert.match(rule(".today-pond"), /display: flex; flex-wrap: wrap;[\s\S]*padding: calc\(var\(--sp-4\) \+ var\(--nudge\)\) var\(--sp-4\) calc\(var\(--sp-4\) - var\(--nudge\)\)/);
+  assert.match(css, /\.today-pond-name > :is\(\[lang="te"\], \.en\) \{[^}]*white-space: nowrap;/);
+  // the conversation panel: 16 px all round, 12 px between its parts; the mic row on one centre line
+  assert.match(rule(".dock"), /gap: var\(--sp-3\);[\s\S]*padding: var\(--sp-4\) var\(--gutter\) calc\(var\(--sp-4\) \+ env\(safe-area-inset-bottom\)\);/);
+  assert.match(rule(".mic-row"), /align-items: center;/);
+  // screens: no 20 px step left
+  assert.match(rule(".screen"), /gap: var\(--sp-4\); padding: var\(--sp-4\) var\(--gutter\) var\(--sp-6\);/);
+});

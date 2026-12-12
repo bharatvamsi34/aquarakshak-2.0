@@ -26,9 +26,9 @@ test("1. the panel: the question, its buttons, then (Judge view) one 'Sample res
   const order = ['className={`current-q', "big-buttons", 'className="samples-open-btn"', 'className="mic-row"', 'className="type-row"'].map((x) => dock.indexOf(x));
   assert.ok(order.every((x) => x > 0), "all five are in the panel");
   assert.deepEqual([...order].sort((a, b) => a - b), order, "in this order");
-  // chips: at least 44 px tall, English, wrapping onto rows in the sheet, no sideways scrolling
-  assert.match(css, /\.judge-samples-list \{ display: flex; flex-wrap: wrap;/);
-  assert.match(css, /\.sample-answer \{\s*flex: 0 1 auto; max-width: 100%; min-height: var\(--tap\);/);
+  // options: one per row, full width, at least 44 px tall (one-line options all the same height), 8 px apart
+  assert.match(css, /\.judge-samples-list \{ display: flex; flex-direction: column; gap: var\(--sp-2\); \}/);
+  assert.match(css, /\.sample-answer \{\s*flex: none; width: 100%; max-width: 100%; min-height: var\(--tap\);/);
   assert.match(css, /\.sample-answer \.en \{ font-size: var\(--fs-body\); font-weight: 700;/);
 });
 
