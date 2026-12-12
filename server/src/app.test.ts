@@ -123,6 +123,23 @@ test("technician summary holds only this pond's reported and confirmed facts", a
   assert.equal((await vfetch(base + "/api/ponds/pond-1/technician-summary?session=1")).status, 404);
 });
 
+test("item 5: the same summary in Telugu for the farmer's view: headings and labels in Telugu, the same facts", async () => {
+  const s = await get<{ te: { title: string; sections: { heading: string; lines: string[] }[]; text: string; footer: string } }>("/api/ponds/pond-2/technician-summary");
+  const te = s.te;
+  assert.match(te.title, /^ఆక్వా రక్షక్ సారాంశం · రెండో చెరువు \(పడమర\) · /);
+  assert.deepEqual(te.sections.map((x) => x.heading.replace(/, .*/, "")), ["చెరువు", "రైతు చెప్పినవి", "కొలతలు (రైతు మీటర్ నుంచి చదివి చెప్పినవి)", "ఇటీవలి రికార్డులు", "టెక్నీషియన్ సలహా: రైతు గుర్తు చేసుకున్నది", "తెరిచి ఉన్న సమస్యలు"]);
+  assert.match(te.text, /రెండో చెరువు \(పడమర\), పంట రోజు 48 · నమూనా డేటా/);
+  assert.match(te.text, /రొయ్యలు మేత తినడం లేదు/);
+  assert.match(te.text, /ఆక్సిజన్: 2\.8 mg\/L · .* \(4 కంటే తక్కువ: ప్రమాదం\)/);
+  assert.match(te.text, /చివరి మేత: 24 కేజీలు \(రైతు నిర్ధారించారు\)/);
+  assert.match(te.text, /ఎప్పటి నుంచి: “రెండు రోజుల నుంచి”/);
+  assert.match(te.text, /రోగ నిర్ధారణ లేదు\./);
+  // no English word: only the unit mg/L, and the farmer's own words in quotes, keep Latin letters
+  const latin = te.text.replace(/“[^”]*”/g, "").replace(/mg\/L/g, "").match(/[A-Za-z]+/g);
+  assert.equal(latin, null, String(latin));
+  assert.ok(!te.text.includes("Pond 1") && !te.text.includes("ఒకటో చెరువు"));
+});
+
 test("follow-up appends to the same pond and closes the concern when feeding improved and DO is not low", async () => {
   const [c] = (await get<Array<{ id: number; pondId: string }>>("/api/followups")).filter((x) => x.pondId === "pond-2");
   const res = await postRaw(`/api/concerns/${c.id}/followups`, {

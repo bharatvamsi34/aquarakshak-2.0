@@ -238,13 +238,14 @@ test("first start after the change: the old shared tables are dropped and visito
 test("the technician summary is shared as plain text, never as a link (a link would open another visitor's farm)", async () => {
   const s = await start();
   await s.post(A, "/api/ponds/pond-2/sessions", reading(2.8));
-  const sum = await s.get<{ text: string }>(A, "/api/ponds/pond-2/technician-summary");
+  const sum = await s.get<{ text: string; te: { text: string } }>(A, "/api/ponds/pond-2/technician-summary");
   assert.match(sum.text, /Oxygen \(DO\): 2\.8 mg\/L/, "the facts are in the text itself");
   assert.doesNotMatch(sum.text, /localhost|onrender|\/api\/|visitor|#\//i, "no link back into the app");
+  assert.doesNotMatch(sum.te.text, /localhost|onrender|\/api\/|visitor|#\//i, "nor in the Telugu text the farmer shares");
   const screen = readFileSync(join(import.meta.dirname, "..", "..", "web", "src", "screens", "Summary.tsx"), "utf8");
-  assert.match(screen, /navigator\.share\(\{ title: s\.title, text: s\.text \}\)/);
+  assert.match(screen, /navigator\.share\(\{ title: shown!\.title, text: shown!\.text \}\)/);
   assert.doesNotMatch(screen, /url\s*:/, "no url passed to the share sheet");
-  assert.match(screen, /clipboard\.writeText\(s\.text\)/);
+  assert.match(screen, /clipboard\.writeText\(shown!\.text\)/);
   s.stop();
 });
 

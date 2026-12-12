@@ -77,7 +77,7 @@ test("summary: the message first, then Share and Copy at the bottom; a loading s
   const src = read("./Summary.tsx");
   assert.ok(src.indexOf('<article className={`summary-card') < src.indexOf('className="summary-actions"'), "the message comes before the buttons");
   assert.doesNotMatch(src, /<details/, "not folded away");
-  assert.match(src, /పంపే సందేశం \(ఇంగ్లీషులో\)/, "the label says the message is in English");
+  assert.match(src, /<span className="te" lang="te">పంపే సందేశం<\/span>/, "the label (the farmer's view shows the message in Telugu: item 5)");
   assert.match(src, /<div className="summary-loading" role="status" aria-busy="true">/);
   assert.match(src, /<BackButton te="వెనక్కి" en="Back" onClick=\{onBack\} \/>/);
 });

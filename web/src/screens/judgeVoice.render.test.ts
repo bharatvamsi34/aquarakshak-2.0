@@ -87,3 +87,13 @@ test("3. the samples are called 'Sample responses' everywhere: no 'Sample answer
   ];
   for (const f of files) assert.doesNotMatch(readFileSync(f, "utf8"), /sample answer/i, String(f));
 });
+
+test("item 5: the summary screen shows the Telugu summary in the farmer's view and the English one in Judge view; it shares what it shows", () => {
+  const summary = readFileSync(new URL("./Summary.tsx", import.meta.url), "utf8");
+  assert.match(summary, /const shown = s \? \(judge \? \{ title: s\.title, sections: s\.sections, text: s\.text \} : s\.te\) : null;/);
+  assert.match(summary, /<h3>\{shown\.title\}<\/h3>\s*\{shown\.sections\.map/);
+  assert.match(summary, /navigator\.clipboard\.writeText\(shown!\.text\)/);
+  assert.match(summary, /navigator\.share\(\{ title: shown!\.title, text: shown!\.text \}\)/);
+  assert.match(summary, /\{judge \? "No diagnosis\. Guidance is demonstrative until reviewed by a qualified expert\." : s\.te\.footer\}/);
+  assert.doesNotMatch(summary, /ఇంగ్లీషులో/, "the label no longer says the message is in English");
+});

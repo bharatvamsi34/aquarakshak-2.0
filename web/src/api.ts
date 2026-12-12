@@ -21,6 +21,8 @@ export interface TechnicianSummary {
   sections: { heading: string; lines: string[] }[];
   text: string;
   hasLowDo: boolean;
+  /** The same summary in Telugu, for the farmer's view (Judge view shows the English). */
+  te: { title: string; sections: { heading: string; lines: string[] }[]; text: string; footer: string };
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {

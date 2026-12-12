@@ -1,11 +1,16 @@
 import { useEffect, useState } from "react";
 import { api, type TechnicianSummary } from "../api.ts";
 import { BackButton } from "../components/BackButton.tsx";
+import { useJudge } from "../judge.ts";
 
 export function Summary({ pondId, diaryId, onBack }: { pondId: string; diaryId: number | null; onBack: () => void }) {
   const [s, setS] = useState<TechnicianSummary | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // The farmer's view: the summary in Telugu, headings included, and that is what is copied or shared.
+  // Judge view: the English summary, as before (finale, item 5).
+  const judge = useJudge();
+  const shown = s ? (judge ? { title: s.title, sections: s.sections, text: s.text } : s.te) : null;
 
   useEffect(() => {
     api.summary(pondId, diaryId).then(setS, (e: Error) => setErr(e.message));
@@ -14,10 +19,10 @@ export function Summary({ pondId, diaryId, onBack }: { pondId: string; diaryId: 
   const copy = async () => {
     if (!s) return;
     try {
-      await navigator.clipboard.writeText(s.text);
+      await navigator.clipboard.writeText(shown!.text);
     } catch {
       const ta = document.createElement("textarea");
-      ta.value = s.text;
+      ta.value = shown!.text;
       document.body.appendChild(ta);
       ta.select();
       document.execCommand("copy");
@@ -31,7 +36,7 @@ export function Summary({ pondId, diaryId, onBack }: { pondId: string; diaryId: 
     if (!s) return;
     if (navigator.share) {
       try {
-        await navigator.share({ title: s.title, text: s.text });
+        await navigator.share({ title: shown!.title, text: shown!.text });
         return;
       } catch {
         /* cancelled: fall through to copy */
@@ -61,16 +66,16 @@ export function Summary({ pondId, diaryId, onBack }: { pondId: string; diaryId: 
           <span className="sk sk-line w40" />
         </div>
       )}
-      {s && (
+      {s && shown && (
         <>
-          {/* The summary first: the message itself, in English for the technician; then how to send it */}
+          {/* The summary first: the message itself (Telugu for the farmer, English in Judge view); then how to send it */}
           <p className="summary-label te-pair">
-            <span className="te" lang="te">పంపే సందేశం (ఇంగ్లీషులో)</span>
+            <span className="te" lang="te">పంపే సందేశం</span>
             <span className="en">The message the technician receives</span>
           </p>
-          <article className={`summary-card ${s.hasLowDo ? "low" : ""}`}>
-            <h3>{s.title}</h3>
-            {s.sections.map((sec) => (
+          <article className={`summary-card ${s.hasLowDo ? "low" : ""}`} lang={judge ? "en" : "te"}>
+            <h3>{shown.title}</h3>
+            {shown.sections.map((sec) => (
               <section key={sec.heading}>
                 <h4>{sec.heading}</h4>
                 <ul>
@@ -80,7 +85,7 @@ export function Summary({ pondId, diaryId, onBack }: { pondId: string; diaryId: 
                 </ul>
               </section>
             ))}
-            <p>No diagnosis. Guidance is demonstrative until reviewed by a qualified expert.</p>
+            <p>{judge ? "No diagnosis. Guidance is demonstrative until reviewed by a qualified expert." : s.te.footer}</p>
           </article>
           <div className="summary-actions">
             <button type="button" className="primary-btn" onClick={() => void share()}>

@@ -8,7 +8,7 @@ import { getPond, openConcerns, readingsFor, toConcern } from "./repo.ts";
 import { SYMPTOMS } from "../../shared/nlu/lexicon.ts";
 import { sinceEnglish } from "../../shared/nlu/understand.ts";
 import type { ConfirmedReading } from "../../shared/engine/guidance.ts";
-import { PARAM_EN } from "../../shared/speech/lines.ts";
+import { PARAM_EN, paramTe } from "../../shared/speech/lines.ts";
 import { assess } from "../../shared/engine/guidance.ts";
 import { techSteps } from "./records.ts";
 
@@ -19,6 +19,48 @@ const when = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: TZ });
 const day = (date: string) => new Date(date + "T06:30:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: TZ });
 const unitShow = (u: string) => (u === "pH" ? "" : ` ${u}`);
+// The same, in Telugu (finale, item 5): the farmer's view shows the summary in Telugu; Judge view in English.
+const whenTe = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString("te-IN", { day: "numeric", month: "long", timeZone: TZ })}, ${d.toLocaleTimeString("te-IN", { hour: "numeric", minute: "2-digit", dayPeriod: "short", timeZone: TZ })}`;
+};
+const dayTe = (date: string) => new Date(date + "T06:30:00Z").toLocaleDateString("te-IN", { day: "numeric", month: "long", timeZone: TZ });
+
+/** Every fixed Telugu phrase of the summary, in one place, so each can be checked. */
+export const SUMMARY_TE = {
+  title: "ఆక్వా రక్షక్ సారాంశం",
+  pond: "చెరువు",
+  cropDay: "పంట రోజు",
+  sampleData: "నమూనా డేటా",
+  sample: "నమూనా",
+  reported: "రైతు చెప్పినవి",
+  farmerWords: "రైతు మాటల్లో",
+  since: "ఎప్పటి నుంచి",
+  lastFeed: "చివరి మేత",
+  kg: "కేజీలు",
+  farmerConfirmed: "రైతు నిర్ధారించారు",
+  tested: "ఫోన్‌కు ముందు నీటిని పరీక్షించారా",
+  yes: "అవును",
+  no: "లేదు",
+  nothingReported: "ఏమీ చెప్పలేదు.",
+  readings: "కొలతలు (రైతు మీటర్ నుంచి చదివి చెప్పినవి)",
+  belowFour: "4 కంటే తక్కువ: ప్రమాదం",
+  noReading: "కొలత తీసుకోలేదు.",
+  history: "ఇటీవలి రికార్డులు",
+  feed: "మేత",
+  fromMeter: "రైతు చెప్పింది, మీటర్ నుంచి చదివి",
+  earlierConcern: "ముందటి సమస్య",
+  closed: "ముగిసింది",
+  noRecords: "రికార్డులు లేవు.",
+  techAdvice: "టెక్నీషియన్ సలహా: రైతు గుర్తు చేసుకున్నది, నిర్ధారించలేదు",
+  medicine: "మందు/మోతాదు: టెక్నీషియన్‌తో మళ్ళీ నిర్ధారించుకోండి",
+  done: "చేశారు",
+  toDo: "చేయాలి",
+  open: "తెరిచి ఉన్న సమస్యలు",
+  none: "ఏమీ లేవు.",
+  footer: "రైతు చెప్పిన విషయాలు, రైతు మీటర్ నుంచి చదివి చెప్పిన కొలతలు మాత్రమే. రోగ నిర్ధారణ లేదు. నిపుణులు సమీక్షించే వరకు ఈ సూచనలు ప్రదర్శన కోసం మాత్రమే.",
+} as const;
+export const SUMMARY_FOOTER_EN = "Facts as reported by the farmer, and readings told by the farmer, read from the meter. No diagnosis. Guidance is demonstrative until reviewed by a qualified expert.";
 
 interface SessionPayloadStored {
   report: { text: string; symptoms: string[] } | null;
@@ -35,6 +77,8 @@ export interface TechnicianSummary {
   sections: { heading: string; lines: string[] }[];
   text: string;
   hasLowDo: boolean;
+  /** The same summary in Telugu, for the farmer's view (Judge view shows the English). */
+  te: { title: string; sections: { heading: string; lines: string[] }[]; text: string; footer: string };
 }
 
 export function technicianSummary(db: Db, v: string, clock: Clock, pondId: string, diaryId: number | null): TechnicianSummary {
@@ -51,10 +95,13 @@ export function technicianSummary(db: Db, v: string, clock: Clock, pondId: strin
   const s = row ? (JSON.parse(row.payload) as SessionPayloadStored) : null;
 
   const sections: TechnicianSummary["sections"] = [];
+  const te: TechnicianSummary["sections"] = [];
+  const T = SUMMARY_TE;
   sections.push({
     heading: "Pond",
     lines: [`${pond.nameEn} (${pond.nameTe}), crop day ${pond.cropDay}${pond.isSample ? " · SAMPLE DATA" : ""}`],
   });
+  te.push({ heading: T.pond, lines: [`${pond.nameTe}, ${T.cropDay} ${pond.cropDay}${pond.isSample ? ` · ${T.sampleData}` : ""}`] });
 
   if (s) {
     const reported: string[] = [];
@@ -74,6 +121,23 @@ export function technicianSummary(db: Db, v: string, clock: Clock, pondId: strin
         ? s.readings.map((r) => `${PARAM_EN[r.param]}: ${r.value}${unitShow(r.unit)} at ${when(r.takenAt)}${isLowDo(r) ? " (below 4 mg/L, MPEDA BMP)" : ""}`)
         : ["No reading taken."],
     });
+
+    const saidTe: string[] = [];
+    for (const code of s.report?.symptoms ?? []) {
+      const sym = SYMPTOMS.find((x) => x.code === code);
+      if (sym) saidTe.push(sym.te);
+    }
+    if (s.report?.text) saidTe.push(`${T.farmerWords}: “${s.report.text}”`);
+    if (s.since?.text) saidTe.push(`${T.since}: “${s.since.text}”`);
+    if (s.feed) saidTe.push(s.feed.kg !== null ? `${T.lastFeed}: ${s.feed.kg} ${T.kg} (${T.farmerConfirmed})` : `${T.lastFeed}: ${s.feed.text}`);
+    if (s.tested !== null) saidTe.push(`${T.tested}: ${s.tested ? T.yes : T.no}`);
+    te.push({ heading: `${T.reported}, ${whenTe(row!.at)}`, lines: saidTe.length ? saidTe : [T.nothingReported] });
+    te.push({
+      heading: T.readings,
+      lines: s.readings.length
+        ? s.readings.map((r) => `${paramTe(r.param)}: ${r.value}${unitShow(r.unit)} · ${whenTe(r.takenAt)}${isLowDo(r) ? ` (${T.belowFour})` : ""}`)
+        : [T.noReading],
+    });
   }
 
   // Recent recorded history: last three days of feed and DO before today.
@@ -89,6 +153,12 @@ export function technicianSummary(db: Db, v: string, clock: Clock, pondId: strin
   const closed = db.prepare("SELECT * FROM concerns WHERE visitor_id = ? AND pond_id = ? AND status = 'closed' ORDER BY opened_at DESC LIMIT 2").all(v, pondId).map((r) => toConcern(r as Record<string, unknown>));
   history.push(...closed.map((c) => `Earlier concern ${when(c.openedAt)} (closed): ${c.summaryEn}`));
   sections.push({ heading: "Recent history", lines: history.length ? history : ["No records."] });
+  const historyTe = [
+    ...feeds.map((f) => `${T.feed} ${dayTe(f.date)}: ${f.qty_kg} ${T.kg}${f.is_sample ? ` (${T.sample})` : ""}`),
+    ...recentDo.map((r) => `${paramTe("do")} ${whenTe(r.takenAt)}: ${r.value}${unitShow(r.unit)}${r.isSample ? ` (${T.sample})` : r.source === "farmer" ? ` (${T.fromMeter})` : ""}`),
+    ...closed.map((c) => `${T.earlierConcern} ${whenTe(c.openedAt)} (${T.closed}): ${c.summaryTe}`),
+  ];
+  te.push({ heading: T.history, lines: historyTe.length ? historyTe : [T.noRecords] });
 
   const steps = techSteps(db, v, pondId);
   if (steps.length) {
@@ -96,14 +166,22 @@ export function technicianSummary(db: Db, v: string, clock: Clock, pondId: strin
       heading: "Farmer's recollection of the technician's advice (not verified)",
       lines: steps.map((t) => `${when(t.at)}: “${t.text}”${t.kind === "medicine" ? " [medicine/dose: confirm again with technician]" : t.done ? " [done]" : " [to do]"}`),
     });
+    te.push({
+      heading: T.techAdvice,
+      lines: steps.map((t) => `${whenTe(t.at)}: “${t.text}” [${t.kind === "medicine" ? T.medicine : t.done ? T.done : T.toDo}]`),
+    });
   }
 
   const open = openConcerns(db, v).filter((c) => c.pondId === pondId);
   sections.push({ heading: "Open concerns", lines: open.length ? open.map((c) => `${when(c.openedAt)}: ${c.summaryEn}`) : ["None."] });
+  te.push({ heading: T.open, lines: open.length ? open.map((c) => `${whenTe(c.openedAt)}: ${c.summaryTe}`) : [T.none] });
 
   const title = `AquaRakshak summary · ${pond.nameEn} · ${when(clock.nowIso())}`;
-  const footer = "Facts as reported by the farmer, and readings told by the farmer, read from the meter. No diagnosis. Guidance is demonstrative until reviewed by a qualified expert.";
-  const text = [title, "", ...sections.flatMap((sec) => [`${sec.heading}:`, ...sec.lines.map((l) => `• ${l}`), ""]), footer].join("\n");
+  const footer = SUMMARY_FOOTER_EN;
+  const asText = (t: string, secs: TechnicianSummary["sections"], foot: string) =>
+    [t, "", ...secs.flatMap((sec) => [`${sec.heading}:`, ...sec.lines.map((l) => `• ${l}`), ""]), foot].join("\n");
+  const text = asText(title, sections, footer);
+  const titleTe = `${T.title} · ${pond.nameTe} · ${whenTe(clock.nowIso())}`;
   const hasLowDo = !!s?.readings.some(isLowDo);
-  return { pondId, title, sections, text, hasLowDo };
+  return { pondId, title, sections, text, hasLowDo, te: { title: titleTe, sections: te, text: asText(titleTe, te, T.footer), footer: T.footer } };
 }
