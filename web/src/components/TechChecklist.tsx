@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, type TechStep } from "../api.ts";
-import { MEDICINE_FLAG, TECH_LABEL } from "../../../shared/engine/aftercall.ts";
+import { MEANING_LABEL, MEDICINE_FLAG, TECH_LABEL } from "../../../shared/engine/aftercall.ts";
 import { AlertIcon, CheckIcon } from "./Icons.tsx";
 
 /** The technician's steps for one pond: ordinary actions as a checklist, medicine/dose items flagged apart. */
@@ -39,6 +39,11 @@ export function TechChecklist({ pondId, refreshKey = 0 }: { pondId: string; refr
               <span className="te-pair">
                 <span className="te farmer-words" lang="te">“{s.text}”</span>
                 <span className="en">technician's step, in the farmer's own words</span>
+                {s.meaningEn && (
+                  <span className="en meaning">
+                    <span className="meaning-label">{MEANING_LABEL}:</span> {s.meaningEn}
+                  </span>
+                )}
               </span>
             </li>
           ))}
@@ -51,6 +56,11 @@ export function TechChecklist({ pondId, refreshKey = 0 }: { pondId: string; refr
               <span className="te-pair">
                 <span className="te farmer-words" lang="te">“{s.text}”</span>
                 <span className="en">technician's step, in the farmer's own words</span>
+                {s.meaningEn && (
+                  <span className="en meaning">
+                    <span className="meaning-label">{MEANING_LABEL}:</span> {s.meaningEn}
+                  </span>
+                )}
               </span>
               <span className="flag">
                 <AlertIcon size={16} /> <span lang="te">{MEDICINE_FLAG.te}</span> <span className="en">{MEDICINE_FLAG.en}. Stored in the farmer's exact words; not a checklist step.</span>

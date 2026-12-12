@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { MEANING_LABEL } from "../../../shared/engine/aftercall.ts";
 import type { ChecklistItem, Mode, Reply, Step } from "../../../shared/engine/conversation.ts";
 import { TURN_RULE_EN, type CheckedTurn, type TurnRule } from "../../../shared/brain/turn.ts";
 import type { Concern, PondOverview } from "../../../shared/types.ts";
@@ -474,12 +475,22 @@ export function usedAnswer(t: Turn, next: Turn | undefined): boolean {
   return t.who === "farmer" && t.gloss === NOT_UNDERSTOOD && next?.who === "app" && next.lines.length > 0 && !next.lines.some((l) => ASKED_AGAIN.has(l.id));
 }
 
+/** Judge view only: the hand-written English meaning of a demo-data technician step, under the Telugu words. */
+export function Meaning({ en }: { en: string }) {
+  return (
+    <span className="en meaning">
+      <span className="meaning-label">{MEANING_LABEL}:</span> {en}
+    </span>
+  );
+}
+
 /** A line of the chat: the Telugu that is spoken and its English (Judge view: English first, the Telugu small under it). */
 function LineView({ l, judge }: { l: Line; judge: boolean }) {
   return (
     <p className={`line ${l.tone ?? ""}`}>
       <span lang="te">{l.te}</span>
       <span className="en">{l.en}</span>
+      {l.meaning && <Meaning en={l.meaning.en} />}
       <RewordMark l={l} judge={judge} />
     </p>
   );

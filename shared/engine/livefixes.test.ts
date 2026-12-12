@@ -246,3 +246,50 @@ test("fix 3 (the bug): 'not been eating properly for two days' is saved and show
     assert.equal(line?.en, "Since 2 days");
   }
 });
+
+// ---------- fix 4: the English meaning of the demo data's technician steps ----------
+
+import { recallIncident, recordLine } from "../brain/memory.ts";
+import { sampleMeaning, SAMPLE_TECH_MEANING } from "./aftercall.ts";
+
+const STEPS = [
+  { text: "రాత్రంతా ఏరేటర్లు నడపండి", kind: "action" as const, meaningEn: "Run the aerators all night" },
+  { text: "రెండు రోజులు మేత సగం తగ్గించండి", kind: "action" as const, meaningEn: "Cut the feed by half for two days" },
+  { text: "ఎకరానికి 2 లీటర్లు మందు చల్లండి", kind: "medicine" as const, meaningEn: "Spray 2 litres of medicine per acre" },
+];
+const INC = { id: 1, pondId: "pond-2", openedAt: "2026-10-30T05:00:00.000Z", summaryTe: "", summaryEn: "", helped: true, steps: STEPS };
+const P2 = { nameEn: "Pond 2 West", nameTe: "రెండో చెరువు (పడమర)" } as never;
+
+test("fix 4: the hand-written meanings are exactly the three asked for, and only for sample steps", () => {
+  assert.deepEqual(Object.values(SAMPLE_TECH_MEANING), ["Run the aerators all night", "Cut the feed by half for two days", "Spray 2 litres of medicine per acre"]);
+  assert.equal(sampleMeaning("రాత్రంతా ఏరేటర్లు నడపండి", true), "Run the aerators all night");
+  assert.equal(sampleMeaning("రాత్రంతా ఏరేటర్లు నడపండి", false), null, "a step saved live is never translated");
+});
+
+test("fix 4: the recall shows each sample step's meaning; only the two non-medicine ones are spoken; the Telugu is unchanged", () => {
+  const lines = recallIncident(INC, P2, "pond-2", TODAY);
+  const steps = lines.filter((l) => l.id === "incident_step" || l.id === "incident_medicine");
+  assert.deepEqual(steps.map((l) => l.meaning), [
+    { en: "Run the aerators all night", speak: true },
+    { en: "Cut the feed by half for two days", speak: true },
+    { en: "Spray 2 litres of medicine per acre", speak: false },
+  ]);
+  assert.deepEqual(steps.map((l) => l.te), STEPS.map((s, i) => (i === 2 ? `“${s.text}”. టెక్నీషియన్‌తో మళ్ళీ నిర్ధారించుకోండి.` : `“${s.text}”`)));
+  assert.equal(steps[2].id, "incident_medicine", "the medicine step stays flagged");
+  // for another pond, the medicine step is never read out, nor its meaning
+  const other = recallIncident(INC, P2, "pond-1", TODAY);
+  assert.ok(!other.some((l) => l.meaning?.en.includes("medicine") || l.te.includes("మందు చల్లండి")));
+  assert.equal(other.filter((l) => l.meaning).length, 2);
+  // steps saved live: no meaning
+  const live = recallIncident({ ...INC, steps: STEPS.map((s) => ({ ...s, meaningEn: null })) }, P2, "pond-2", TODAY);
+  assert.ok(!live.some((l) => l.meaning));
+});
+
+test("fix 4: Ask about my ponds reads a sample step with its meaning; a medicine step's meaning is never spoken", () => {
+  const a = recordLine({ id: "t:1", pondId: "pond-2", at: "2026-10-30T13:30:00.000Z", kind: "tech", text: STEPS[0].text, medicine: false, meaningEn: STEPS[0].meaningEn }, TODAY);
+  assert.deepEqual(a.meaning, { en: "Run the aerators all night", speak: true });
+  const m = recordLine({ id: "t:3", pondId: "pond-2", at: "2026-10-30T13:30:00.000Z", kind: "tech", text: STEPS[2].text, medicine: true, meaningEn: STEPS[2].meaningEn }, TODAY);
+  assert.deepEqual(m.meaning, { en: "Spray 2 litres of medicine per acre", speak: false });
+  const l = recordLine({ id: "t:4", pondId: "pond-2", at: "2026-10-30T13:30:00.000Z", kind: "tech", text: "రేపు నీళ్లు మార్చండి", medicine: false }, TODAY);
+  assert.equal(l.meaning, undefined);
+});

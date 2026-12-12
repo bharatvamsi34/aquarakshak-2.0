@@ -19,6 +19,11 @@ export interface Line {
   tone?: "urgent" | "ok" | "info";
   /** Set only on a line the AI brain reworded (stage three): the fixed line it replaced. */
   reworded?: { fromId: string; fromTe: string; fromEn: string };
+  /**
+   * The hand-written English meaning of a demo-data technician step (never the AI's, never a step saved live):
+   * shown in Judge view under the Telugu words; spoken by the English voice only when `speak` (not a medicine step).
+   */
+  meaning?: { en: string; speak: boolean };
 }
 
 /** Every recordable clip: id → Telugu text. Filled as the module loads. */

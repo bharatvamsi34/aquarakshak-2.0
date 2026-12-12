@@ -4,6 +4,7 @@
 import type { Db } from "./db.ts";
 import { daysBetween } from "./clock.ts";
 import type { Concern, DiaryItem, FeedLog, Pond, PondOverview, Reading } from "../../shared/types.ts";
+import { sampleMeaning } from "../../shared/engine/aftercall.ts";
 
 type Row = Record<string, unknown>;
 
@@ -137,7 +138,7 @@ export function diaryFor(db: Db, v: string, pondId: string): DiaryItem[] {
       kind: "technician",
       pondId,
       isSample: t.is_sample === 1,
-      data: { id: Number(t.id), text: String(t.text), kind: String(t.kind), done: t.done === 1, doneAt: t.done_at == null ? null : String(t.done_at) },
+      data: { id: Number(t.id), text: String(t.text), kind: String(t.kind), done: t.done === 1, doneAt: t.done_at == null ? null : String(t.done_at), meaningEn: sampleMeaning(String(t.text), t.is_sample === 1) },
     });
   }
   // A follow-up belongs to the concern it checked on: link both ways, with both dates.

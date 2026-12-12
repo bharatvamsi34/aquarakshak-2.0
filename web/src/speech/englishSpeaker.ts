@@ -23,7 +23,8 @@ export function englishVoice(): SpeechSynthesisVoice | null {
 
 /** The English to speak for a line: code's own English, said the way a voice reads it best. */
 export function spokenEnglish(l: Line): string {
-  const en = l.reworded ? l.reworded.fromEn : l.en;
+  // a demo-data step's hand-written meaning is spoken in place of "(see Telugu)"; a medicine step's never is
+  const en = l.meaning?.speak ? `${l.en.replace(/\s*\(see Telugu\)\.?\s*$/, "")}: ${l.meaning.en}.` : l.reworded ? l.reworded.fromEn : l.en;
   return en
     .replace(/[ఀ-౿‌‍]+/g, " ") // the Telugu words shown in brackets ("say 'yes' (అవును)")
     .replace(/\(\s*\)|\(\s*['"‘’“”]?\s*['"‘’“”]?\s*\)/g, " ")

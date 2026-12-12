@@ -84,7 +84,7 @@ test("recall: the model's id comes back as this farmer's full incident, with the
     const r = await s.json<{ incident: Incident }>(A, "/api/brain/recall", { pondId: "pond-1", text: "ఒకటో చెరువులో రొయ్యలు మేత తినడం లేదు", symptoms: ["off_feed"] });
     assert.equal(r.incident.id, id);
     assert.equal(r.incident.pondId, "pond-2");
-    assert.deepEqual(r.incident.steps, [{ text: "రాత్రంతా ఏరేటర్లు నడపండి", kind: "action" }, { text: MEDICINE, kind: "medicine" }]);
+    assert.deepEqual(r.incident.steps, [{ text: "రాత్రంతా ఏరేటర్లు నడపండి", kind: "action", meaningEn: null }, { text: MEDICINE, kind: "medicine", meaningEn: null }], "saved live: no English meaning");
     assert.equal(r.incident.helped, null);
     // the model saw ids, ponds, dates and English summaries: never the technician's words
     const sent = m.seen[0].system + m.seen[0].user;

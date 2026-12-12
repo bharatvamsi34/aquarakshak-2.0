@@ -5,6 +5,7 @@
 
 import type { Db } from "../db.ts";
 import type { Param, Pond, Unit } from "../../../shared/types.ts";
+import { sampleMeaning } from "../../../shared/engine/aftercall.ts";
 import type { AskRecord, AskResult, Incident } from "../../../shared/brain/memory.ts";
 import { BrainError, withTimeout, type BrainClient } from "./client.ts";
 
@@ -33,7 +34,7 @@ async function ask(client: BrainClient, system: string, user: string, schema: { 
 /** This visitor's past incidents that have technician steps, on any of their ponds, newest first. */
 export function incidentCandidates(db: Db, v: string): Incident[] {
   const rows = db.prepare("SELECT * FROM concerns WHERE visitor_id = ? ORDER BY opened_at DESC, id DESC LIMIT 50").all(v) as Row[];
-  const steps = db.prepare("SELECT text, kind FROM tech_steps WHERE visitor_id = ? AND concern_id = ? ORDER BY at, id");
+  const steps = db.prepare("SELECT text, kind, is_sample FROM tech_steps WHERE visitor_id = ? AND concern_id = ? ORDER BY at, id");
   return rows
     .map((r) => ({
       id: Number(r.id),
@@ -42,7 +43,9 @@ export function incidentCandidates(db: Db, v: string): Incident[] {
       summaryTe: String(r.summary_te),
       summaryEn: String(r.summary_en),
       helped: r.helped == null ? null : r.helped === 1,
-      steps: (steps.all(v, Number(r.id)) as Row[]).map((s) => ({ text: String(s.text), kind: s.kind === "medicine" ? ("medicine" as const) : ("action" as const) })),
+      steps: (steps.all(v, Number(r.id)) as Row[]).map((s) => ({
+        text: String(s.text), kind: s.kind === "medicine" ? ("medicine" as const) : ("action" as const), meaningEn: sampleMeaning(String(s.text), s.is_sample === 1),
+      })),
     }))
     .filter((i) => i.steps.length > 0);
 }
@@ -98,7 +101,7 @@ export function askCandidates(db: Db, v: string, ponds: Pond[]): Map<string, Ask
       out.set(`c:${r.id}`, { id: `c:${r.id}`, pondId: p.id, at: String(r.opened_at), kind: "concern", summaryTe: String(r.summary_te), summaryEn: String(r.summary_en) });
     }
     for (const r of q("SELECT * FROM tech_steps WHERE visitor_id = ? AND pond_id = ? ORDER BY at DESC, id DESC LIMIT ?", LIMITS.tech)) {
-      out.set(`t:${r.id}`, { id: `t:${r.id}`, pondId: p.id, at: String(r.at), kind: "tech", text: String(r.text), medicine: r.kind === "medicine" });
+      out.set(`t:${r.id}`, { id: `t:${r.id}`, pondId: p.id, at: String(r.at), kind: "tech", text: String(r.text), medicine: r.kind === "medicine", meaningEn: sampleMeaning(String(r.text), r.is_sample === 1) });
     }
   }
   return out;

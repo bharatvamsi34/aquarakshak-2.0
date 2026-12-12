@@ -24,7 +24,8 @@ export interface Incident {
   summaryTe: string;
   summaryEn: string;
   helped: boolean | null;
-  steps: { text: string; kind: "action" | "medicine" }[];
+  /** meaningEn: the hand-written English meaning of a demo-data step (Judge view); never for a step saved live. */
+  steps: { text: string; kind: "action" | "medicine"; meaningEn?: string | null }[];
 }
 
 /** One diary record the model pointed at, resolved by the server from this visitor's own records. */
@@ -32,7 +33,7 @@ export type AskRecord = { id: string; pondId: string; at: string } & (
   | { kind: "reading"; param: Param; value: number; unit: Unit }
   | { kind: "feed"; qtyKg: number }
   | { kind: "concern"; summaryTe: string; summaryEn: string }
-  | { kind: "tech"; text: string; medicine: boolean }
+  | { kind: "tech"; text: string; medicine: boolean; meaningEn?: string | null }
 );
 
 export interface AskResult {
@@ -60,6 +61,9 @@ export const M = {
 
 const quote = (text: string): Part => ({ te: `“${text}”` });
 
+/** A demo-data step's hand-written English meaning, for Judge view; a medicine step's is shown, never spoken. */
+const withMeaning = (l: Line, en: string | null | undefined, speak: boolean): Line => (en ? { ...l, meaning: { en, speak } } : l);
+
 /** "Pond 2 records have nothing on this." */
 function noRecord(p: PondName): Line {
   return composed("ask_no_record", `${p.nameEn}: the records have nothing on this.`, [pondPart(p), { te: "రికార్డుల్లో దీని గురించి ఏమీ లేదు." }], `${p.nameTe}: రికార్డుల్లో దీని గురించి ఏమీ లేదు.`);
@@ -80,15 +84,15 @@ export function recordLine(r: AskRecord, today: string): Line {
       return composed("ask_concern", `${dayEn}: problem reported: ${r.summaryEn}`, [...day, { te: "సమస్య:" }, { te: r.summaryTe }], `${dayTe}: సమస్య: ${r.summaryTe}`);
     case "tech":
       if (r.medicine) {
-        return composed(
+        return withMeaning(composed(
           "ask_medicine",
           `${dayEn}: the technician's medicine step, in your words (see Telugu). ${MEDICINE_FLAG.en}.`,
           [...day, { te: "టెక్నీషియన్ చెప్పింది, మీ మాటల్లో:" }, quote(r.text), { te: `${MEDICINE_FLAG.te}.` }],
           `${dayTe}: టెక్నీషియన్ చెప్పింది, మీ మాటల్లో: “${r.text}”. ${MEDICINE_FLAG.te}.`,
           "info",
-        );
+        ), r.meaningEn, false);
       }
-      return composed("ask_tech", `${dayEn}: the technician's advice, in your words (see Telugu).`, [...day, { te: "టెక్నీషియన్ సూచన, మీ మాటల్లో:" }, quote(r.text)], `${dayTe}: టెక్నీషియన్ సూచన, మీ మాటల్లో: “${r.text}”`);
+      return withMeaning(composed("ask_tech", `${dayEn}: the technician's advice, in your words (see Telugu).`, [...day, { te: "టెక్నీషియన్ సూచన, మీ మాటల్లో:" }, quote(r.text)], `${dayTe}: టెక్నీషియన్ సూచన, మీ మాటల్లో: “${r.text}”`), r.meaningEn, true);
   }
 }
 
@@ -141,9 +145,9 @@ export function recallIncident(inc: Incident, incPond: PondName, nowPondId: stri
   inc.steps.forEach((st, i) => {
     if (st.kind === "medicine") {
       if (!samePond) return void (otherPondMedicine = true);
-      out.push(composed("incident_medicine", `Step ${i + 1}, a medicine step in your words (see Telugu). ${MEDICINE_FLAG.en}.`, [quote(st.text), { te: `${MEDICINE_FLAG.te}.` }], `“${st.text}”. ${MEDICINE_FLAG.te}.`, "info"));
+      out.push(withMeaning(composed("incident_medicine", `Step ${i + 1}, a medicine step in your words (see Telugu). ${MEDICINE_FLAG.en}.`, [quote(st.text), { te: `${MEDICINE_FLAG.te}.` }], `“${st.text}”. ${MEDICINE_FLAG.te}.`, "info"), st.meaningEn, false));
     } else {
-      out.push(composed("incident_step", `Step ${i + 1}, in your words (see Telugu).`, [quote(st.text)], `“${st.text}”`));
+      out.push(withMeaning(composed("incident_step", `Step ${i + 1}, in your words (see Telugu).`, [quote(st.text)], `“${st.text}”`), st.meaningEn, true));
     }
   });
   if (otherPondMedicine) {

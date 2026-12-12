@@ -6,7 +6,7 @@ import { api } from "../api.ts";
 import { dateEn, dateTe, timeEn, timeTe } from "../format.ts";
 import { isLaterDated, LaterDated } from "../components/LaterDated.tsx";
 import { TechChecklist } from "../components/TechChecklist.tsx";
-import { MEDICINE_FLAG, READING_SOURCE, TECH_LABEL } from "../../../shared/engine/aftercall.ts";
+import { MEDICINE_FLAG, READING_SOURCE, TECH_LABEL, MEANING_LABEL } from "../../../shared/engine/aftercall.ts";
 import { paramTe, shownUnit } from "../../../shared/speech/lines.ts";
 import type { Param } from "../../../shared/types.ts";
 import { BackButton } from "../components/BackButton.tsx";
@@ -251,6 +251,11 @@ export function Entry({ item, onSummary }: { item: DiaryItem; onSummary: (diaryI
           <span className="te" lang="te">{TECH_LABEL.te}:</span>
           <span className="en">{TECH_LABEL.en}:</span>
           <span className="farmer-words" lang="te">“{String(d.text)}”</span>
+          {typeof d.meaningEn === "string" && (
+            <span className="en meaning">
+              <span className="meaning-label">{MEANING_LABEL}:</span> {d.meaningEn}
+            </span>
+          )}
           {d.kind === "medicine" && (
             <>
               <span className="entry-flag" lang="te">

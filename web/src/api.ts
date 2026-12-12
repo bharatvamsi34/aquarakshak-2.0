@@ -11,6 +11,8 @@ export interface TechStep {
   kind: "action" | "medicine";
   done: boolean;
   doneAt: string | null;
+  /** The hand-written English meaning of a demo-data step (Judge view); null for a step saved live. */
+  meaningEn?: string | null;
 }
 
 export interface TechnicianSummary {

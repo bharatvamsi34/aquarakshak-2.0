@@ -28,3 +28,24 @@ export const TECH_LABEL = {
 /** How a reading entered in a conversation is described: the farmer read it from the meter and said it. */
 export const READING_SOURCE = { te: "రైతు చెప్పింది, మీటర్ నుంచి చదివి", en: "told by the farmer, read from the meter" } as const;
 export const MEDICINE_FLAG = { te: "టెక్నీషియన్‌తో మళ్ళీ నిర్ధారించుకోండి", en: "Confirm again with your technician" } as const;
+
+// ---------- Judge view: the English meaning of the demo data's technician steps ----------
+
+/**
+ * The English meaning of each technician step in the demo data, written by hand (never by the AI), for judges who
+ * cannot read Telugu (live testing, fix 4). Only sample steps get one: a step a visitor saves live is kept exactly
+ * as it was said, with no translation. The Telugu words stay the stored record.
+ */
+export const SAMPLE_TECH_MEANING: Readonly<Record<string, string>> = {
+  "రాత్రంతా ఏరేటర్లు నడపండి": "Run the aerators all night",
+  "రెండు రోజులు మేత సగం తగ్గించండి": "Cut the feed by half for two days",
+  "ఎకరానికి 2 లీటర్లు మందు చల్లండి": "Spray 2 litres of medicine per acre",
+};
+
+/** The label shown above a hand-written meaning in Judge view. */
+export const MEANING_LABEL = "English meaning, for judges";
+
+/** The hand-written English meaning of a demo-data step; null for any step a visitor saved. */
+export function sampleMeaning(text: string, isSample: boolean): string | null {
+  return isSample ? SAMPLE_TECH_MEANING[text.trim()] ?? null : null;
+}

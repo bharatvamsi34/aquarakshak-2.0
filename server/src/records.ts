@@ -9,7 +9,7 @@ import { buildGuidance, followupCloses, type ConfirmedReading, type Guidance } f
 import type { DailyPayload, FollowupPayload, SessionPayload } from "../../shared/engine/conversation.ts";
 import { SYMPTOMS } from "../../shared/nlu/lexicon.ts";
 import type { Line } from "../../shared/speech/lines.ts";
-import { classifyTechStep, type TechStepKind } from "../../shared/engine/aftercall.ts";
+import { classifyTechStep, sampleMeaning, type TechStepKind } from "../../shared/engine/aftercall.ts";
 
 const pair = (l: Line) => ({ te: l.te, en: l.en, tone: l.tone ?? null });
 
@@ -81,6 +81,8 @@ export interface TechStep {
   kind: TechStepKind;
   done: boolean;
   doneAt: string | null;
+  /** The hand-written English meaning of a demo-data step (Judge view); null for a step saved live. */
+  meaningEn: string | null;
 }
 
 const toTechStep = (r: Record<string, unknown>): TechStep => ({
@@ -91,6 +93,7 @@ const toTechStep = (r: Record<string, unknown>): TechStep => ({
   kind: r.kind as TechStepKind,
   done: r.done === 1,
   doneAt: r.done_at == null ? null : String(r.done_at),
+  meaningEn: sampleMeaning(String(r.text), r.is_sample === 1),
 });
 
 /** A technician instruction, in the farmer's words. The server classifies it itself; the client's view is not trusted. */

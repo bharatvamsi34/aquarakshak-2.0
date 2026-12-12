@@ -495,6 +495,9 @@ input { font: inherit; color: inherit; }
 .tick::after { content: ""; position: absolute; inset: -6px; }
 .checklist li.done .tick { background: var(--accent); }
 .farmer-words { font-size: var(--fs-body); font-weight: 600; color: var(--ink); }
+/* Judge view: the hand-written English meaning of a demo-data technician step, under the Telugu words */
+.en.meaning { display: block; margin-top: 2px; font-size: var(--fs-note); color: var(--ink); }
+.meaning-label { color: var(--muted); font-weight: 600; }
 .checklist .te-pair .en, .medicine-list .te-pair .en { font-size: var(--fs-note); color: var(--muted); }
 .medicine-list li {
   display: grid; gap: var(--sp-1); border-radius: var(--r-md); background: var(--warn-bg);
@@ -734,6 +737,8 @@ input { font: inherit; color: inherit; }
    ===================================================================================================== */
 .judge .line > .en { order: 1; font-size: var(--fs-body); color: var(--ink); }
 .judge .line > [lang="te"] { order: 2; font-size: var(--fs-note); color: var(--muted); font-weight: 400; }
+/* the hand-written English meaning of a demo-data technician step: under the Telugu words */
+.judge .line > .en.meaning { order: 2; font-size: var(--fs-body); color: var(--ink); }
 .judge .line > .reworded-mark { order: 3; }
 .judge .line.urgent > :is(.en, [lang="te"]), .judge .line.ok > :is(.en, [lang="te"]) { color: inherit; }
 .judge .line.urgent > [lang="te"] { color: #ffe3df; }
