@@ -278,3 +278,24 @@ test("pH and oxygen: the Telugu report asks for pH after oxygen too", () => {
   assert.ok(rs.some((r) => r.say.some((l) => l.id === "v2_q_ph")), "pH asked in Telugu");
   assert.match(te(last(rs)), /ఆక్సిజన్, పీహెచ్ రెండూ ఎంపెడా సూచించిన పరిధిలో ఉన్నాయి/);
 });
+
+test("pH and oxygen: prawns dying or at the edge → oxygen asked first; oxygen in range → pH is still asked once, later", () => {
+  for (const first of ["prawns in pond 2 are dying", "రెండో చెరువులో రొయ్యలు గట్టు దగ్గర ఉన్నాయి"]) {
+    const rs = drive(first, ["oxygen 5", "pH 8"]);
+    assert.match(en(rs[0]), /Please measure oxygen now/, `${first}: oxygen first`);
+    assert.equal(asks(rs, PH_Q), 1, `${first}: pH asked once`);
+    const end = last(rs);
+    assert.equal(end.session.step, "ask_save");
+    assert.ok(ids(end).includes("v2_both_in_range"), en(end));
+    // low oxygen in the same flow: the warning, and pH is not asked
+    const low = drive(first, ["oxygen 2.8"]);
+    assert.equal(last(low).session.v2?.verdict, "urgent");
+    assert.equal(asks(low, PH_Q), 0);
+  }
+});
+
+test("pH and oxygen: with no past-incident lookup (brain: false in the context), the other reading is asked the same way", () => {
+  const rs = drive("prawns in pond 2 are not eating", ["oxygen 5", "pH 8"], noAi);
+  assert.equal(asks(rs, PH_Q), 1);
+  assert.ok(ids(last(rs)).includes("v2_both_in_range"));
+});

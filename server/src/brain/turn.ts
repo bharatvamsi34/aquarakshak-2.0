@@ -10,6 +10,7 @@ import type { Param, Pond } from "../../../shared/types.ts";
 import type { AskRecord } from "../../../shared/brain/memory.ts";
 import { parseTurn, TURN_SCHEMA, type Turn } from "../../../shared/brain/turn.ts";
 import { SYMPTOMS } from "../../../shared/nlu/lexicon.ts";
+import { detectPond } from "../../../shared/nlu/understand.ts";
 import { askCandidates } from "./memory.ts";
 import { BrainError, withTimeout, type BrainClient } from "./client.ts";
 
@@ -127,8 +128,21 @@ export function questionRecords(db: Db, v: string, ponds: Pond[], today: string,
       .sort((a, b) => (a.at < b.at ? 1 : -1));
   }
   // otherwise the records the model pointed at, if they are this visitor's, on the ponds asked about
-  return q.recordIds.map((id) => all.get(id)).filter((r): r is AskRecord => !!r && (!mine.length || mine.includes(r.pondId)));
+  const picked = q.recordIds.map((id) => all.get(id)).filter((r): r is AskRecord => !!r && (!mine.length || mine.includes(r.pondId)));
+  if (picked.length || q.kind === "compare") return picked;
+  // "tell me about pond 1" and the model picked no records: that pond's newest records, chosen by code, so a pond
+  // with records never gets "nothing in the records" (live testing). The pond: the model's, else the farmer's words.
+  const said = detectPond(text, ponds);
+  const about = mine.length ? mine : said.kind === "one" ? [said.id] : [];
+  if (!about.length) return picked;
+  return [...all.values()]
+    .filter((r) => about.includes(r.pondId) && ymd(r.at) <= today)
+    .sort((a, b) => (a.at < b.at ? 1 : -1))
+    .slice(0, NEWEST_FALLBACK);
 }
+
+/** How many of a pond's newest records are sent when the model picked none (the answer shows the newest few). */
+export const NEWEST_FALLBACK = 10;
 
 /** Ask the model about one farmer answer; returns its facts in our own shape, or throws BrainError. */
 export async function readTurn(client: BrainClient, db: Db, v: string, ponds: Pond[], today: string, input: TurnInput, timeoutMs: number): Promise<{ turn: Turn; records: AskRecord[] }> {

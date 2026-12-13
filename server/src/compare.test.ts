@@ -38,3 +38,24 @@ test("fix 6: a comparison with nothing named fetches both ponds' oxygen readings
   const ph = questionRecords(db, TEST_VISITOR, ponds, today, { kind: "compare", param: "ph", ponds: ["pond-1", "pond-2"], recordIds: [] }, "compare pH");
   assert.ok(ph.length > 0 && ph.every((r) => r.kind === "reading" && r.param === "ph"));
 });
+
+test("live testing: 'tell me about pond 1' with no records picked by the model gets that pond's newest records, by code", () => {
+  const today = "2099-01-01";
+  const ponds = repo.listPonds(db, TEST_VISITOR, today);
+  for (const [q, text] of [
+    [{ kind: "records", param: null, ponds: ["pond-1"], recordIds: [] }, "ఒకటో చెరువు గురించి కావాలి."],
+    [{ kind: "records", param: null, ponds: [], recordIds: [] }, "ఒకటో చెరువు గురించి కావాలి."],
+    [{ kind: "latest", param: null, ponds: [], recordIds: [] }, "tell me about pond 1"],
+  ] as const) {
+    const recs = questionRecords(db, TEST_VISITOR, ponds, today, q as never, text);
+    assert.ok(recs.length > 0, text);
+    assert.ok(recs.length <= 10, text);
+    assert.ok(recs.every((r) => r.pondId === "pond-1"), `${text}: only pond 1`);
+    assert.deepEqual(recs.map((r) => r.at), [...recs.map((r) => r.at)].sort().reverse(), "newest first");
+  }
+  // no pond named anywhere: nothing is guessed
+  assert.deepEqual(questionRecords(db, TEST_VISITOR, ponds, today, { kind: "records", param: null, ponds: [], recordIds: [] }, "tell me everything"), []);
+  // records the model did pick are kept as they are
+  const one = questionRecords(db, TEST_VISITOR, ponds, today, { kind: "records", param: null, ponds: ["pond-1"], recordIds: [] }, "pond 1")[0];
+  assert.deepEqual(questionRecords(db, TEST_VISITOR, ponds, today, { kind: "records", param: null, ponds: ["pond-1"], recordIds: [one.id] }, "pond 1"), [one]);
+});

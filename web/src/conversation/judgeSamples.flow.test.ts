@@ -73,6 +73,7 @@ const atReading = () => walk({ session: atTested(), say: [], buttons: [], listen
 const from = (s: Session, texts: (string | Input)[], incident: Incident | null = null) => walk({ session: s, say: [], buttons: [], listen: true, effect: null }, texts, incident);
 const atConfirmReading = () => from(atReading(), ["ఆక్సిజన్ 5.0"]);
 // oxygen 5 is in and not low, so pH is asked too (the pH and oxygen rule): pH 8, read back, then "shall I save?"
+const atPhQuestion = () => from(atConfirmReading(), ["అవును"]);
 const atSave = () => from(atConfirmReading(), ["అవును", "పీహెచ్ 8", "అవును"]);
 const atRetry = () => from(atSave(), ["అవును", { type: "save_result", ok: false }]);
 const atFeedLeft = () => from(report(), ["రెండో చెరువులో రొయ్యలు మేత తినడం లేదు", "రెండు రోజుల నుంచి", "నిన్న 24 కేజీలు వేశాను", "అవును"]);
@@ -217,6 +218,29 @@ const CASES: Case[] = [
     { flow, step: "ask_reading", te: "ఆక్సిజన్ రెండు ఎనిమిది", at, expect: (r) => (assert.equal(r.say[0].id, "ambiguous"), assert.doesNotMatch(en(r), /28|2\.8/)) },
     { flow, step: "ask_reading", te: "తర్వాత", at, expect: (r) => (notRetry(r), assert.notEqual(r.session.step, "ask_reading")) },
   ]),
+  // the pH question after oxygen 5 is confirmed (the pH and oxygen rule): every sample offered there
+  ...((flow = "report, pH question", at = atPhQuestion): Case[] => [
+    {
+      flow, step: "ask_reading", te: "పీహెచ్ 8.1", at,
+      expect: (r) => {
+        assert.match(en(r), /pH 8\.1, measured now\. Correct\?/);
+        const y = step(r.session, { type: "heard", text: "అవును" }, ctx);
+        assert.equal(y.session.step, "ask_save");
+        assert.ok(ids(y).includes("v2_both_in_range"), en(y));
+      },
+    },
+    { flow, step: "ask_reading", te: "తర్వాత", at, expect: (r) => (notRetry(r), assert.equal(r.session.step, "ask_save"), assert.ok(ids(r).includes("v2_ph_not_measured"), en(r))) },
+    {
+      flow, step: "ask_reading", te: "ఆక్సిజన్ 2.8", at,
+      expect: (r) => {
+        assert.match(en(r), /Oxygen \(DO\) 2\.8 mg\/L/);
+        const y = step(r.session, { type: "heard", text: "అవును" }, ctx);
+        assert.equal(y.session.v2?.verdict, "urgent", "a new low oxygen is still urgent");
+      },
+    },
+    { flow, step: "ask_reading", te: "ఆక్సిజన్ 5.0", at, expect: (r) => (notRetry(r), assert.match(en(r), /Oxygen \(DO\) 5 mg\/L/)) },
+    { flow, step: "ask_reading", te: "ఆక్సిజన్ రెండు ఎనిమిది", at, expect: (r) => (assert.equal(r.say[0].id, "ambiguous"), assert.doesNotMatch(en(r), /28|2\.8/)) },
+  ])(),
   { flow: "followup", step: "ask_reading", te: "ఆక్సిజన్ 2.8", at: fuReading, expect: (r) => (notRetry(r), assert.equal(r.session.pending?.value, 2.8)) },
   { flow: "followup", step: "ask_reading", te: "ఆక్సిజన్ 5.0", at: fuReading, expect: (r) => (notRetry(r), assert.equal(r.session.pending?.value, 5)) },
   { flow: "followup", step: "ask_reading", te: "పీహెచ్ 8.1", at: fuReading, expect: (r) => (notRetry(r), assert.equal(r.session.pending?.value, 8.1)) },

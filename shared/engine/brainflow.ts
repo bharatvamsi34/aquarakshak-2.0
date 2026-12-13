@@ -288,7 +288,7 @@ function readingsIn(text: string, facts: CheckedTurn | null, s: Session, ctx: Ct
   if (parsed.some((h) => h.value.kind === "ambiguous" && h.value.reason === "split_digits")) return { ...out, ambiguous: true };
   const list = facts
     ? facts.readings.map((r) => ({ param: r.param, value: r.value, unit: r.unit, time: r.time, yesterday: r.yesterday }))
-    : ["ask_reading", "ask_tested", "report", "home"].includes(s.step) || s.mode === "daily"
+    : ["ask_reading", "ask_tested", "report", "home", "ask_feed"].includes(s.step) || s.mode === "daily"
       ? parsed.filter((h) => h.value.kind === "one" && (h.param || s.step === "ask_reading")).map((h) => ({ param: h.param, value: (h.value as { value: number }).value, unit: h.unit, ...timeSaid(text) }))
       : [];
   for (const r of list) {
@@ -335,7 +335,13 @@ function absorb(s: Session, text: string, facts: CheckedTurn | null, ctx: Ctx, h
   }
   // a feed amount: the AI's (checked), or the parser's where feed was asked
   let kg: number | null = facts?.feedKg ?? null;
-  if (!facts && n.step === "ask_feed") {
+  // at the feed question, a bare amount the AI missed ("8", "ఎనిమిది") is read by code, as with no AI answer, and
+  // read back for a clear yes (never kept as words only); not when the AI found a reading in the answer instead
+  // A number that belongs to something else is never a feed amount: a named reading ("ఆక్సిజన్ 5") or "since when"
+  // ("రెండు రోజుల నుంచి").
+  const elsewhere = detectReadings(text).some((x) => x.param) || detectSincePhrase(text) !== null;
+  const aiMissedFeed = !!facts && kg === null && !facts.readings.length;
+  if ((!facts || aiMissedFeed) && n.step === "ask_feed" && !elsewhere) {
     const f = detectFeedKg(text);
     kg = f.kind === "one" && f.value > 0 && f.value < 1000 ? f.value : null;
   } else if (!facts) kg = detectFeedPhrase(text); // "ముప్పై కేజీల మేత", said plainly with kg (testing round 4, item 1)
@@ -475,7 +481,7 @@ function onHeard(s0: Session, text: string, intent: ReturnType<typeof detectInte
       const gotKg = s.mode === "daily" ? v2of(a).daily.feedKg !== null : v2of(a).confirms.some((c) => c.kind === "feed");
       // no number: the farmer's own words are kept, never a guessed amount; but words about something else
       // (the tray, a reading) are not kept as the feed
-      const aboutElse = !!facts && (facts.feedLeft !== null || facts.readings.length > 0 || facts.symptoms.some((c) => !s.report?.symptoms.includes(c)));
+      const aboutElse = h.readings.length > 0 || detectSincePhrase(text) !== null || (!!facts && (facts.feedLeft !== null || facts.readings.length > 0 || facts.symptoms.some((c) => !s.report?.symptoms.includes(c))));
       return next(gotKg || s.mode === "daily" || aboutElse ? a : { ...a, feed: { text, kg: null } }, ctx);
     }
     case "ask_reading": {
