@@ -26,13 +26,15 @@ const ENV = {
 
 interface Sent { url: string; init: RequestInit }
 
-async function serve(env: Record<string, string> = ENV, brainClient?: BrainClient, over: Partial<ServerConfig> = {}) {
+const accepted = () => new Response(JSON.stringify({ sid: "CAfake", status: "queued" }), { status: 201, headers: { "content-type": "application/json" } });
+
+async function serve(env: Record<string, string> = ENV, brainClient?: BrainClient, over: Partial<ServerConfig> = {}, twilioReply: () => Response = accepted) {
   const db = openDb(":memory:");
   const sent: Sent[] = [];
   // stands in for Twilio's REST API: no request leaves the machine
   const fetchImpl = (async (url: string | URL, init: RequestInit = {}) => {
     sent.push({ url: String(url), init });
-    return new Response(JSON.stringify({ sid: "CAfake", status: "queued" }), { status: 201, headers: { "content-type": "application/json" } });
+    return twilioReply();
   }) as typeof fetch;
   const config = { ...loadConfig(env), webDist: "does-not-exist", ...over };
   const { app, stop } = createApp({ db, config, fetchImpl, brainClient });
@@ -112,7 +114,9 @@ test("signature: Twilio's algorithm; a missing, wrong or other-URL signature is 
   }
 });
 
-test("/phone/call: only the allowed number, through Twilio's REST API, at most one a minute; the token never comes back", async () => {
+test("/phone/call: only the allowed number, through Twilio's REST API, at most one a minute; the token never comes back", async (t) => {
+  const logs: string[] = [];
+  t.mock.method(console, "log", (...a: unknown[]) => void logs.push(a.join(" ")));
   const s = await serve();
   try {
     const post = (body: unknown) => fetch(s.base + "/phone/call", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -134,9 +138,51 @@ test("/phone/call: only the allowed number, through Twilio's REST API, at most o
     assert.equal(form.get("From"), ENV.TWILIO_FROM_NUMBER);
     assert.equal(form.get("Url"), PUBLIC + "/phone/voice");
     assert.equal(form.get("Method"), "POST");
+    assert.deepEqual(logs, [`[phone] starting a call: To=${ALLOWED} From=${ENV.TWILIO_FROM_NUMBER} Url=${PUBLIC}/phone/voice`]);
     assert.equal((await post({ to: ALLOWED })).status, 429, "a second call within a minute");
     assert.equal(s.sent.length, 1);
     assert.equal(((await (await vfetch(s.base + "/api/config")).json()) as AppConfig).phoneLine, true);
+  } finally {
+    s.close();
+  }
+});
+
+test("/phone/call refused by Twilio: its code and message in the log and the reply; what we sent is logged; never the SID or token", async (t) => {
+  const logs: string[] = [];
+  t.mock.method(console, "log", (...a: unknown[]) => void logs.push(a.join(" ")));
+  t.mock.method(console, "error", (...a: unknown[]) => void logs.push(a.join(" ")));
+  // Twilio's error reply; its message may name the account, which is never passed on
+  const refused = () =>
+    new Response(JSON.stringify({
+      code: 21219, status: 400, more_info: "https://www.twilio.com/docs/errors/21219",
+      message: `The number ${ALLOWED} is unverified. Trial accounts may only make calls to verified numbers. Account ${ENV.TWILIO_ACCOUNT_SID}.`,
+    }), { status: 400, headers: { "content-type": "application/json" } });
+  const s = await serve(ENV, undefined, {}, refused);
+  try {
+    const r = await fetch(s.base + "/phone/call", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    assert.equal(r.status, 502);
+    const { error } = (await r.json()) as { error: string };
+    // the line under the "Call my phone" button
+    assert.equal(error, `Twilio refused the call (HTTP 400, code 21219: The number ${ALLOWED} is unverified. Trial accounts may only make calls to verified numbers. Account [account].)`);
+    assert.ok(logs.includes(`[phone] starting a call: To=${ALLOWED} From=${ENV.TWILIO_FROM_NUMBER} Url=${PUBLIC}/phone/voice`), logs.join("\n"));
+    assert.ok(logs.includes(`[phone] ${error}`));
+    const all = logs.join("\n") + error;
+    assert.ok(!all.includes(ENV.TWILIO_ACCOUNT_SID), "never the SID");
+    assert.ok(!all.includes(TOKEN), "never the token");
+    assert.doesNotMatch(all, /Basic |authorization|Calls\.json|Method=/i, "never the request itself");
+  } finally {
+    s.close();
+  }
+});
+
+test("/phone/call refused with no JSON reply: the HTTP status alone", async (t) => {
+  t.mock.method(console, "log", () => {});
+  t.mock.method(console, "error", () => {});
+  const s = await serve(ENV, undefined, {}, () => new Response("<html>bad gateway</html>", { status: 503 }));
+  try {
+    const r = await fetch(s.base + "/phone/call", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    assert.equal(r.status, 502);
+    assert.equal(((await r.json()) as { error: string }).error, "Twilio refused the call (HTTP 503)");
   } finally {
     s.close();
   }

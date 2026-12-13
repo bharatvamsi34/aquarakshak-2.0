@@ -92,12 +92,34 @@ const twiml = (body: string) => `<?xml version="1.0" encoding="UTF-8"?><Response
 
 // ---------- outbound call ----------
 
-export class TwilioError extends Error {}
+export class TwilioError extends Error {
+  /** Twilio's own error code and message from its JSON reply, when it refused the call (else null). */
+  readonly code: number | string | null;
+  readonly twilioMessage: string | null;
+  constructor(message: string, code: number | string | null = null, twilioMessage: string | null = null) {
+    super(message);
+    this.code = code;
+    this.twilioMessage = twilioMessage;
+  }
+}
+
+/** The values we send to start a call: To, From, Url and Method, nothing secret. */
+export function callParams(c: PhoneConfig, to: string): { To: string; From: string; Url: string; Method: "POST" } {
+  return { To: to, From: c.fromNumber, Url: `${c.publicUrl}/phone/voice`, Method: "POST" };
+}
+
+/** Any account SID (AC + 32 hex) and the auth token taken out of Twilio's text before it is shown or logged. */
+export function scrub(c: PhoneConfig, text: string): string {
+  let out = text.replace(/AC[0-9a-fA-F]{32}/g, "[account]");
+  if (c.accountSid) out = out.split(c.accountSid).join("[account]");
+  if (c.authToken) out = out.split(c.authToken).join("[token]");
+  return out;
+}
 
 /** Start a call to `to`; Twilio then fetches TwiML from PHONE_PUBLIC_URL/phone/voice. */
 export async function startCall(c: PhoneConfig, to: string, fetchImpl: typeof fetch = fetch): Promise<{ sid: string; status: string }> {
   const url = `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(c.accountSid)}/Calls.json`;
-  const body = new URLSearchParams({ To: to, From: c.fromNumber, Url: `${c.publicUrl}/phone/voice`, Method: "POST" });
+  const body = new URLSearchParams(callParams(c, to));
   let res: Response;
   try {
     res = await fetchImpl(url, {
@@ -112,8 +134,14 @@ export async function startCall(c: PhoneConfig, to: string, fetchImpl: typeof fe
   } catch {
     throw new TwilioError("Twilio could not be reached");
   }
-  // the status only: Twilio's error body is never passed on or logged
-  if (!res.ok) throw new TwilioError(`Twilio refused the call (${res.status})`);
+  if (!res.ok) {
+    // only Twilio's "code" and "message" are kept from its reply, with any account SID or token taken out
+    const err = (await res.json().catch(() => ({}))) as { code?: unknown; message?: unknown };
+    const code = typeof err.code === "number" || typeof err.code === "string" ? err.code : null;
+    const message = typeof err.message === "string" && err.message.trim() ? scrub(c, err.message.trim()).slice(0, 300) : null;
+    const detail = [code !== null ? `code ${code}` : "", message ?? ""].filter(Boolean).join(": ");
+    throw new TwilioError(`Twilio refused the call (HTTP ${res.status}${detail ? `, ${detail}` : ""})`, code, message);
+  }
   const json = (await res.json().catch(() => ({}))) as { sid?: unknown; status?: unknown };
   return { sid: typeof json.sid === "string" ? json.sid : "", status: typeof json.status === "string" ? json.status : "" };
 }

@@ -10,7 +10,7 @@
 import express, { type NextFunction, type Request, type Response, type Router } from "express";
 import { HttpError } from "../errors.ts";
 import { CallLines, PHONE_TE } from "./call.ts";
-import { gatherTwiml, hangupTwiml, phoneNumber, startCall, TwilioError, validSignature, type PhoneConfig } from "./twilio.ts";
+import { callParams, gatherTwiml, hangupTwiml, phoneNumber, startCall, TwilioError, validSignature, type PhoneConfig } from "./twilio.ts";
 
 /** At most one outbound call this often, and this many a day, whoever presses the button. */
 export const CALL_GAP_MS = 60_000;
@@ -71,11 +71,17 @@ export function phoneRouter(d: PhoneDeps): Router {
     if (callsToday >= CALLS_PER_DAY) throw new HttpError(429, "the day's calls are used up");
     lastCall = now;
     callsToday += 1;
+    // exactly what we send, numbers in full; never the SID, the token or the whole request
+    const p = callParams(c, c.allowedTo);
+    console.log(`[phone] starting a call: To=${p.To} From=${p.From} Url=${p.Url}`);
     try {
       const call = await startCall(c, c.allowedTo, d.fetchImpl);
       res.status(201).json({ ok: true, sid: call.sid, status: call.status });
     } catch (err) {
-      throw new HttpError(502, err instanceof TwilioError ? err.message : "Twilio failed");
+      const message = err instanceof TwilioError ? err.message : "Twilio failed";
+      console.error(`[phone] ${message}`);
+      // shown under the "Call my phone" button
+      throw new HttpError(502, message);
     }
   });
 
