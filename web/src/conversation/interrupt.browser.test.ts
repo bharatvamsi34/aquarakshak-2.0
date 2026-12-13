@@ -252,12 +252,29 @@ test("Bug A: Sarvam audio still downloading when a tap stops it never plays", as
   (local as unknown as { voice: () => null }).voice = () => null; // a laptop: no device voice, no clips
   const sarvam = new SarvamSpeaker(local);
   const { L, line } = await import("../../../shared/speech/lines.ts");
-  void sarvam.speak([line(L.notHeard)]);
-  await sleep(1);
-  sarvam.stop(); // the tap, while the audio downloads (4 ms)
-  await sleep(20);
-  assert.deepEqual(played, [], "never played after the stop");
-  assert.ok(audio.max <= 1, `audio sources at once: ${audio.overlap}`);
+  // the download is held open until after the tap, so the tap always lands mid-download, however slow the machine
+  // (a fixed 4 ms download raced a 1 ms wait and failed once on a busy CI runner)
+  const realFetch = g.fetch;
+  let finish!: () => void;
+  const downloaded = new Promise<void>((r) => (finish = r));
+  let asked = 0;
+  g.fetch = async (path: string, init?: RequestInit) => {
+    asked++;
+    await downloaded;
+    return realFetch(path, init);
+  };
+  try {
+    void sarvam.speak([line(L.notHeard)]);
+    for (let i = 0; i < 100 && !asked; i++) await sleep(1);
+    assert.equal(asked, 1, "the audio download started");
+    sarvam.stop(); // the tap, while the audio downloads
+    finish();
+    await sleep(20);
+    assert.deepEqual(played, [], "never played after the stop");
+    assert.ok(audio.max <= 1, `audio sources at once: ${audio.overlap}`);
+  } finally {
+    g.fetch = realFetch;
+  }
 });
 
 test("Bug B: a sample tapped while the mic listens cancels that session: no 'I couldn't hear', no second listen", async () => {
