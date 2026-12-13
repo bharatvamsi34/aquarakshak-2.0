@@ -26,6 +26,8 @@ import type { Step } from "../../shared/engine/conversation.ts";
 import { isMedicineQuestion } from "../../shared/brain/memory.ts";
 import { refusesMedical } from "../../shared/brain/medical.ts";
 import { isTechnicianReport } from "../../shared/nlu/understand.ts";
+import { CallLines } from "./phone/call.ts";
+import { phoneRouter } from "./phone/routes.ts";
 
 /** Longest farmer utterance sent to the AI brain. */
 export const MAX_BRAIN_CHARS = 300;
@@ -41,6 +43,9 @@ export interface AppDeps {
 }
 
 export { HttpError };
+
+/** The phone line's demo farm: one anonymous visitor with the seeded sample ponds, shared by every call. */
+export const PHONE_VISITOR = "70686f6e656c696e6500000000000000";
 
 /** How often idle visitors are looked for. */
 const PURGE_EVERY_MS = 60 * 60_000;
@@ -109,6 +114,7 @@ export function createApp(deps: AppDeps) {
       brainModel: brain ? config.openaiModel : null,
       brainNaturalVoice: Boolean(brain) && config.brainNaturalVoice,
       brainFlow: brain ? config.brainFlow : null,
+      phoneLine: Boolean(config.phone),
     };
     res.json(body);
   });
@@ -376,6 +382,10 @@ export function createApp(deps: AppDeps) {
     const ponds = repo.listPonds(db, v.id, today);
     res.json(await brainCall(() => readTurn(client, db, v.id, ponds, today, input, config.brainTurnTimeoutMs)));
   });
+
+  // ---- The phone line (prototype): 503 on every /phone route unless all its settings are set ----
+  const callLines = new CallLines({ db, config, brain, realNow, visitor: () => ensureVisitor(db, PHONE_VISITOR, realNow) });
+  app.use("/phone", phoneRouter({ phone: config.phone ?? null, lines: callLines, fetchImpl: deps.fetchImpl, realNow }));
 
   // ---- Pre-recorded Telugu clips ----
   app.get("/api/clips", (_req, res) => {

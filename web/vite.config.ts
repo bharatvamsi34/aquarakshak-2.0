@@ -6,7 +6,7 @@ export default defineConfig({
   server: {
     port: 5173,
     fs: { allow: [".."] }, // the web app imports ../shared
-    proxy: { "/api": "http://localhost:8080", "/health": "http://localhost:8080" },
+    proxy: { "/api": "http://localhost:8080", "/health": "http://localhost:8080", "/phone": "http://localhost:8080" },
   },
   build: { outDir: "dist", sourcemap: false },
 });

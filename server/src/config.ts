@@ -3,6 +3,7 @@
 
 import { resolve } from "node:path";
 import { DEFAULT_BRAIN_DAILY_CAP, DEFAULT_DAILY_CAP } from "./limits.ts";
+import { phoneConfigFrom, type PhoneConfig } from "./phone/twilio.ts";
 
 export interface ServerConfig {
   port: number;
@@ -34,6 +35,9 @@ export interface ServerConfig {
   brainFlow: "v1" | "v2";
   /** Brain v2: one turn call that takes longer is abandoned, and the keyword parser decides. */
   brainTurnTimeoutMs: number;
+  /** The phone line (prototype): all five Twilio and phone settings, or null, and then /phone answers 503.
+   *  The auth token is read only here; never sent to the browser or logged. */
+  phone?: PhoneConfig | null;
 }
 
 export const DEFAULT_OPENAI_MODEL = "gpt-6-luna";
@@ -71,5 +75,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] 
     brainNaturalVoice: !/^(0|false|off|no)$/i.test(env.BRAIN_NATURAL_VOICE?.trim() ?? ""),
     brainFlow: /^v1$/i.test(env.BRAIN_FLOW?.trim() ?? "") ? "v1" : "v2",
     brainTurnTimeoutMs: BRAIN_TURN_TIMEOUT_MS,
+    phone: phoneConfigFrom(env),
   };
 }

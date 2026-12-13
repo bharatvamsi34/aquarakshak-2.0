@@ -71,6 +71,8 @@ export interface AppConfig {
   brainNaturalVoice?: boolean;
   /** Which flow runs while the key is set: "v2" (brain v2, the default) or "v1" (the old flow). Null with no key. */
   brainFlow?: "v1" | "v2" | null;
+  /** The phone line's settings are all set on the server (the "Call my phone" button shows). Never the settings. */
+  phoneLine?: boolean;
 }
 
 export interface DiaryItem {

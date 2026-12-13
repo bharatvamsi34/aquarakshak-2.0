@@ -163,6 +163,7 @@ export function DemoSheet(p: DemoControlProps & { onClose: () => void }) {
           <MicIcon size={18} /> Record Telugu voice clips (one-time setup, not part of the demo)
         </a>
       )}
+      {p.config?.phoneLine && <CallMyPhone />}
       {/* The demo date and its line are hidden from the screen (finale, item 7); the date code, its arrows and the
           follow-up logic behind them are unchanged, and Reset demo below still returns the date to today. */}
       <div className="demo-date-row" hidden>
@@ -190,5 +191,37 @@ export function DemoSheet(p: DemoControlProps & { onClose: () => void }) {
       </button>
       </div>
     </section>
+  );
+}
+
+/**
+ * Phone line prototype: shown only when the server has all the phone settings. The server calls only the one
+ * number it is allowed to; the button never sends a number. The technician's page lists each call.
+ */
+function CallMyPhone() {
+  const [state, setState] = useState<"idle" | "calling" | "ok" | "failed">("idle");
+  const [why, setWhy] = useState("");
+  const call = async () => {
+    setState("calling");
+    try {
+      const res = await fetch("/phone/call", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+      if (res.ok) return setState("ok");
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      setWhy(body.error ?? `failed (${res.status})`);
+      setState("failed");
+    } catch {
+      setWhy("the server could not be reached");
+      setState("failed");
+    }
+  };
+  return (
+    <div className="phone-line">
+      <button type="button" className="link-btn small" disabled={state === "calling"} onClick={() => void call()}>
+        <span lang="te">నా ఫోన్‌కు కాల్ చేయండి</span> <span className="en">Call my phone</span>
+      </button>
+      {state === "ok" && <p className="demo-hint" role="status">Calling now. Answer the phone and speak in Telugu.</p>}
+      {state === "failed" && <p className="demo-hint" role="status">The call did not start: {why}</p>}
+      <a className="demo-hint" href="/phone/summary" target="_blank" rel="noreferrer">Phone calls for the technician</a>
+    </div>
   );
 }
