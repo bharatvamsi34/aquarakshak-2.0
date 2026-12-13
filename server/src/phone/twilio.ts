@@ -22,6 +22,8 @@ export interface PhoneConfig {
   publicUrl: string;
   /** The one number calls may go to (and the only caller an inbound call is taken from). */
   allowedTo: string;
+  /** PHONE_SKIP_SIGNATURE=1: X-Twilio-Signature is not checked (Twilio trial). Off by default: always checked. */
+  skipSignature: boolean;
 }
 
 /** The voice <Say> uses on the call. A Standard voice: Twilio labels the Chirp3-HD voices public beta. */
@@ -37,6 +39,7 @@ export function phoneConfigFrom(env: NodeJS.ProcessEnv): PhoneConfig | null {
     fromNumber: get("TWILIO_FROM_NUMBER"),
     publicUrl: get("PHONE_PUBLIC_URL").replace(/\/+$/, ""),
     allowedTo: phoneNumber(get("PHONE_ALLOWED_TO")),
+    skipSignature: /^(1|true)$/i.test(get("PHONE_SKIP_SIGNATURE")),
   };
   if (!c.accountSid || !c.authToken || !c.fromNumber || !c.publicUrl || !c.allowedTo) return null;
   if (!/^https?:\/\//i.test(c.publicUrl)) return null;

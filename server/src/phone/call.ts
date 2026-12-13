@@ -41,6 +41,14 @@ const PHONE_TEXT: Record<string, string | null> = {
   buttons_offer: null,
 };
 
+/** Twilio's trial waits 5 seconds for a reply. One phone reply gives brain v2's turn call at most this long, then the
+ *  keyword parser reads the words. */
+export const PHONE_TURN_MS = 3_500;
+/** All the AI brain's work in one phone reply (the turn call, then a past-incident or records lookup) ends by this,
+ *  so every /phone reply returns in under 4.5 seconds. A lookup with too little time left is not started. */
+export const PHONE_REPLY_MS = 4_000;
+const MIN_LOOKUP_MS = 300;
+
 /** A call is ended after this many answers, whatever is happening (Twilio's trial ends calls at 10 minutes anyway). */
 export const MAX_TURNS = 40;
 /** Calls kept in memory for the technician's page; the oldest goes first. */
@@ -136,15 +144,16 @@ export class CallLines {
   private async apply(call: CallRecord, input: Input): Promise<Spoken> {
     const step = this.v2 ? brainflow.step : stepOld;
     const s = call.session;
+    const deadline = this.d.realNow() + PHONE_REPLY_MS;
     if (input.type === "heard") {
-      input = await this.read(call, s, input.text);
+      input = await this.read(call, s, input.text, deadline);
       call.history.push({ who: "farmer", text: textForAi(s.step, input.text) });
     }
     let r: Reply = step(s, input, this.ctx());
     const say: Line[] = [...r.say];
     // effects, in order, as the browser performs them: a save, a past-incident lookup, a records question
     for (let i = 0; r.effect && i < 6; i++) {
-      const result = await this.perform(call, r.effect);
+      const result = await this.perform(call, r.effect, deadline);
       r = step(r.session, result, this.ctx());
       say.push(...r.say);
     }
@@ -155,7 +164,7 @@ export class CallLines {
   }
 
   /** Brain v2 reads the answer when the web app would ask it; any miss is the keyword parser, as on the web. */
-  private async read(call: CallRecord, s: Session, said: string): Promise<Extract<Input, { type: "heard" }>> {
+  private async read(call: CallRecord, s: Session, said: string, deadline: number): Promise<Extract<Input, { type: "heard" }>> {
     const plain = { type: "heard" as const, text: said };
     const { brain, db, config, realNow } = this.d;
     if (!this.v2 || !brain || !brainflow.wantsTurn(s)) {
@@ -184,7 +193,7 @@ export class CallLines {
       const ponds = repo.listPonds(db, v.id, today);
       const history = call.history.slice(-10).map((h) => ({ who: h.who, text: h.text.slice(0, MAX_BRAIN_CHARS) }));
       const pondId = s.pondId && ponds.some((p) => p.id === s.pondId) ? s.pondId : null;
-      const turn = await readTurn(brain, db, v.id, ponds, today, { mode, text, history, need: brainflow.needsOf(s), pondId }, config.brainTurnTimeoutMs);
+      const turn = await readTurn(brain, db, v.id, ponds, today, { mode, text, history, need: brainflow.needsOf(s), pondId }, Math.min(PHONE_TURN_MS, config.brainTurnTimeoutMs, Math.max(0, deadline - realNow())));
       call.readBy.push("model");
       return { ...plain, turn };
     } catch {
@@ -195,15 +204,21 @@ export class CallLines {
   }
 
   /** Carry out one effect with the same functions the web routes use, and give the engine its result. */
-  private async perform(call: CallRecord, effect: Effect): Promise<Input> {
+  private async perform(call: CallRecord, effect: Effect, deadline: number): Promise<Input> {
     const { db, config, brain, realNow } = this.d;
+    /** Time left in this reply for a lookup, or 0 when too little is left to start one. */
+    const left = () => {
+      const ms = Math.min(config.brainTimeoutMs, deadline - realNow());
+      return ms >= MIN_LOOKUP_MS ? ms : 0;
+    };
     const v = this.d.visitor();
     const today = v.clock.today();
     const pondOk = (id: string) => !!repo.getPond(db, v.id, id, today);
     if (effect.type === "find_incident") {
-      if (!brain || !incidentCandidates(db, v.id).length || !takeDaily(db, config.brainDailyCap, realNow(), "brain_usage")) return { type: "incident_result", incident: null };
+      const ms = left();
+      if (!brain || !ms || !incidentCandidates(db, v.id).length || !takeDaily(db, config.brainDailyCap, realNow(), "brain_usage")) return { type: "incident_result", incident: null };
       try {
-        const out = await findIncident(brain, db, v.id, repo.listPonds(db, v.id, today), effect.payload, config.brainTimeoutMs);
+        const out = await findIncident(brain, db, v.id, repo.listPonds(db, v.id, today), effect.payload, ms);
         return { type: "incident_result", incident: out.incident };
       } catch {
         return { type: "incident_result", incident: null };
@@ -214,9 +229,10 @@ export class CallLines {
       const pondId = effect.payload.pondId && pondOk(effect.payload.pondId) ? effect.payload.pondId : null;
       // a medicine question is never sent to the model: no records, and the engine answers with the fixed refusal
       if (isMedicineQuestion(text)) return { type: "ask_result", result: { about: "ponds", pondId, records: [] } };
-      if (!brain || !text || !takeDaily(db, config.brainDailyCap, realNow(), "brain_usage")) return { type: "ask_result", result: null };
+      const ms = left();
+      if (!brain || !text || !ms || !takeDaily(db, config.brainDailyCap, realNow(), "brain_usage")) return { type: "ask_result", result: null };
       try {
-        const out = await answerQuestion(brain, db, v.id, repo.listPonds(db, v.id, today), today, text, pondId, config.brainTimeoutMs);
+        const out = await answerQuestion(brain, db, v.id, repo.listPonds(db, v.id, today), today, text, pondId, ms);
         return { type: "ask_result", result: out.result };
       } catch {
         return { type: "ask_result", result: null };

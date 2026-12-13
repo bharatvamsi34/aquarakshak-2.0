@@ -42,6 +42,8 @@ export function phoneRouter(d: PhoneDeps): Router {
 
   /** Only Twilio, signing with our auth token, may drive a call. The URL is the public one Twilio requested. */
   const signed = (req: Request, _res: Response, next: NextFunction) => {
+    // PHONE_SKIP_SIGNATURE=1 (Twilio trial only): not checked; a warning was logged at start
+    if (cfg().skipSignature) return next();
     const url = cfg().publicUrl + req.originalUrl;
     if (!validSignature(cfg().authToken, url, (req.body ?? {}) as Record<string, unknown>, req.get("x-twilio-signature"))) {
       return next(new HttpError(403, "bad Twilio signature"));

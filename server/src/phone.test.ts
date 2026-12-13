@@ -355,3 +355,89 @@ test("keyword parser: a medicine request gets the same fixed refusal", async () 
     s.close();
   }
 });
+
+// ---- Twilio trial: signature skip, 5-second replies, 10 hops ----
+
+test("PHONE_SKIP_SIGNATURE=1 skips the signature check; by default it is strict", async () => {
+  assert.equal(phoneConfigFrom(ENV)!.skipSignature, false);
+  assert.equal(phoneConfigFrom({ ...ENV, PHONE_SKIP_SIGNATURE: "0" })!.skipSignature, false);
+  assert.equal(phoneConfigFrom({ ...ENV, PHONE_SKIP_SIGNATURE: "yes please" })!.skipSignature, false);
+  assert.equal(phoneConfigFrom({ ...ENV, PHONE_SKIP_SIGNATURE: "1" })!.skipSignature, true);
+  const s = await serve({ ...ENV, PHONE_SKIP_SIGNATURE: "1" });
+  try {
+    assert.equal((await s.twilio("/phone/voice", CALL, null)).status, 200, "no signature");
+    assert.equal((await s.twilio("/phone/turn", { ...CALL, SpeechResult: "అవును" }, "bm90IGEgc2lnbmF0dXJl")).status, 200, "a wrong signature");
+    // the one allowed number is still the only one served
+    assert.deepEqual(said((await s.twilio("/phone/voice", { ...CALL, CallSid: "CA2", To: "+911112223334" }, null)).text), [PHONE_TE.notAllowed]);
+  } finally {
+    s.close();
+  }
+});
+
+/** A model that answers the turn call after `turnMs` and the past-incident lookup after `recallMs`, unless aborted. */
+function slowModel(turnMs: number, recallMs: number) {
+  const seen: BrainRequest[] = [];
+  const client: BrainClient = {
+    complete(req) {
+      seen.push(req);
+      const turn = req.system.includes("pond-diary app");
+      return new Promise((resolve, reject) => {
+        const t = setTimeout(() => resolve(JSON.stringify(turn ? TURN : { incidentId: null })), turn ? turnMs : recallMs);
+        req.signal.addEventListener("abort", () => (clearTimeout(t), reject(new Error("aborted"))));
+      });
+    },
+  };
+  return { client, seen };
+}
+
+const timed = async <T>(fn: () => Promise<T>) => {
+  const t0 = performance.now();
+  const out = await fn();
+  return { out, ms: performance.now() - t0 };
+};
+
+test("a slow model: the turn call is given 3.5 seconds, then the keyword parser answers, all in under 4.5 seconds", async () => {
+  const m = slowModel(20_000, 20_000);
+  const s = await serve(ENV, m.client);
+  try {
+    await s.twilio("/phone/voice", CALL);
+    const { out, ms } = await timed(() => s.twilio("/phone/turn", { ...CALL, SpeechResult: "రెండో చెరువులో రొయ్యలు మేత తినడం లేదు" }));
+    assert.equal(out.status, 200);
+    assert.ok(ms >= 3_400 && ms < 4_500, `took ${Math.round(ms)} ms`);
+    assert.ok(gathers(out.text));
+    assert.ok(!said(out.text).includes(TURN.linkTe), "the parser's reply, not the model's");
+    assert.ok(said(out.text).length > 0);
+  } finally {
+    s.close();
+  }
+});
+
+test("a fast turn but a slow past-incident lookup: the lookup gets only what is left of the 4 seconds", async () => {
+  const m = slowModel(5, 20_000);
+  const s = await serve(ENV, m.client);
+  try {
+    await s.twilio("/phone/voice", CALL);
+    const { out, ms } = await timed(() => s.twilio("/phone/turn", { ...CALL, SpeechResult: "రెండో చెరువులో రొయ్యలు మేత తినడం లేదు" }));
+    assert.equal(m.seen.length, 2, "the turn call, then the lookup");
+    assert.ok(ms < 4_500, `took ${Math.round(ms)} ms`);
+    assert.ok(said(out.text).includes(TURN.linkTe), "the model's turn was used");
+    assert.ok(gathers(out.text));
+  } finally {
+    s.close();
+  }
+});
+
+test("hops: every reply is one TwiML document with at most one Gather and no Redirect", async () => {
+  const s = await serve();
+  try {
+    const out = await talk(s, [...POND2, "అవును"]);
+    for (const xml of out) {
+      assert.ok((xml.match(/<Gather/g) ?? []).length <= 1, xml);
+      assert.doesNotMatch(xml, /<Redirect|<Play|<Pause/);
+    }
+    assert.ok(out.slice(0, -1).every((x) => (x.match(/<Gather/g) ?? []).length === 1), "one Gather per reply while the call goes on");
+    assert.ok(hangsUp(out.at(-1)!), "the last reply hangs up without a Gather");
+  } finally {
+    s.close();
+  }
+});
