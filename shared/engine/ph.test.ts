@@ -182,3 +182,99 @@ test("item 8: Ask about my ponds: the newest pH outside the range gets the same 
   const one = answerLines({ kind: "latest", param: "ph", ponds: ["pond-1"], recordIds: [] } as never, recs, "what is the pH in pond 1", ctx);
   assert.ok(!one.some((l) => l.id === "ph_outside"), "pond 1's 8.0 is within the range");
 });
+
+// ---- the pH and oxygen rule together, after a problem report (live testing): the other reading is asked once, and
+// the two are said together before "shall I save?". Low oxygen is still urgent at once, with nothing asked first.
+/** Answer every question in the report (since, feed, tray, "did you test?") until the reading questions, which take `readings` in turn. */
+function drive(first: string, readings: string[], c: Ctx = ctx): Reply[] {
+  const rs = [v2.step(v2.start(c, { mode: "emergency" }).session, heard(first), c)];
+  const left = [...readings];
+  for (let i = 0; i < 20; i++) {
+    const r = last(rs);
+    const st = r.session.step;
+    if (st === "ask_save" || st === "done") break;
+    const input: Input = st === "recalling" ? NO_INCIDENT
+      : st === "ask_since" ? heard("two days")
+      : st === "ask_feed" ? heard("thirty kg")
+      : st === "ask_reading" ? heard(left.shift() ?? "later")
+      : heard("yes");
+    rs.push(v2.step(r.session, input, c));
+  }
+  return rs;
+}
+const PH_Q = /Did you test pH too\?/;
+const DO_Q = /Did you test oxygen too\?/;
+const asks = (rs: Reply[], q: RegExp) => rs.filter((r) => q.test(en(r))).length;
+
+test("pH and oxygen: oxygen in range → pH is asked once; 'later' → 'oxygen is not low, measure pH too and tell me'", () => {
+  const rs = drive("prawns in pond 2 are not eating", ["oxygen 5", "later"]);
+  assert.equal(asks(rs, PH_Q), 1);
+  const end = last(rs);
+  assert.equal(end.session.step, "ask_save");
+  assert.match(en(end), /Oxygen is not low\. There is no pH reading: measure pH too and tell me the value\./);
+  assert.ok(!ids(end).includes("v2_both_in_range"));
+  noTreatment(rs);
+});
+
+test("pH and oxygen: both in range → one line says so, and still 'keep watching, tell your technician' (never 'fine')", () => {
+  for (const [first, readings] of [["prawns in pond 2 are not eating", ["oxygen 5", "pH 8"]], ["prawns in pond 2 are not eating, pH 8", ["oxygen 5"]], ["prawns in pond 2 are not eating, oxygen 5", ["pH 8"]]] as const) {
+    const rs = drive(first, [...readings]);
+    const end = last(rs);
+    assert.equal(end.session.step, "ask_save", first);
+    assert.equal(end.say.filter((l) => l.id === "v2_both_in_range").length, 1, first);
+    assert.match(en(end), /Oxygen and pH are both within MPEDA's ranges\. But you reported a problem, so keep watching and tell your technician\./);
+    assert.ok(!ids(end).includes("ph_inside"), "the pH line is not said twice in a row");
+    assert.deepEqual(end.session.readings.map((r) => r.param).sort(), ["do", "ph"], first);
+    assert.equal(asks(rs, PH_Q) + asks(rs, DO_Q) <= 1, true, "the other reading is asked at most once");
+  }
+});
+
+test("pH and oxygen: oxygen in range, pH outside → 'oxygen is not low, but pH is outside: confirm with your technician', never urgent", () => {
+  const rs = drive("prawns in pond 2 are not eating", ["oxygen 5", "pH 9"]);
+  const end = last(rs);
+  assert.match(en(end), /Oxygen is not low\. But pH is outside the range MPEDA recommends, 7\.5 to 8\.3\. Confirm with your technician\./);
+  assert.notEqual(end.session.v2?.verdict, "urgent");
+  assert.ok(!end.say.some((l) => l.tone === "urgent"));
+  noTreatment(rs);
+});
+
+test("pH and oxygen: a bare number at the pH question is pH, read back with a clear yes", () => {
+  const rs = drive("prawns in pond 2 are not eating", ["oxygen 5", "8"]);
+  const rb = rs.find((r) => /pH 8, measured now\. Correct\?/.test(en(r)));
+  assert.ok(rb, "read back as pH");
+  assert.ok(ids(last(rs)).includes("v2_both_in_range"));
+});
+
+test("pH and oxygen: pH first (said, or at the reading question) → oxygen is asked; 'later' keeps the pH line and 'measure oxygen'", () => {
+  for (const [first, readings] of [["prawns in pond 2 are not eating, pH 9", ["later"]], ["prawns in pond 2 are not eating", ["pH 9", "later"]]] as const) {
+    const rs = drive(first, [...readings]);
+    assert.equal(asks(rs, DO_Q), 1, `${first}: oxygen is asked after pH`);
+    const end = last(rs);
+    assert.match(en(end), /There is no oxygen reading/);
+    assert.match(en(end), /pH is outside the range MPEDA recommends/);
+  }
+});
+
+test("pH and oxygen: low oxygen is urgent at once; pH is not asked before the warning", () => {
+  const rs = drive("prawns in pond 2 are not eating, oxygen 2.8", []);
+  const end = last(rs);
+  assert.equal(end.session.v2?.verdict, "urgent");
+  assert.equal(end.say[0].id, "do_low");
+  assert.equal(asks(rs, PH_Q), 0);
+});
+
+test("pH and oxygen: the new lines speak every number in Telugu words and never say healthy, safe, normal or fine", async () => {
+  const { V } = await import("../speech/linesV2.ts");
+  for (const l of [V.qPh(), V.qDo(), V.bothInRange(), V.doOkPhOutside(), V.phNotMeasured()]) {
+    assert.doesNotMatch(l.te, /\d/, l.id);
+    assert.doesNotMatch(`${l.te} ${l.en}`, /healthy|\bsafe\b|normal|\bfine\b/i, l.id);
+    for (const w of FORBIDDEN_GUIDANCE_WORDS) assert.ok(!`${l.te} ${l.en}`.toLowerCase().includes(w.toLowerCase()), w);
+    assert.notEqual(l.tone, "urgent");
+  }
+});
+
+test("pH and oxygen: the Telugu report asks for pH after oxygen too", () => {
+  const rs = drive("రెండో చెరువులో రొయ్యలు మేత తినడం లేదు", ["ఆక్సిజన్ 5", "పీహెచ్ 8"]);
+  assert.ok(rs.some((r) => r.say.some((l) => l.id === "v2_q_ph")), "pH asked in Telugu");
+  assert.match(te(last(rs)), /ఆక్సిజన్, పీహెచ్ రెండూ ఎంపెడా సూచించిన పరిధిలో ఉన్నాయి/);
+});

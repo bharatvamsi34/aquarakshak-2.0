@@ -44,6 +44,13 @@ export const V = {
   watchDo: () => plain("v2_watch_do", "ఆక్సిజన్ నియమం ప్రకారం అత్యవసరం కాదు. కానీ మీరు సమస్య చెప్పారు, కాబట్టి జాగ్రత్తగా గమనించండి.", "Not urgent by the oxygen rule. But you reported a problem, so keep a close watch.", "info"),
   /** Verdict: no oxygen reading. */
   watchNone: () => plain("v2_watch_none", "ఆక్సిజన్ కొలత లేదు, కాబట్టి అత్యవసరమో కాదో చెప్పలేను. జాగ్రత్తగా గమనించండి.", "There is no oxygen reading, so I cannot say whether it is urgent. Keep a close watch.", "info"),
+  /** After a problem report: the other reading, once one is in (pH after oxygen, oxygen after pH). */
+  qPh: () => plain("v2_q_ph", "పీహెచ్ కూడా కొలిచారా? కొలిస్తే విలువ చెప్పండి. లేకపోతే తర్వాత అనండి.", "Did you test pH too? Tell me the value, or say 'later'."),
+  qDo: () => plain("v2_q_do", "ఆక్సిజన్ కూడా కొలిచారా? కొలిస్తే విలువ చెప్పండి. లేకపోతే తర్వాత అనండి.", "Did you test oxygen too? Tell me the value, or say 'later'."),
+  /** The two readings together, before "shall I save?" (oxygen not low). Never "fine", "healthy" or "safe": a problem was reported. */
+  bothInRange: () => plain("v2_both_in_range", "ఆక్సిజన్, పీహెచ్ రెండూ ఎంపెడా సూచించిన పరిధిలో ఉన్నాయి. కానీ మీరు సమస్య చెప్పారు, కాబట్టి గమనిస్తూ ఉండండి, మీ టెక్నీషియన్‌కు చెప్పండి.", "Oxygen and pH are both within MPEDA's ranges. But you reported a problem, so keep watching and tell your technician.", "info"),
+  doOkPhOutside: () => plain("v2_do_ok_ph_outside", "ఆక్సిజన్ తక్కువగా లేదు. కానీ పీహెచ్ ఎంపెడా సూచించిన పరిధి, ఏడు పాయింట్ ఐదు నుంచి ఎనిమిది పాయింట్ మూడు, బయట ఉంది. మీ టెక్నీషియన్‌తో నిర్ధారించుకోండి.", "Oxygen is not low. But pH is outside the range MPEDA recommends, 7.5 to 8.3. Confirm with your technician.", "info"),
+  phNotMeasured: () => plain("v2_ph_not_measured", "ఆక్సిజన్ తక్కువగా లేదు. పీహెచ్ కొలత లేదు. పీహెచ్ కూడా కొలిచి, విలువ నాకు చెప్పండి.", "Oxygen is not low. There is no pH reading: measure pH too and tell me the value.", "info"),
   /** Verdict: today's entry with a confirmed pH outside MPEDA's 7.5 to 8.3 and no low oxygen. pH is never urgent. */
   watchPh: () => plain("v2_watch_ph", "పీహెచ్ వల్ల అత్యవసరం కాదు, కానీ జాగ్రత్తగా గమనించండి.", "pH alone does not make this urgent, but keep a close watch.", "info"),
   /** Verdict: a normal entry and oxygen is 4 mg/L or more. Never "healthy". */

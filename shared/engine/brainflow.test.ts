@@ -108,13 +108,16 @@ test("everything in one answer: nothing already said is asked again; oxygen 4 or
     heard(words, T({ kind: "problem", pond: "pond-2", symptoms: ["off_feed"], sinceDays: 1, feedKg: 20, feedLeft: false, readings: [{ param: "do", value: 4.6, unit: null, time: "morning", yesterday: false }] })),
     heard("అవును"),
     heard("అవును"),
+    heard("తర్వాత"), // pH: later
   ]);
-  assert.deepEqual(rs.map((r) => r.session.step), ["report", "confirm_feed", "confirm_reading", "ask_save"]);
+  assert.deepEqual(rs.map((r) => r.session.step), ["report", "confirm_feed", "confirm_reading", "ask_reading", "ask_save"]);
   assert.match(en(rs[2]), /Oxygen \(DO\) 4\.6 mg\/L, this morning\. Correct\?/);
   assert.match(te(rs[2]), /ఈ రోజు ఉదయం/);
   assert.match(en(rs[3]), /Not urgent by the oxygen rule\. But you reported a problem, so keep a close watch\./);
-  assert.equal(rs[3].session.readings[0].takenAt, "2026-12-11T01:30:00.000Z", "the time of day the farmer gave, not 'now'");
-  assert.equal(needsOf(rs[3].session).length, 1, "only the yes/no to saving is left");
+  assert.match(en(rs[3]), /Did you test pH too\?/, "oxygen in and not low: pH is asked once");
+  assert.match(en(rs[4]), /Oxygen is not low\. There is no pH reading: measure pH too and tell me the value\./);
+  assert.equal(rs[4].session.readings[0].takenAt, "2026-12-11T01:30:00.000Z", "the time of day the farmer gave, not 'now'");
+  assert.equal(needsOf(rs[4].session).length, 1, "only the yes/no to saving is left");
 });
 
 test("the pond from the AI alone, or from the screen, is confirmed; the pond named by the farmer is not", () => {
@@ -137,8 +140,12 @@ test("today's records: feed already logged today and a recent oxygen reading are
   const r = last(rs);
   assert.match(en(r), /Today's feed is already in the records: 30 kg/);
   assert.match(en(r), /Today's oxygen is already in the records: 4\.8 mg\/L/);
-  assert.equal(r.session.step, "ask_save", "since said, feed and oxygen in the records: nothing left to ask");
-  assert.match(en(r), /Not urgent by the oxygen rule/);
+  assert.equal(r.session.step, "ask_reading", "since said, feed and oxygen in the records: only pH is left to ask");
+  assert.match(en(r), /Did you test pH too\?/);
+  const done = step(r.session, heard("తర్వాత"), c);
+  assert.equal(done.session.step, "ask_save");
+  assert.match(en(done), /Not urgent by the oxygen rule/);
+  assert.match(en(done), /There is no pH reading/);
   // an older reading is not used: the farmer is asked
   const old = run(start(ctx, { mode: "emergency" }), [heard("రెండో చెరువులో ఈ రోజు నుంచి రొయ్యలు గట్టు దగ్గర ఉన్నాయి", T({ kind: "problem", pond: "pond-2", symptoms: ["at_edge"], sinceDays: 0 }))]);
   // prawns at the edge and no oxygen today: the oxygen reading is asked first (round 4, item 2)

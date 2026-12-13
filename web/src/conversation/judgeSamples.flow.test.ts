@@ -72,7 +72,8 @@ const atTested = () => walk({ session: atConfirmFeed(), say: [], buttons: [], li
 const atReading = () => walk({ session: atTested(), say: [], buttons: [], listen: true, effect: null }, ["అవును"]);
 const from = (s: Session, texts: (string | Input)[], incident: Incident | null = null) => walk({ session: s, say: [], buttons: [], listen: true, effect: null }, texts, incident);
 const atConfirmReading = () => from(atReading(), ["ఆక్సిజన్ 5.0"]);
-const atSave = () => from(atConfirmReading(), ["అవును"]);
+// oxygen 5 is in and not low, so pH is asked too (the pH and oxygen rule): pH 8, read back, then "shall I save?"
+const atSave = () => from(atConfirmReading(), ["అవును", "పీహెచ్ 8", "అవును"]);
 const atRetry = () => from(atSave(), ["అవును", { type: "save_result", ok: false }]);
 const atFeedLeft = () => from(report(), ["రెండో చెరువులో రొయ్యలు మేత తినడం లేదు", "రెండు రోజుల నుంచి", "నిన్న 24 కేజీలు వేశాను", "అవును"]);
 // the follow-up: "still not eating", "yes, I measured", the reading and its unit, then "any other reading?"
@@ -226,7 +227,7 @@ const CASES: Case[] = [
   { flow: "followup", step: "ask_unit", te: "mg per litre", at: () => from(fuReading(), ["ఆక్సిజన్ 2.8"]), expect: (r) => (assert.equal(r.session.step, "confirm_reading"), assert.equal(r.session.pending?.unit, "mg/L")) },
   { flow: "followup", step: "ask_unit", te: "పి పి ఎం", at: () => from(fuReading(), ["ఆక్సిజన్ 2.8"]), expect: (r) => (assert.equal(r.session.step, "confirm_reading"), assert.equal(r.session.pending?.unit, "ppm")) },
   ...yesNo("report", "confirm_reading", atConfirmReading,
-    (r) => (assert.equal(r.session.readings[0]?.value, 5), assert.equal(r.session.step, "ask_save")),
+    (r) => (assert.equal(r.session.readings[0]?.value, 5), assert.equal(r.session.step, "ask_reading"), assert.match(en(r), /Did you test pH too\?/)),
     (r) => assert.equal(r.session.step, "ask_reading")),
   { flow: "report", step: "confirm_reading", te: "కాదు, 2.6", at: atConfirmReading, expect: (r) => (assert.equal(r.session.step, "confirm_reading"), assert.match(en(r), /2\.6 mg\/L/)) },
   ...yesNo("followup", "confirm_reading", fuConfirm, (r) => (assert.equal(r.session.readings[0]?.value, 5), assert.equal(r.session.step, "ask_more")), (r) => assert.equal(r.session.step, "ask_reading")),

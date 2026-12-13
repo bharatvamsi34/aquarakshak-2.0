@@ -119,7 +119,12 @@ export function prompt(s: Session, ctx: Ctx): Line[] {
     case "ask_feed": return [s.mode === "daily" ? V.qFeedToday() : line(L.qFeed)];
     case "ask_feed_left": return [V.qFeedLeft()];
     case "ask_tested": return [line(L.qTested)];
-    case "ask_reading": return v.redo ? [line(L.ambiguous)] : [s.mode === "daily" ? V.qReadingToday() : V.qReadingWhen()];
+    case "ask_reading": {
+      if (v.redo) return [line(L.ambiguous)];
+      if (s.mode === "daily") return [V.qReadingToday()];
+      const want = otherReading(s);
+      return [want === "ph" ? V.qPh() : want === "do" ? V.qDo() : V.qReadingWhen()];
+    }
     case "ask_param": return [line(L.qParam)];
     case "confirm_feed":
     case "confirm_reading": {
@@ -491,7 +496,12 @@ function onHeard(s0: Session, text: string, intent: ReturnType<typeof detectInte
       }
       if (skip) return next(withV2(s, { asked: [...v2of(s).asked, "reading"] }), ctx);
       if (h.impossible && !h.readings.length) return retry(s, ctx, line(L.impossible));
-      if (h.noParam !== null && !h.readings.length) return goto({ ...s, pending: { param: null, value: h.noParam, unit: null } }, ctx, "ask_param");
+      if (h.noParam !== null && !h.readings.length) {
+        // asked for pH (or oxygen) by name: a bare number is that reading
+        const want = otherReading(s);
+        const pending = { param: null, value: h.noParam, unit: null };
+        return want ? setParam({ ...s, pending }, want, ctx) : goto({ ...s, pending }, ctx, "ask_param");
+      }
       if (!h.readings.length) {
         if (s.mode === "daily" && yn() === "no") return next(s, ctx);
         if (yn() === "no") return next({ ...s, tested: s.tested ?? false }, ctx);
@@ -593,9 +603,28 @@ function onConfirm(s: Session, text: string, a: YesNo, facts: CheckedTurn | null
       return next(n, ctx, [line(L.noted), V.watchDo()]);
     }
   }
-  // pH (the second verified rule): said at once, outside or within MPEDA's range; never urgent (finale, item 8)
-  if (head.param === "ph") return next(n, ctx, [line(L.noted), phLine(head.value)]);
+  // pH (the second verified rule): said at once, outside or within MPEDA's range; never urgent (finale, item 8).
+  // With oxygen already in (and not low), the two are said together before "shall I save?" (toSave).
+  if (head.param === "ph") return next(n, ctx, [line(L.noted), ...(oxygenOf(n) ? [] : [phLine(head.value)])]);
   return next(n, ctx, [line(L.noted)]);
+}
+
+/** Oxygen known for this report: confirmed now, or measured in the last few hours (the records). */
+function oxygenOf(s: Session): { value: number; unit: Unit } | null {
+  const r = [...s.readings].reverse().find((x) => x.param === "do");
+  return r ?? v2of(s).recordDo;
+}
+const phOf = (s: Session) => [...s.readings].reverse().find((x) => x.param === "ph") ?? null;
+
+/**
+ * After a problem report, the two verified rules go together: with oxygen in (and not low), pH is asked for; with
+ * pH in, oxygen is asked for. Null when both are in, or neither (the first reading is asked as before).
+ */
+export function otherReading(s: Session): Param | null {
+  if (s.mode !== "emergency") return null;
+  const hasDo = !!oxygenOf(s);
+  const hasPh = !!phOf(s);
+  return hasDo && !hasPh ? "ph" : hasPh && !hasDo ? "do" : null;
 }
 
 /** A confirmed pH, by MPEDA's range: outside ("confirm with your technician") or within. */
@@ -708,7 +737,11 @@ function next(s0: Session, ctx: Ctx, before: Line[] = []): Reply {
   if (needFeedLeft(s) && !asked("feed_left")) return ask("ask_feed_left", "feed_left");
   const hasDo = s.readings.some((r) => r.param === "do") || !!w.recordDo;
   if (s.tested === null && !hasDo && !asked("tested")) return ask("ask_tested", "tested");
-  if (s.tested && !hasDo && !asked("reading")) return ask("ask_reading", "reading");
+  // the other reading (pH after oxygen, oxygen after pH), asked once; "later" or "no" moves on
+  const want = otherReading(s);
+  const askReading = (marks: string[]) => goto(withV2(s, { asked: [...new Set([...w.asked, ...marks])] }), ctx, "ask_reading", before);
+  if (s.tested && !hasDo && !asked("reading")) return askReading(["reading", ...(want ? [want] : [])]);
+  if (s.tested !== false && want && !asked(want)) return askReading(["reading", want]);
   return toSave(s, ctx, before);
 }
 
@@ -729,6 +762,12 @@ function toSave(s: Session, ctx: Ctx, before: Line[]): Reply {
     say.push(hasDo ? V.watchDo() : V.watchNone());
     n = withV2(n, { verdict: "watch", verdictSaid: true });
   }
+  // oxygen and pH, said together (oxygen is not low here: low oxygen goes to urgent() and never reaches this)
+  const ox = oxygenOf(s);
+  const ph = phOf(s);
+  if (s.mode === "emergency" && ox && doStatus(ox.value, ox.unit) !== "low") {
+    say.push(!ph ? V.phNotMeasured() : phStatus(ph.value) === "ph_inside" ? V.bothInRange() : V.doOkPhOutside());
+  } else if (s.mode === "emergency" && !ox && ph) say.push(phLine(ph.value));
   say.push(line(L.nextHead), ...g.next);
   return goto(n, ctx, "ask_save", say);
 }
